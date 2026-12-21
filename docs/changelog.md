@@ -4,6 +4,15 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## [0.2.5]
+
+- Added a beginner-friendly graph lesson to the playground with deterministic
+  examples of linear, curved, step-like, and overlapping classification patterns.
+- Improved the `compare()` and `report()` playground examples to demonstrate
+  reviewing a prepared dataset and summarizing its findings.
+
+---
+
 ## [0.2.4]
 
 - The playground follows one beginner-friendly customer churn example, with
