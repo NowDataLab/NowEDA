@@ -9,6 +9,7 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  custom_dir: overrides
   logo: assets/noweda-monogram.svg
   favicon: assets/noweda-monogram.svg
   palette:

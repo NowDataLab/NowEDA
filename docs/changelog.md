@@ -8,11 +8,11 @@ All notable changes to NowEDA are documented here.
 
 - Added three browser-based tutorials for checking a CSV, exploring customer
   churn, and sharing an HTML report. The docs homepage and README link to them.
-- Added light and dark versions of the churn chart. The tutorial and README
-  examples explicitly chart transaction count so the example matches the figure.
+- Added light and dark versions of the docs header logo, tutorial logo, and
+  churn chart. The tutorial and README examples explicitly chart transaction count.
 - Standalone HTML reports follow the device’s light or dark appearance.
-- CI verifies that the README’s Tutorials link points to a page in the docs
-  build.
+- CI checks that the README’s Tutorials link resolves in the docs build and that
+  logos and charts reference both theme variants.
 
 ---
 

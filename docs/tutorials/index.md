@@ -11,7 +11,8 @@ hide:
 
 <div class="ndl-brand" markdown>
 
-![](assets/nowdatalab-avatar.png){ width="40" height="40" }
+![](assets/nowdatalab-avatar-light.svg#only-light){ width="40" height="40" }
+![](assets/nowdatalab-avatar.png#only-dark){ width="40" height="40" }
 [NowDataLab](https://github.com/NowDataLab)
 
 </div>

@@ -52,6 +52,8 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install build twine 'readme_renderer[md]' 'mkdocs<2' mkdocs-material mkdocs-autorefs
       - run: python -m mkdocs build --strict
+      - name: Verify light and dark assets
+        run: python scripts/check_theme_assets.py --chrome google-chrome
       - name: Use public README asset links in package metadata
         run: |
           python - <<'PY'

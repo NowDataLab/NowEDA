@@ -1,3 +1,8 @@
+[data-md-color-scheme="default"] .md-logo img[src$="#only-dark"],
+[data-md-color-scheme="slate"] .md-logo img[src$="#only-light"] {
+  display: none;
+}
+
 .ndl-tutorial {
   --ndl-ink: #211637;
   --ndl-muted: #5c4b77;
@@ -5,6 +10,12 @@
   --ndl-outline: #d5c7ef;
   --ndl-surface: #fbf8ff;
   --ndl-hover: #f2eaff;
+  --ndl-hero-start: #faf5ff;
+  --ndl-hero-end: #e9dafc;
+  --ndl-hero-text: #422e60;
+  --ndl-hero-heading: #261140;
+  --ndl-hero-link: #5428a3;
+  --ndl-hero-grid: #7650a332;
   --md-code-bg-color: #f4eefb;
   --md-typeset-a-color: var(--ndl-link);
   color: var(--ndl-ink);
@@ -17,6 +28,12 @@
   --ndl-outline: #665187;
   --ndl-surface: #241b35;
   --ndl-hover: #302044;
+  --ndl-hero-start: #1c0c3b;
+  --ndl-hero-end: #32165b;
+  --ndl-hero-text: #e9dfff;
+  --ndl-hero-heading: #fff;
+  --ndl-hero-link: #ddc8ff;
+  --ndl-hero-grid: #c3a5ff38;
   --md-code-bg-color: #231a32;
 }
 
@@ -27,8 +44,8 @@
   padding: clamp(1.25rem, 4vw, 2.45rem);
   border: 1px solid #9670db;
   border-radius: 1.05rem;
-  background: linear-gradient(120deg, #1c0c3b 30%, #32165b);
-  color: #e9dfff;
+  background: linear-gradient(120deg, var(--ndl-hero-start) 30%, var(--ndl-hero-end));
+  color: var(--ndl-hero-text);
 }
 
 .ndl-hero::before {
@@ -36,8 +53,8 @@
   z-index: -1;
   inset: 0 0 0 48%;
   background:
-    linear-gradient(90deg, transparent 95%, #c3a5ff38 95%) 0 0 / 1.6rem 1.6rem,
-    linear-gradient(transparent 95%, #c3a5ff38 95%) 0 0 / 1.6rem 1.6rem;
+    linear-gradient(90deg, transparent 95%, var(--ndl-hero-grid) 95%) 0 0 / 1.6rem 1.6rem,
+    linear-gradient(transparent 95%, var(--ndl-hero-grid) 95%) 0 0 / 1.6rem 1.6rem;
   content: "";
   mask-image: linear-gradient(90deg, transparent, #000 85%);
   pointer-events: none;
@@ -60,16 +77,16 @@
 }
 
 .ndl-tutorial .ndl-hero a {
-  color: #ddc8ff;
+  color: var(--ndl-hero-link);
 }
 
 .ndl-tutorial .ndl-hero a:hover {
-  color: #fff;
+  color: var(--ndl-hero-heading);
 }
 
 .ndl-tutorial .ndl-hero h1 {
   margin: 0 0 .55rem;
-  color: #fff;
+  color: var(--ndl-hero-heading);
   font-size: clamp(1.85rem, 4vw, 2.9rem);
   font-weight: 750;
   letter-spacing: -.045em;
