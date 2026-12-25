@@ -59,7 +59,7 @@ jobs:
 
           readme = Path("README.md")
           text = readme.read_text(encoding="utf-8")
-          repo_url = "https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/"
+          repo_url = "https://raw.githubusercontent.com/NowDataLab/NowEDA/main/"
           text = text.replace("](./assets/", f"]({repo_url}assets/")
           for attribute in ("src", "srcset"):
               text = text.replace(f'{attribute}="./docs/assets/', f'{attribute}="{repo_url}docs/assets/')
@@ -75,7 +75,7 @@ jobs:
           from readme_renderer.markdown import render
           html = render(Path("README.md").read_text())
           assert html is not None
-          logo_url = "https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/docs/assets/noweda-wordmark-fallback.svg"
+          logo_url = "https://raw.githubusercontent.com/NowDataLab/NowEDA/main/docs/assets/noweda-wordmark-fallback.svg"
           assert f'src="{logo_url}"' in html
           for label in ["Findings to review", "Use your own CSV"]:
               assert f"<strong>{escape(label)}</strong>" in html, label

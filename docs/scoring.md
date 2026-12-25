@@ -140,7 +140,7 @@ else:
 
 ## Scorer Source
 
-The scoring logic lives in [noweda/scoring/scorer.py](https://github.com/codewithdaniel1/NowEDA/blob/main/noweda/scoring/scorer.py). To customise scoring for your domain (different thresholds, additional penalties), subclass `Scorer` and call it from a custom engine implementation.
+The scoring logic lives in [noweda/scoring/scorer.py](https://github.com/NowDataLab/NowEDA/blob/main/noweda/scoring/scorer.py). To customise scoring for your domain (different thresholds, additional penalties), subclass `Scorer` and call it from a custom engine implementation.
 
 
 ## Outlier Rates and Score Contributions (0.1.4)

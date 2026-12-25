@@ -160,4 +160,4 @@ risk_insights = [i for i in insights if "risk" in i.lower() or "sensitive" in i.
 
 ## Insights Source
 
-The insight generation logic lives in [noweda/insights/generator.py](https://github.com/codewithdaniel1/NowEDA/blob/main/noweda/insights/generator.py). To add custom insight rules (e.g., business-domain checks), subclass `InsightGenerator`.
+The insight generation logic lives in [noweda/insights/generator.py](https://github.com/NowDataLab/NowEDA/blob/main/noweda/insights/generator.py). To add custom insight rules (e.g., business-domain checks), subclass `InsightGenerator`.

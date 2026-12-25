@@ -1,7 +1,7 @@
 # Review privacy and encoding signals
 
 Use the synthetic customer export from the
-[advanced playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground_advanced.ipynb)
+[advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb)
 to practice reviewing an export before sharing it. Run the examples from the
 project folder. The first 5,000 rows include artificial contact fields, notes,
 and an encoded reference.

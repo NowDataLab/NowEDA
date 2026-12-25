@@ -85,7 +85,7 @@ To run the current checkout, install it in the same environment as your
 Python session or notebook kernel.
 
 ```bash
-git clone https://github.com/codewithdaniel1/NowEDA.git
+git clone https://github.com/NowDataLab/NowEDA.git
 cd NowEDA
 python -m pip install -e .
 ```

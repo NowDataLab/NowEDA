@@ -121,7 +121,7 @@ Reports the NowEDA branding and the generation timestamp.
 
 ## Customising the Report
 
-The HTML generator lives in [noweda/report/html.py](https://github.com/codewithdaniel1/NowEDA/blob/main/noweda/report/html.py). All styling is inline CSS — no external assets, making the file fully self-contained and portable.
+The HTML generator lives in [noweda/report/html.py](https://github.com/NowDataLab/NowEDA/blob/main/noweda/report/html.py). All styling is inline CSS — no external assets, making the file fully self-contained and portable.
 
 Wrap `generate_html_report()` to append your own content to the exported file.
 

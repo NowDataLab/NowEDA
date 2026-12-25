@@ -5,7 +5,7 @@ description: Use NowEDA to find duplicate customer records, inspect missing time
 
 # Review and compare a customer export
 
-Download [`customers.csv`](https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/examples/customers.csv)
+Download [`customers.csv`](https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv)
 and save it beside your notebook or script. The file contains 5,000 synthetic
 customer records from the beginner playground.
 
@@ -57,5 +57,5 @@ Most missing timestamps remain after cleaning. Look for missing events in the
 source or ask whether those customers ever logged in before deciding how to
 handle the gaps.
 
-[Open the beginner playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground.ipynb) ·
+[Open the beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) ·
 [Check a dataset before modeling](before-modeling.md)

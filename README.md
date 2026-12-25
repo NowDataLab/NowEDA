@@ -13,11 +13,11 @@ find missing values, repeated rows, and unusual columns, then see which
 findings need a closer look. Use it when you receive a new export, want to
 verify a cleanup, or need to understand a dataset before building a model.
 
-[Documentation](https://codewithdaniel1.github.io/NowEDA/) ·
-[Beginner playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground.ipynb) ·
-[Advanced playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground_advanced.ipynb) ·
-[API reference](https://codewithdaniel1.github.io/NowEDA/api-reference/) ·
-[Changelog](https://codewithdaniel1.github.io/NowEDA/changelog/)
+[Documentation](https://nowdatalab.github.io/NowEDA/) ·
+[Beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) ·
+[Advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb) ·
+[API reference](https://nowdatalab.github.io/NowEDA/api-reference/) ·
+[Changelog](https://nowdatalab.github.io/NowEDA/changelog/)
 
 ## What NowEDA does
 
@@ -42,9 +42,9 @@ pip install noweda
 ```
 
 These examples use the direct `_eda()` methods. If your installed release
-doesn't include them yet, see the [installation guide](https://codewithdaniel1.github.io/NowEDA/installation/).
+doesn't include them yet, see the [installation guide](https://nowdatalab.github.io/NowEDA/installation/).
 
-Download [customers.csv](https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/examples/customers.csv)
+Download [customers.csv](https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv)
 and save it beside your notebook or script. The three examples use the same
 5,000 synthetic customer records as the beginner playground. If you cloned the
 repository, the file is at `examples/customers.csv`.
@@ -125,7 +125,7 @@ stayed, keep both groups represented when you split the data for validation.
 The observed relationships support testing a simple logistic baseline first.
 When the feature evidence is limited, NowEDA suggests a baseline without
 assigning it a score.
-[Walk through the pre-modeling checks](https://codewithdaniel1.github.io/NowEDA/examples/before-modeling/).
+[Walk through the pre-modeling checks](https://nowdatalab.github.io/NowEDA/examples/before-modeling/).
 
 ## What else you can do
 
@@ -134,14 +134,14 @@ assigning it a score.
 - **Check for possible personal information** with `df.pii_eda()`.
 - **Use findings in your own code** with `df.report_eda()`.
 - **Save a shareable HTML report** with `noweda customers.csv --html report.html` in your terminal.
-- **Profile a sample of a file on disk** with [large mode](https://codewithdaniel1.github.io/NowEDA/user-guide/reading-data/).
+- **Profile a sample of a file on disk** with [large mode](https://nowdatalab.github.io/NowEDA/user-guide/reading-data/).
 
 ## Choosing the right output
 
-Use [the HTML report](https://codewithdaniel1.github.io/NowEDA/html-reports/) to
+Use [the HTML report](https://nowdatalab.github.io/NowEDA/html-reports/) to
 share findings and summary charts. Use `report_eda()` or JSON when you want to
 track findings across runs or use them in other code. The
-[advanced playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground_advanced.ipynb)
+[advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb)
 walks through these workflows with the full synthetic customer export.
 
 Quality and readiness scores summarize the data checks that ran. Estimated
@@ -149,5 +149,5 @@ model fit helps shortlist candidates for validation. Pattern-based privacy
 checks can miss sensitive values, so review reports before sharing them.
 
 NowEDA is alpha software licensed under MIT. Use
-[GitHub Issues](https://github.com/codewithdaniel1/NowEDA/issues) to report a
+[GitHub Issues](https://github.com/NowDataLab/NowEDA/issues) to report a
 problem or suggest an improvement.

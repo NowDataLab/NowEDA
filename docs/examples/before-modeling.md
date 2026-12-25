@@ -6,9 +6,9 @@ description: Check duplicate records, choose features, and explore a classificat
 # Check a pandas dataset before training a model
 
 Suppose you want to predict whether a customer will leave. The
-[beginner playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground.ipynb)
+[beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb)
 walks through this question on a synthetic customer export. Download
-[`customers.csv`](https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/examples/customers.csv)
+[`customers.csv`](https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv)
 and save it beside your notebook or script. The sample contains 5,000 rows.
 
 ```bash
@@ -59,4 +59,4 @@ point to validate on your full feature set.
 
 [Read the visual diagnostics guide](../visual-diagnostics.md) ·
 [Understand the model guidance](../ml-guidance.md) ·
-[Try the advanced playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground_advanced.ipynb)
+[Try the advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb)

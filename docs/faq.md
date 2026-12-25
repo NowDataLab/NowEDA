@@ -281,4 +281,4 @@ Yes. The HTML generator is in `noweda/report/html.py`. All CSS is inline. Modify
 1. Create your plugin file in `noweda/plugins/`
 2. Inherit from `BasePlugin`, set a unique `name`, implement `run(df)`
 3. Add it to `tests/`
-4. Open a pull request at [github.com/codewithdaniel1/NowEDA](https://github.com/codewithdaniel1/NowEDA)
+4. Open a pull request at [github.com/NowDataLab/NowEDA](https://github.com/NowDataLab/NowEDA)

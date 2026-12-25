@@ -64,5 +64,5 @@ Replace the example DataFrame with `pd.read_csv("orders.csv")` and call
 
 ## Practice in a notebook
 
-- [Beginner playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground.ipynb) uses a 5,000-row customer sample to practice the first three commands.
-- [Advanced playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground_advanced.ipynb) covers model boundaries, regression, clustering, target leakage, and large files.
+- [Beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) uses a 5,000-row customer sample to practice the first three commands.
+- [Advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb) covers model boundaries, regression, clustering, target leakage, and large files.
