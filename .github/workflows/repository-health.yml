@@ -1,0 +1,106 @@
+name: Repository health
+
+on:
+  schedule:
+    - cron: '23 14 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-health-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Test and build main
+    uses: ./.github/workflows/ci.yml
+
+  pypi:
+    name: Smoke-test the published PyPI package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install and try NowEDA in a clean environment
+        working-directory: ${{ runner.temp }}
+        env:
+          MPLBACKEND: Agg
+        run: |
+          python -m venv smoke-venv
+          source smoke-venv/bin/activate
+          python -m pip install --disable-pip-version-check noweda
+          python -m pip check
+          noweda --help > /dev/null
+          python - <<'PY'
+          from pathlib import Path
+
+          from noweda import read_eda
+
+          path = Path("health-check.csv")
+          path.write_text("amount,category\n10,A\n20,B\n20,B\n", encoding="utf-8")
+          df = read_eda(path)
+          assert df.shape == (3, 2)
+          assert df.report_eda()["results"]["duplicates"]["duplicate_rows"] == 1
+          PY
+
+  docs:
+    name: Check the published docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch the docs homepage
+        run: |
+          curl --fail --silent --show-error --location --retry 2 --retry-all-errors \
+            --retry-delay 5 --max-time 20 --output /dev/null https://nowdatalab.github.io/NowEDA/
+
+  report:
+    name: Report failed checks
+    if: >-
+      ${{ !cancelled() && github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main'
+          && (needs.ci.result == 'failure' || needs.pypi.result == 'failure' || needs.docs.result == 'failure') }}
+    needs: [ci, pypi, docs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open one issue per failing check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RESULT: ${{ needs.ci.result }}
+          PYPI_RESULT: ${{ needs.pypi.result }}
+          DOCS_RESULT: ${{ needs.docs.result }}
+        run: |
+          open_issues=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq '.[] | select(.pull_request == null and .user.login == "github-actions[bot]") | .title')
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          body_file="$RUNNER_TEMP/repository-health-issue.md"
+
+          report_failure() {
+            local result="$1"
+            local title="[Repo health] $2"
+            if [[ "$result" != failure ]]; then
+              return
+            fi
+            if grep -Fxq -- "$title" <<< "$open_issues"; then
+              printf 'An open issue already tracks %s\n' "$title"
+              return
+            fi
+            cat > "$body_file" <<EOF
+          An automated repository health check failed on commit `$GITHUB_SHA`.
+
+          [View the workflow run and failing step]($run_url).
+
+          Close this issue after a successful run confirms the fix.
+          EOF
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body_file"
+          }
+
+          report_failure "$CI_RESULT" "Main branch tests or build failed"
+          report_failure "$PYPI_RESULT" "Published PyPI package failed its smoke test"
+          report_failure "$DOCS_RESULT" "Published documentation is unreachable"
