@@ -27,14 +27,15 @@ visual diagnostics.
 ## Parameters
 
 ```python
-df.viz_eda(sample=None, target=None, max_plots=15)
+df.viz_eda(sample=None, target=None, max_plots=15, problem_type=None)
 ```
 
 | Parameter | Behavior |
 |---|---|
-| `sample` | In small mode, `None` uses every loaded row. A positive integer uses a deterministic bounded sample. In large mode, the default is `10_000`. |
+| `sample` | In small mode, `None` uses every loaded row. In large mode, `None` uses the loader's `chunksize`, which defaults to 10,000. A positive integer sets the limit for this call. |
 | `target` | Optional prediction-target column. NowEDA infers classification or regression from that column, but never chooses a target silently. |
 | `max_plots` | Maximum number of individual chart panels, including panels inside a subplot grid. Must be a positive integer. |
+| `problem_type` | With a target, choose `"classification"` or `"regression"` to override inference. For example, use `df.viz_eda(target="tickets", problem_type="regression")` to predict a small integer count. |
 
 `max_plots` is a budget rather than a promise that every panel will be used.
 NowEDA may generate fewer panels when the dataset does not contain suitable
@@ -107,16 +108,18 @@ residual behavior, and prediction metrics.
 ## Fitted visual baselines
 
 The regression, logistic, SVM, and K-Means overlays fit small diagnostic
-estimators on deterministic bounded samples. Supervised diagnostics use a
-75/25 split. Only training rows choose the features, fit the scaling and fit
-the models. The score uses held-out rows with complete values for those
-features. The result records `training_rows` and `validation_rows` per model.
+estimators on deterministic bounded samples. Supervised diagnostics reserve
+about a quarter of distinct rows for validation, keeping every exact copy in
+the same split. The resulting share of rows can vary when there are duplicates.
+Only training rows choose features, fit scaling, and fit the models. The score
+uses held-out rows with complete values for those features. The result records
+`validation_split`, `training_rows`, and `validation_rows` per supervised model.
 The fit uses up to 2,000 rows for classification or 3,000 for regression.
-Classification sampling reserves examples from each class. The fitted classifier
-views require at least five observed rows per class.
-For repeated customers or time-ordered predictions, evaluate your chosen model
-with a customer- or time-based split. K-Means
-compares silhouette scores over a small range of `k` values.
+Classification uses a stratified split and requires at least five distinct rows
+per class in the diagnostic sample. For repeated customers with different
+records or time-ordered predictions, evaluate your chosen model with a
+customer- or time-based split. K-Means compares silhouette scores over a small
+range of `k` values.
 
 These scores describe the displayed feature projection and sample. They are
 not expected production performance, a full benchmark, hyperparameter search,
@@ -146,7 +149,7 @@ Useful fields include:
 | Field | Meaning |
 |---|---|
 | `target` | Selected target column label, or `None` |
-| `problem_type` | Inferred `classification` or `regression` for a selected target; otherwise `None` |
+| `problem_type` | Inferred or explicitly selected `classification` or `regression` for a target. Otherwise `None`. |
 | `target_summary` | Observed labels, missingness, inferred type reason, and class or numeric summary |
 | `associations` | Ranked univariate feature-target evidence, or general feature rankings without a target |
 | `numeric_features` / `categorical_features` / `datetime_features` | Candidate features by type |
@@ -180,7 +183,7 @@ tradeoff:
 ```python
 from noweda import read_eda
 
-data = read_eda("large.csv", mode="large", chunksize=100_000)
+data = read_eda("large.csv", mode="large")
 visuals = data.viz_eda(
     target="churned",
     sample=50_000,

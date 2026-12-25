@@ -172,6 +172,59 @@ def test_cli_json_export_is_strict(tmp_path, monkeypatch, capsys):
     assert _strict_load(output)["results"]["stats"]["value"]["std"] is None
 
 
+@pytest.mark.parametrize(("args", "message"), [
+    (["missing.csv"], "Check the path"),
+    (["data.txt", "--sample", "5"], "--sample requires --mode large"),
+    (["data.txt", "--mode", "large", "--sample", "0"], "--sample must be a positive integer"),
+    (["broken.csv.gz", "--mode", "large"], "Could not analyze"),
+])
+def test_cli_explains_common_input_errors(tmp_path, monkeypatch, capsys, args, message):
+    from noweda.cli import main
+
+    (tmp_path / "broken.csv.gz").write_text("not a gzip file")
+    monkeypatch.setattr("sys.argv", ["noweda", str(tmp_path / args[0]), *args[1:]])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    stderr = capsys.readouterr().err
+    assert message in stderr
+    assert "Traceback" not in stderr
+
+
+def test_cli_large_mode_terminal_and_exports_use_the_same_sample(tmp_path, monkeypatch, capsys):
+    from noweda.cli import main
+
+    source = tmp_path / "events.csv.gz"
+    html_path = tmp_path / "report.html"
+    json_path = tmp_path / "report.json"
+    pd.DataFrame({"value": range(12)}).to_csv(source, index=False, compression="gzip")
+    monkeypatch.setattr("sys.argv", [
+        "noweda", str(source), "--mode", "large", "--sample", "5",
+        "--html", str(html_path), "--json", str(json_path),
+    ])
+
+    main()
+
+    output = capsys.readouterr().out
+    assert "Analyzed: 5 rows (sample-based findings)" in output
+    assert "sample of 5 of 12 rows" in html_path.read_text()
+    report = _strict_load(json_path)
+    assert report["dimensions"]["rows"] == report["results"]["stats"]["value"]["count"] == 5
+    assert report["large_mode"]["rows"] == 12
+
+
+def test_cli_large_mode_accepts_header_only_csv(tmp_path, monkeypatch, capsys):
+    from noweda.cli import main
+
+    source = tmp_path / "empty.csv"
+    source.write_text("value\n")
+    monkeypatch.setattr("sys.argv", ["noweda", str(source), "--mode", "large"])
+
+    main()
+
+    assert "There are no observations to review." in capsys.readouterr().out
+
+
 def test_html_shows_escaped_evidence_and_score_contributions(tmp_path):
     df = pd.DataFrame({"<payload>": ["aGVsbG8gd29ybGQ="] * 10, "value": [0.] * 9 + [100.]})
     path = tmp_path / "report.html"

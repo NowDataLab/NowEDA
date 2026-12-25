@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from noweda.dtypes import is_textual
-from noweda.ml_tasks import _infer_supervised_type
+from noweda.ml_tasks import _SUPERVISED_TYPES, _infer_supervised_type
 
 
 class VizResult(dict):
@@ -291,6 +291,11 @@ def build_visual_diagnostics(
             problem_type, target_reason = _infer_supervised_type(target_series)
         else:
             target_reason = "using the selected prediction task"
+        if problem_type == "regression" and (
+            not pd.api.types.is_numeric_dtype(target_series.dtype)
+            or pd.api.types.is_bool_dtype(target_series.dtype)
+        ):
+            raise ValueError("Regression requires a numeric, non-boolean target")
 
     numeric = []
     categorical = []
@@ -534,7 +539,7 @@ def _sklearn_tools():
 
 
 def _diagnostic_split(df, target, problem_type, tools):
-    """Reserve validation rows before ranking predictors or fitting any model."""
+    """Reserve validation rows without splitting identical records."""
     outcome = df[target].replace([np.inf, -np.inf], np.nan)
     positions = np.flatnonzero(outcome.notna().to_numpy())
     classification = problem_type == "classification"
@@ -556,12 +561,23 @@ def _diagnostic_split(df, target, problem_type, tools):
         remaining = np.setdiff1d(positions, required, assume_unique=True)
         extra = rng.choice(remaining, limit - len(required), replace=False)
         positions = np.concatenate((np.asarray(required, dtype=int), extra))
-    labels = outcome.iloc[positions]
+    sample = df.iloc[positions]
+    # Factorize row values, not the index. Split each distinct row once and
+    # then assign every copy to the same partition.
+    groups, distinct_rows = pd.factorize(pd.MultiIndex.from_frame(sample))
+    if len(distinct_rows) < 10:
+        return None
+    labels = None
+    if classification:
+        labels = distinct_rows.get_level_values(df.columns.get_loc(target))
+        counts = labels.value_counts()
+        observed_counts = counts[counts > 0]
+        if len(observed_counts) != classes or observed_counts.min() < 5:
+            return None
     train, valid = tools["train_test_split"](
-        positions, test_size=0.25, random_state=42,
-        stratify=labels if classification else None,
+        np.arange(len(distinct_rows)), test_size=0.25, random_state=42, stratify=labels,
     )
-    return df.iloc[train], df.iloc[valid]
+    return sample.iloc[np.isin(groups, train)], sample.iloc[np.isin(groups, valid)]
 
 
 def _model_rows(split, target, columns):
@@ -863,10 +879,16 @@ def render_vizall(
     *,
     target: Any = None,
     max_plots: int = 15,
+    problem_type: Optional[str] = None,
 ) -> VizResult:
     """Render a ranked set of visual diagnostics and return their evidence."""
     if isinstance(max_plots, bool) or not isinstance(max_plots, int) or max_plots <= 0:
         raise ValueError("max_plots must be a positive integer")
+    if problem_type is not None:
+        if problem_type not in _SUPERVISED_TYPES:
+            raise ValueError("viz_eda() problem_type must be 'classification' or 'regression'")
+        if target is None:
+            raise ValueError("viz_eda() requires target= when problem_type is specified")
     try:
         import matplotlib
         import matplotlib.pyplot as plt
@@ -876,14 +898,18 @@ def render_vizall(
             "Run: python -m pip install --upgrade noweda"
         ) from None
 
-    diagnostics = build_visual_diagnostics(df, report, target=target)
+    style = "dark_background" if "dark_background" in plt.style.available else "default"
+    with plt.style.context(style):
+        return _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
+
+
+def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt):
+    diagnostics = build_visual_diagnostics(df, report, target=target, problem_type=problem_type)
     diagnostic_tools = _sklearn_tools()
     budget = _PlotBudget(max_plots)
     figures = []
     plot_titles = []
     selected = []
-    style = "dark_background" if "dark_background" in plt.style.available else "default"
-    plt.style.use(style)
 
     def register(fig, panels: int, title: str, features: Iterable[Any] = ()):
         figures.append(fig)
@@ -933,6 +959,10 @@ def render_vizall(
     model_numeric = []
     if target is not None and diagnostic_tools and budget.remaining:
         split = _diagnostic_split(df, target, problem_type, diagnostic_tools)
+        if split is None:
+            note = "Fitted visuals need enough distinct labeled rows for training and validation."
+            diagnostics["observations"].append(note)
+            print(note)
     if split is not None:
         from noweda.plugins.schema import SchemaPlugin
 
@@ -1269,6 +1299,11 @@ def render_vizall(
     })
     if not figures:
         print("No visualizations could be generated for this dataset.")
+    if split is not None and diagnostics["diagnostic_models"]:
+        strategy = "stratified holdout" if problem_type == "classification" else "random holdout"
+        for record in diagnostics["diagnostic_models"]:
+            record["validation_split"] = strategy
+        print(f"Validation split: {strategy}. Exact duplicate records stay together.")
     if diagnostics["model_signals"]:
         print("\nVisual ML signals")
         for signal in diagnostics["model_signals"]:

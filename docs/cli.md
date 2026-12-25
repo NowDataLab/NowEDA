@@ -23,12 +23,14 @@ reader failures show **ERR**.
 ## Commands and Options
 
 ```
-noweda <file> [--html OUTPUT] [--json OUTPUT]
+noweda <file> [--mode {small,large}] [--sample ROWS] [--html OUTPUT] [--json OUTPUT]
 
 Arguments:
   file              Path to the dataset file (any supported format)
 
 Options:
+  --mode MODE       Choose small (default) or large
+  --sample ROWS     Maximum rows to analyze in large mode (default: 10,000)
   --html OUTPUT     Export an HTML report to OUTPUT path
   --json OUTPUT     Export a JSON report to OUTPUT path
   -h, --help        Show this message and exit
@@ -91,6 +93,16 @@ strict JSON that standard parsers can read.
 ```bash
 noweda data.csv --html report.html --json report.json
 ```
+
+### Review a large file on disk
+
+```bash
+noweda events.csv.gz --mode large --sample 5000 --html report.html
+```
+
+Large mode supports CSV, gzip-compressed CSV, TSV, TAB, TXT, and Parquet.
+The terminal and exported reports use the same reproducible sample and show
+the exact source dimensions alongside the number of rows analyzed.
 
 ---
 

@@ -11,7 +11,7 @@ Import either loader directly from `noweda`. This also enables the DataFrame met
 
 | Package export | Returns |
 |---|---|
-| `read_eda(file_path, mode="small", chunksize=100_000, **kwargs)` | A pandas DataFrame in small mode or a disk-backed `LargeDataset` in large mode |
+| `read_eda(file_path, mode="small", chunksize=10_000, **kwargs)` | A pandas DataFrame in small mode or a disk-backed `LargeDataset` in large mode |
 | `read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs)` | One pandas DataFrame with `concat=True`, or an iterator yielding one DataFrame per chunk with `concat=False` |
 | `noweda.LargeDataset` | The class returned by `read_eda(mode="large")` |
 | `noweda.__version__` | The installed NowEDA version as a string |
@@ -26,8 +26,8 @@ JSON in batches, use `read_chunked_eda()`. The [Reading Data
 guide](user-guide/reading-data.md) lists every supported extension and its
 dependencies.
 
-Large mode supports CSV, TSV, TAB, TXT, and Parquet. Pass a positive integer
-for `chunksize`. Large mode accepts the file path, mode, and chunk size.
+Large mode supports CSV, gzip-compressed CSV, TSV, TAB, TXT, and Parquet.
+Pass a positive integer for `chunksize` to set the default analysis sample limit.
 Extra reader options raise `ValueError`. Missing files raise
 `FileNotFoundError`, and unsupported extensions or modes raise `ValueError`.
 
@@ -41,7 +41,7 @@ df.stats_eda()
 ### `read_chunked_eda()`
 
 Specify the number of rows per chunk as a positive integer. This loader
-supports delimited text (`.csv`, `.tsv`, `.tab`, `.txt`) and line-delimited
+supports delimited text (`.csv`, `.csv.gz`, `.tsv`, `.tab`, `.txt`) and line-delimited
 JSON (`.json`, `.jsonl`). Additional reader options go to pandas. With
 `concat=True`, the combined DataFrame must fit in memory. Wrap a
 `concat=False` iterator in `contextlib.closing()` if the loop may stop early.
@@ -67,7 +67,7 @@ a column with the same name using brackets, for example `df["score_eda"]`.
 | Signature | Result |
 |---|---|
 | `df.stats_eda(sample=None)` | Prints the dataset review and returns `None` |
-| `df.viz_eda(sample=None, target=None, max_plots=15)` | Renders charts and returns a dictionary-like `VizResult` |
+| `df.viz_eda(sample=None, target=None, max_plots=15, *, problem_type=None)` | Renders charts and returns a dictionary-like `VizResult` |
 | `df.ml_eda(target=None, problem_type=None, features=None, plan=False, sample=None)` | Prints guidance and returns `None` by default or a dictionary with `plan=True` |
 | `df.profile_column_eda(column_name)` | Prints a profile of one column and returns `None` |
 | `df.compare_eda(other_df)` | Prints how two DataFrames differ and returns `None` |
@@ -87,9 +87,12 @@ suggestions.
 
 With `target=None`, NowEDA chooses general plots such as distributions,
 missingness, correlations, and unsupervised diagnostics. Choose a target
-column to add supervised diagnostic plots. `max_plots` is a positive limit
-on individual panels, including subplots. The normal NowEDA installation
-includes the plotting dependencies.
+column to add supervised diagnostic plots. With a target, set
+`problem_type="classification"` or `problem_type="regression"` to override
+inference. Fitted diagnostics keep exact duplicate records together when
+splitting training and validation. `max_plots` is a positive limit on
+individual panels, including subplots. The normal NowEDA installation includes
+the plotting dependencies.
 
 The result provides `figures`, `plot_titles`, `plots_generated`,
 `selected_features`, `associations`, `model_signals`, `diagnostic_models`,
@@ -126,9 +129,10 @@ aliases, and examples.
 
 #### `df.profile_column_eda(column_name)`
 
-Shows the inferred role, missingness, distribution, and any applicable
-transformation or outlier suggestions. Values are hidden for columns with
-personal data signals. An unknown column prints a message.
+Shows the inferred role, missingness, numeric summaries and skewness, or
+categorical value counts. Transformation suggestions depend on the observed
+values. Values are hidden for columns with personal data signals. An unknown,
+empty, or all-missing column prints a message.
 
 #### `df.compare_eda(other_df)`
 
@@ -186,7 +190,7 @@ the corresponding check produced no findings.
 
 Use `data = read_eda("customers.csv", mode="large")` to create a disk-backed
 dataset. The exported class also accepts
-`noweda.LargeDataset(file_path, *, chunksize=100_000, **read_kwargs)` directly.
+`noweda.LargeDataset(file_path, *, chunksize=10_000, **read_kwargs)` directly.
 Extra reader options raise `ValueError` here as well.
 
 | Preview or metadata | Result |
@@ -196,17 +200,19 @@ Extra reader options raise `ValueError` here as well.
 | `data.row_count` or `len(data)` | Exact source row count |
 | `data.shape` | Exact `(rows, columns)` tuple |
 
-| Supported analysis method | Maximum rows analyzed per large input |
+| Supported analysis method | What it does |
 |---|---|
-| `data.stats_eda(sample=10_000)` | `sample` |
-| `data.viz_eda(sample=10_000, target=None, max_plots=15)` | `sample` |
-| `data.ml_eda(target=None, problem_type=None, features=None, plan=False, sample=10_000)` | `sample` |
-| `data.profile_column_eda(column_name)` | The loader's `chunksize` |
-| `data.compare_eda(other)` | Each large input's `chunksize`. `other` can also be a pandas DataFrame. |
-| `data.report_eda()` | The loader's `chunksize` |
+| `data.stats_eda(sample=None)` | Prints the statistical review |
+| `data.viz_eda(sample=None, target=None, max_plots=15, *, problem_type=None)` | Draws charts and returns their scope |
+| `data.ml_eda(target=None, problem_type=None, features=None, plan=False, sample=None)` | Prints modeling guidance |
+| `data.profile_column_eda(column_name, sample=None)` | Profiles one column |
+| `data.compare_eda(other, sample=None)` | Compares two large inputs or a large input and an in-memory DataFrame |
+| `data.report_eda(sample=None)` | Returns structured findings with sample metadata |
 
-A positive integer overrides the analysis sample limit in the first three
-methods. Passing `None` uses 10,000 rows. NowEDA uses all source rows when
+All six methods use the loader's `chunksize` by default, which starts at
+10,000 rows. A positive `sample` overrides the limit for that call and
+applies to both large inputs in a comparison. An in-memory comparison input
+uses its loaded rows. NowEDA uses all source rows when
 they fit within the limit, and announces the scope whenever it runs an
 analysis. The returned report's `dimensions` describe the analyzed rows.
 Its `large_mode` dictionary contains the source path, exact source
@@ -242,13 +248,15 @@ export examples and the report structure.
 ## CLI entry point
 
 ```text
-noweda FILE [--html PATH] [--json PATH]
+noweda FILE [--mode {small,large}] [--sample ROWS] [--html PATH] [--json PATH]
 noweda --help
 ```
 
 | Argument | Behavior |
 |---|---|
 | `FILE` | Loads the dataset in small mode and prints its analysis |
+| `--mode large` | Keeps CSV, gzip-compressed CSV, TSV, TAB, TXT, or Parquet on disk and analyzes a sample |
+| `--sample ROWS` | Sets a positive sample limit for large mode. The default is 10,000 rows. |
 | `--html PATH` | Also writes an HTML report |
 | `--json PATH` | Also writes a JSON report |
 | `-h`, `--help` | Shows usage and exits |

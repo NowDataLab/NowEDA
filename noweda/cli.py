@@ -1,7 +1,8 @@
-from noweda.dtypes import is_textual
 import argparse
+
 from noweda import read_eda
-from noweda.core.engine import NestedColumnError
+from noweda.dtypes import is_textual
+from noweda.io import _DEFAULT_LARGE_SAMPLE
 from noweda.insights.findings import findings_to_review
 from noweda.report.html import generate_html_report
 from noweda.report.json import generate_json_report
@@ -33,19 +34,45 @@ def main():
             "  noweda data.csv\n"
             "  noweda data.csv --html report.html\n"
             "  noweda data.csv --html report.html --json report.json\n"
+            "  noweda data.csv.gz --mode large --sample 5000 --html report.html\n"
         ),
     )
     parser.add_argument("file", help="Path to the dataset file")
+    parser.add_argument("--mode", choices=("small", "large"), default="small",
+                        help="Load into pandas (default) or analyze a disk-backed file")
+    parser.add_argument("--sample", type=int, metavar="ROWS",
+                        help=f"Maximum analyzed rows in large mode (default: {_DEFAULT_LARGE_SAMPLE:,})")
     parser.add_argument("--html", help="Export HTML report to this path", default=None)
     parser.add_argument("--json", help="Export JSON report to this path", default=None)
 
     args = parser.parse_args()
+    if args.sample is not None:
+        if args.sample <= 0:
+            parser.error("--sample must be a positive integer")
+        if args.mode != "large":
+            parser.error("--sample requires --mode large")
 
-    df = read_eda(args.file)
+    input_errors = (OSError, ValueError, ImportError, EOFError)
+    if args.mode == "large":
+        try:
+            from duckdb import Error as DuckDBError
+        except ImportError:
+            pass  # The loader explains the missing dependency.
+        else:
+            input_errors += (DuckDBError,)
     try:
-        report = df.noweda.report()
-    except NestedColumnError as error:
-        parser.exit(2, f"{error}\n")
+        data = read_eda(args.file, mode=args.mode)
+        if args.mode == "large":
+            report = data.report_eda(sample=args.sample)
+            # The terminal tables use the same cached sample as the exports.
+            df = data._sample(args.sample)
+        else:
+            df = data
+            report = df.noweda.report()
+    except FileNotFoundError as error:
+        parser.exit(2, f"noweda: {error}. Check the path or run the command from the file's folder.\n")
+    except input_errors as error:
+        parser.exit(2, f"noweda: Could not analyze {args.file!r}. {error}\n")
     results = report["results"]
     scores  = report["scores"]
     insights = report["insights"]
@@ -59,8 +86,11 @@ def main():
     print(f"\n{_BOLD}{_CYAN}{bar}{_RESET}")
     print(f"{_BOLD}{_CYAN}  NowEDA · {args.file}{_RESET}")
     print(f"{_BOLD}{_CYAN}{bar}{_RESET}")
-    print(f"  Rows    : {_BOLD}{len(df):,}{_RESET}")
+    source_rows = report.get("large_mode", report["dimensions"])["rows"]
+    print(f"  Rows    : {_BOLD}{source_rows:,}{_RESET}")
     print(f"  Columns : {_BOLD}{len(df.columns)}{_RESET}")
+    if len(df) < source_rows:
+        print(f"  Analyzed: {len(df):,} rows (sample-based findings)")
 
     print(f"\n{_BOLD}Findings to review{_RESET}\n{thin}")
     if df.empty:
@@ -143,10 +173,13 @@ def main():
     print(f"\n{_CYAN}{bar}{_RESET}\n")
 
     # ── Exports ───────────────────────────────────────────────────────────────
-    if args.json:
-        generate_json_report(report, args.json)
-        print(f"JSON report saved → {args.json}")
+    try:
+        if args.json:
+            generate_json_report(report, args.json)
+            print(f"JSON report saved → {args.json}")
 
-    if args.html:
-        generate_html_report(report, args.html)
-        print(f"HTML report saved → {args.html}")
+        if args.html:
+            generate_html_report(report, args.html)
+            print(f"HTML report saved → {args.html}")
+    except (OSError, ValueError) as error:
+        parser.exit(2, f"noweda: Could not write the report. {error}\n")

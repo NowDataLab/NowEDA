@@ -5,10 +5,8 @@
 - Python 3.8 or higher
 - pip
 
-These docs follow the current source tree. The direct `_eda()` methods and
-loaders are
-listed under [Unreleased](changelog.md#unreleased). To follow the examples
-before that release is published, use the [source checkout](#install-from-source).
+The direct `_eda()` methods and loaders are available starting with
+[NowEDA 0.3.0](changelog.md#030).
 
 NowEDA's core dependencies are installed automatically:
 
@@ -33,11 +31,11 @@ NowEDA's core dependencies are installed automatically:
 pip install noweda
 ```
 
-This includes CSV, TSV, TAB, TXT, XLSX/XLSM, JSON/JSONL, XML, HTML, Stata,
-SAS, Pickle, Parquet, Feather, and ORC. Explicit `mode="large"` keeps CSV,
-TSV, TAB, TXT, and Parquet sources on disk for the supported analysis methods.
-The standard install also includes charts and fitted model visuals through
-`df.viz_eda()`.
+This includes CSV, gzip-compressed CSV, TSV, TAB, TXT, XLSX/XLSM,
+JSON/JSONL, XML, HTML, Stata, SAS, Pickle, Parquet, Feather, and ORC.
+Explicit `mode="large"` keeps CSV, gzip-compressed CSV, TSV, TAB, TXT, and
+Parquet sources on disk for the supported analysis methods. The standard
+install also includes charts and fitted model visuals through `df.viz_eda()`.
 
 ---
 

@@ -13,13 +13,14 @@ from typing import Any, Optional
 
 import pandas as pd
 
+from noweda.io import _DEFAULT_LARGE_SAMPLE, _extension
 
-_LARGE_FORMATS = {".csv", ".tsv", ".tab", ".txt", ".parquet"}
+_LARGE_FORMATS = {".csv", ".csv.gz", ".tsv", ".tab", ".txt", ".parquet"}
 
 
-def _analysis_rows(sample):
+def _analysis_rows(sample, default):
     if sample is None:
-        return 10_000
+        return default
     if isinstance(sample, bool) or not isinstance(sample, int) or sample <= 0:
         raise ValueError("sample must be a positive integer")
     return sample
@@ -32,7 +33,7 @@ class LargeDataset:
     and columns comes from DuckDB; exploratory results use a bounded sample.
     """
 
-    def __init__(self, file_path: str, *, chunksize: int = 100_000, **read_kwargs: Any):
+    def __init__(self, file_path: str, *, chunksize: int = _DEFAULT_LARGE_SAMPLE, **read_kwargs: Any):
         if isinstance(chunksize, bool) or not isinstance(chunksize, int) or chunksize <= 0:
             raise ValueError("chunksize must be a positive integer")
         self.path = str(Path(file_path))
@@ -59,7 +60,7 @@ class LargeDataset:
         return duckdb
 
     def _create_source_view(self) -> None:
-        ext = Path(self.path).suffix.lower()
+        ext = _extension(self.path)
         if ext not in _LARGE_FORMATS:
             supported = ", ".join(sorted(_LARGE_FORMATS))
             raise ValueError(
@@ -75,8 +76,12 @@ class LargeDataset:
         if ext == ".parquet":
             source = f"read_parquet('{quoted_path}')"
         else:
-            options = "delim='\\t'" if ext in {".tsv", ".tab"} else ""
-            source = f"read_csv_auto('{quoted_path}'{', ' + options if options else ''})"
+            options = {
+                ".tsv": ", delim='\\t'",
+                ".tab": ", delim='\\t'",
+                ".csv.gz": ", compression='gzip'",
+            }
+            source = f"read_csv_auto('{quoted_path}'{options.get(ext, '')})"
         self._connection.execute(f"CREATE VIEW noweda_source AS SELECT * FROM {source}")
 
     @property
@@ -113,7 +118,7 @@ class LargeDataset:
         ).fetchdf()
 
     def _sample(self, rows: Optional[int] = None) -> pd.DataFrame:
-        rows = min(rows if rows is not None else self.chunksize, self.row_count)
+        rows = min(_analysis_rows(rows, self.chunksize), self.row_count)
         if self._cached_sample is None or len(self._cached_sample) != rows:
             if rows == self.row_count:
                 self._cached_sample = self.head(rows)
@@ -139,31 +144,33 @@ class LargeDataset:
 
     noweda = eda
 
-    def stats_eda(self, sample=10_000):
+    def stats_eda(self, sample=None):
         """Print statistical findings for a bounded sample of the file."""
         return self.eda.statsall(sample=sample)
 
-    def report_eda(self):
+    def report_eda(self, sample=None):
         """Return structured findings and their sample scope."""
-        return self.eda.report()
+        return self.eda.report(sample=sample)
 
-    def viz_eda(self, sample=10_000, target=None, max_plots=15):
+    def viz_eda(self, sample=None, target=None, max_plots=15, *, problem_type=None):
         """Draw visual diagnostics from a bounded sample."""
-        return self.eda.vizall(sample=sample, target=target, max_plots=max_plots)
+        return self.eda.vizall(
+            sample=sample, target=target, max_plots=max_plots, problem_type=problem_type
+        )
 
-    def ml_eda(self, target=None, problem_type=None, features=None, plan=False, sample=10_000):
+    def ml_eda(self, target=None, problem_type=None, features=None, plan=False, sample=None):
         """Get modeling guidance based on a bounded sample."""
         return self.eda.mlall(
             target=target, problem_type=problem_type, features=features, plan=plan, sample=sample
         )
 
-    def profile_column_eda(self, column_name):
+    def profile_column_eda(self, column_name, sample=None):
         """Profile one column using the file's analysis sample."""
-        return self.eda.profile_column(column_name)
+        return self.eda.profile_column(column_name, sample=sample)
 
-    def compare_eda(self, other):
+    def compare_eda(self, other, sample=None):
         """Compare sampled findings with another file or a pandas DataFrame."""
-        return self.eda.compare(other)
+        return self.eda.compare(other, sample=sample)
 
 
 class LargeEDAAccessor:
@@ -174,9 +181,8 @@ class LargeEDAAccessor:
     def __init__(self, dataset: LargeDataset):
         self._dataset = dataset
 
-    def _announce_sample(self, method: str, *, rows: Optional[int] = None) -> None:
+    def _announce_sample(self, method: str, sample_rows: int) -> None:
         total = self._dataset.row_count
-        sample_rows = min(rows if rows is not None else self._dataset.chunksize, total)
         if sample_rows == total:
             print(
                 f"\nNowEDA large mode · {method}: running on all {total:,} rows; "
@@ -188,74 +194,64 @@ class LargeEDAAccessor:
             f"{sample_rows:,} of {total:,} rows. Estimates may differ from the full dataset.\n"
         )
 
-    def _pandas_accessor(self, sample=None):
-        # Importing here avoids an accessor import cycle during package setup.
-        return self._dataset._sample(sample).eda
+    def _pandas_accessor(self, method, sample):
+        frame = self._dataset._sample(sample)
+        self._announce_sample(method, len(frame))
+        return frame.eda
 
-    def statsall(self, sample=10_000):
+    def statsall(self, sample=None):
         """Print exploratory analysis from a bounded sample; row count is exact."""
-        sample = _analysis_rows(sample)
-        self._announce_sample("stats_eda()", rows=sample)
+        analysis = self._pandas_accessor("stats_eda()", sample)
         print(f"Exact dataset size: {self._dataset.row_count:,} rows × {len(self._dataset.columns)} columns")
-        return self._pandas_accessor(sample).statsall(sample=sample)
+        return analysis.statsall()
 
-    def report(self):
+    def report(self, sample=None):
         """Return a sampled report with large-mode metadata describing its scope."""
-        self._announce_sample("report_eda()")
-        report = self._pandas_accessor().report()
-        sampled = self._dataset.row_count > self._dataset.chunksize
+        report = self._pandas_accessor("report_eda()", sample).report()
+        sample_rows = report["dimensions"]["rows"]
+        sampled = self._dataset.row_count > sample_rows
         report["large_mode"] = {
             "source": self._dataset.path,
             "rows": self._dataset.row_count,
             "columns": len(self._dataset.columns),
-            "sample_rows": min(self._dataset.chunksize, self._dataset.row_count),
+            "sample_rows": sample_rows,
             "result_scope": (
                 "sample-based except dataset dimensions" if sampled else "full dataset"
             ),
         }
         return report
 
-    def vizall(self, sample=10_000, target=None, max_plots=15):
+    def vizall(self, sample=None, target=None, max_plots=15, *, problem_type=None):
         """Render ranked charts from the large-mode sample."""
-        sample = _analysis_rows(sample)
-        self._announce_sample("viz_eda()", rows=sample)
-        # Do not let the pandas accessor take a second, hidden sample of the
-        # already bounded large-mode sample. An explicit ``sample=`` remains
-        # available for callers who want smaller charts.
-        result = self._pandas_accessor(sample).vizall(
-            sample=sample, target=target, max_plots=max_plots
+        result = self._pandas_accessor("viz_eda()", sample).vizall(
+            target=target, max_plots=max_plots, problem_type=problem_type
         )
+        sample_rows = result["scope"]["rows"]
         result["scope"] = {
-            "rows": int(self._dataset.row_count),
-            "sample_rows": int(min(sample, self._dataset.row_count)),
-            "sample_based": self._dataset.row_count > sample,
+            "rows": self._dataset.row_count,
+            "sample_rows": sample_rows,
+            "sample_based": self._dataset.row_count > sample_rows,
         }
         return result
 
-    def mlall(self, target=None, problem_type=None, features=None, plan=False, sample=10_000):
+    def mlall(self, target=None, problem_type=None, features=None, plan=False, sample=None):
         """Create ML guidance from the sample and identify it as estimated."""
-        sample = _analysis_rows(sample)
-        self._announce_sample("ml_eda()", rows=sample)
-        return self._pandas_accessor(sample).mlall(
-            target=target, problem_type=problem_type, features=features, plan=plan,
-            sample=sample,
+        return self._pandas_accessor("ml_eda()", sample).mlall(
+            target=target, problem_type=problem_type, features=features, plan=plan
         )
 
-    def profile_column(self, column_name):
+    def profile_column(self, column_name, sample=None):
         """Profile a column from the sample."""
-        self._announce_sample("profile_column_eda()")
-        return self._pandas_accessor().profile_column(column_name)
+        return self._pandas_accessor("profile_column_eda()", sample).profile_column(column_name)
 
-    def compare(self, other):
+    def compare(self, other, sample=None):
         """Compare two sampled large datasets, or a large dataset and pandas frame."""
-        self._announce_sample("compare_eda()")
+        analysis = self._pandas_accessor("compare_eda()", sample)
         if isinstance(other, LargeDataset):
-            other = other._sample()
-            print(
-                "Comparison note: the second large dataset is also sampled; "
-                "schema and displayed dimensions use its sample."
-            )
-        return self._pandas_accessor().compare(other)
+            second_rows = other.row_count
+            other = other._sample(sample)
+            print(f"Second large dataset: analyzing {len(other):,} of {second_rows:,} source rows.")
+        return analysis.compare(other)
 
     def __getattr__(self, name: str):
         if name not in self._SUPPORTED:

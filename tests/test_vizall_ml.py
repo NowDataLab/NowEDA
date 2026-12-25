@@ -60,6 +60,38 @@ def test_vizall_fits_logistic_and_svm_visual_baselines():
     assert "Logistic probability curve" in result["plot_titles"]
     assert "Linear and nonlinear SVM boundaries" in result["plot_titles"]
     assert all("validation_score" in item for item in result["diagnostic_models"])
+    assert all(item["validation_split"] == "stratified holdout" for item in result["diagnostic_models"])
+
+
+@pytest.mark.parametrize("problem_type", ["classification", "regression"])
+def test_diagnostic_holdout_keeps_exact_copies_together(problem_type):
+    from noweda.visualization import _diagnostic_split, _sklearn_tools
+
+    pytest.importorskip("sklearn")
+    values = np.arange(40)
+    if problem_type == "classification":
+        target = pd.Categorical(values % 2, categories=[0, 1, 2])
+    else:
+        target = values * 1.5
+    distinct = pd.DataFrame({"feature": values, "mostly_missing": np.nan, "target": target})
+    frame = pd.concat([distinct] * 5)
+    train, validation = _diagnostic_split(frame, "target", problem_type, _sklearn_tools())
+
+    assert len(train) + len(validation) == len(frame)
+    assert set(train["feature"]).isdisjoint(validation["feature"])
+    if problem_type == "classification":
+        assert set(train["target"]) == set(validation["target"]) == {0, 1}
+
+
+def test_vizall_skips_validation_when_a_class_has_too_few_distinct_rows(capsys):
+    pytest.importorskip("sklearn")
+    distinct = pd.DataFrame({"feature": np.arange(30), "target": [0] * 29 + [1]})
+    frame = pd.concat([distinct] * 10, ignore_index=True)
+
+    result = frame.viz_eda(target="target", max_plots=4)
+
+    assert not result["diagnostic_models"]
+    assert "enough distinct labeled rows" in capsys.readouterr().out
 
 
 def test_vizall_prefers_nonlinear_feature_for_svm_boundary():
@@ -199,17 +231,58 @@ def test_vizall_sampling_scope_is_returned(capsys):
     assert "40 of 100 rows" in capsys.readouterr().out
 
 
+def test_vizall_preserves_the_notebook_plot_style(monkeypatch):
+    frame = _classification_frame(rows=40)
+    caller_color = "#f2f2f2"
+    with plt.rc_context({"axes.facecolor": caller_color}):
+        result = frame.viz_eda(target="fraud_flag", max_plots=1)
+        assert result["figures"][0].axes[0].get_facecolor() == matplotlib.colors.to_rgba("black")
+        assert plt.rcParams["axes.facecolor"] == caller_color
+
+        def fail_plot(*args, **kwargs):
+            raise RuntimeError("unable to create figure")
+
+        monkeypatch.setattr(plt, "subplots", fail_plot)
+        with pytest.raises(RuntimeError, match="unable to create figure"):
+            frame.viz_eda(target="fraud_flag", max_plots=1)
+        assert plt.rcParams["axes.facecolor"] == caller_color
+
+
+def test_vizall_can_override_integer_target_inference():
+    frame = _classification_frame(rows=100)
+
+    result = frame.viz_eda(
+        target="fraud_flag", problem_type="regression", sample=60, max_plots=1
+    )
+
+    assert result["problem_type"] == "regression"
+    assert result["plot_titles"] == ["Regression target distribution"]
+    assert result["scope"]["sample_rows"] == 60
+
+
+@pytest.mark.parametrize(("target", "problem_type", "message"), [
+    (None, "regression", "requires target="),
+    ("label", "clustering", "problem_type must be"),
+    ("label", "regression", "requires a numeric, non-boolean target"),
+])
+def test_vizall_rejects_incompatible_task_overrides(target, problem_type, message):
+    frame = pd.DataFrame({"label": ["a", "b"]})
+
+    with pytest.raises(ValueError, match=message):
+        frame.viz_eda(target=target, problem_type=problem_type)
+
+
 def test_large_vizall_forwards_target_and_plot_budget(tmp_path):
     import noweda as eda
 
     path = tmp_path / "classification.csv"
     _classification_frame(rows=80).to_csv(path, index=False)
 
-    result = eda.read(path, mode="large", chunksize=30).eda.vizall(
-        target="fraud_flag", max_plots=4, sample=30
+    result = eda.read(path, mode="large", chunksize=30).viz_eda(
+        target="fraud_flag", max_plots=4, sample=30, problem_type="regression"
     )
 
-    assert result["problem_type"] == "classification"
+    assert result["problem_type"] == "regression"
     assert result["plots_generated"] <= 4
     assert result["scope"] == {"rows": 80, "sample_rows": 30, "sample_based": True}
 

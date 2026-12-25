@@ -4,9 +4,30 @@ All notable changes to NowEDA are documented here.
 
 ---
 
-## [Unreleased]
+## [0.3.0]
 
-- `ml_eda()` displays numeric fit estimates out of 10. Supervised guidance
+- Call `df.stats_eda()`, `df.viz_eda()`, and `df.ml_eda()` directly on pandas
+  DataFrames after importing NowEDA. Import `read_eda()` and
+  `read_chunked_eda()` to load files. Existing accessor and loader names
+  continue to work.
+- Direct table methods use names such as `df.missing_eda()` and
+  `df.schema_eda()`. Table versions of stats, insights, and scores use
+  `_table_eda()` to distinguish their output.
+
+- `missing_eda()` computes missing values directly. `viz_eda()` keeps chart
+  styling inside its own rendering call.
+- The CLI explains file errors and supports `--mode large` and `--sample`.
+  Gzip-compressed CSV works in the CLI and with the Python readers.
+- All large-mode methods share a default limit of 10,000 rows. This lowers
+  the former 100,000-row default for reports, column profiles, and comparisons.
+  Set `chunksize` for the dataset or `sample` for one call.
+- CI runs the README and docs quick starts against the built wheel.
+- `viz_eda()` accepts an explicit classification or regression task and keeps
+  exact duplicate rows together in fitted diagnostic splits.
+- Column profiles explain missing observations and skewness, and suggest
+  transformations only when the observed values support them.
+- `ml_eda()` displays numeric fit estimates on a 10-point scale, up from the
+  previous five-point scale. Supervised guidance
   shows feature evidence before scoring candidates and offers an unscored
   baseline when that evidence is limited. With `plan=True`, `score` is on
   the new scale or `None` for an unscored baseline.
@@ -18,15 +39,6 @@ All notable changes to NowEDA are documented here.
   prepare them for analysis.
 - The standard installation includes charts and fitted visual diagnostics.
   Existing `noweda[viz]` requirements still install successfully.
-- NowEDA methods such as `df.stats_eda()`, `df.viz_eda()`, and `df.ml_eda()`
-  are available directly after `import noweda`. Use
-  `df.compare_eda()` for NowEDA comparisons. Existing accessor calls
-  continue to work.
-- Import `read_eda()` and `read_chunked_eda()` from `noweda` to load files.
-  The direct loader names match the DataFrame methods.
-- Direct table methods use names such as `df.missing_eda()` and
-  `df.schema_eda()`. Table versions of stats, insights, and scores use
-  `_table_eda()` to distinguish their output.
 - Missing-value tables use exact row counts when you pass `format="number"`.
 - `compare_eda()` explains changes in duplicates, missing values, data types,
   numeric summaries, category shares, and personal information match counts.

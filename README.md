@@ -27,7 +27,7 @@ verify a cleanup, or need to understand a dataset before building a model.
 | **Check what changed** | Before-and-after values for missingness, duplicate counts, data types, numeric summaries, and category shares. |
 | **Explore a prediction question** | Charts for the target you choose, with model diagnostics where the data supports them and guidance on what to validate next. |
 | **Share or automate the review** | A self-contained HTML report, JSON for scripts, and pandas tables for notebooks. |
-| **Work with a large file** | A disk-backed workflow for CSV, TSV, TAB, TXT, and Parquet, with the number of analyzed rows shown alongside sampled results. |
+| **Work with a large file** | A disk-backed workflow for CSV, gzip-compressed CSV, TSV, TAB, TXT, and Parquet, with analyzed rows shown alongside sampled results. |
 
 Import NowEDA and call its methods directly on the DataFrames you already work
 with. Start with a data check and add charts or modeling guidance when you need
@@ -41,13 +41,10 @@ Requires Python 3.8 or later.
 pip install noweda
 ```
 
-These examples use the direct `_eda()` methods. If your installed release
-doesn't include them yet, see the [installation guide](https://nowdatalab.github.io/NowEDA/installation/).
-
 Download [customers.csv](https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv)
-and save it beside your notebook or script. The three examples use the same
-5,000 synthetic customer records as the beginner playground. If you cloned the
-repository, the file is at `examples/customers.csv`.
+and save it beside your notebook or script. It contains the same 5,000
+synthetic customer records as the beginner playground. If you're using an
+earlier release, run `pip install --upgrade noweda` to use the direct methods.
 
 | Record ID | Transactions | Satisfaction | Last login | Churned |
 | --- | ---: | ---: | --- | --- |

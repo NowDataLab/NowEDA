@@ -3,10 +3,12 @@ import hashlib
 import pandas as pd
 from copy import deepcopy
 from functools import wraps
+from math import isfinite
 from noweda.core.engine import AutoEDAEngine, _check_nested_columns
 from noweda.comparison import comparison_sections
 from noweda.insights.findings import findings_to_review
 from noweda.plugins import default_plugins
+from noweda.plugins.missing import missing_counts
 from noweda.ml_utils import (
     calculate_vif, cardinality_warning, rare_category_detection,
     get_scaling_recommendation, get_transformation_suggestion, assess_column_quality
@@ -191,19 +193,17 @@ class NowEDAAccessor:
             # 0         age            50
             # 1       salary          306
         """
-        self._ensure_analyzed()
-        missing = self._report["results"].get("missing", {})
-        df_out = pd.DataFrame(list(missing.items()), columns=["Column", "Missing_Data"])
-
+        if not self._df.columns.is_unique:
+            raise ValueError("NowEDA requires unique column labels; rename duplicate columns before analysis.")
+        rows = missing_counts(self._df).items()
+        table = pd.DataFrame(rows, columns=["Column", "Missing_Data"])
+        counts = table["Missing_Data"].astype(int)
         if format == "number":
-            stats = self._report["results"]["stats"]
-            df_out["Missing_Data"] = pd.Series(
-                [stats[column]["missing"] for column in missing], dtype=int
-            )
-        else:  # percentage
-            df_out["Missing_Data"] = df_out["Missing_Data"].apply(lambda x: f"{x*100:.1f}%")
-
-        return df_out
+            values = counts
+        else:
+            values = (counts / len(self._df)).map(lambda rate: f"{rate:.1%}")
+        table["Missing_Data"] = values
+        return table
 
     def duplicates_df(self):
         """Return duplicate rows and constant column information as a DataFrame.
@@ -744,7 +744,7 @@ class NowEDAAccessor:
 
         print(f"\n{_CYAN}{'='*70}{_RESET}\n")
 
-    def vizall(self, sample=None, target=None, max_plots=15):
+    def vizall(self, sample=None, target=None, max_plots=15, *, problem_type=None):
         """Render ranked, ML-aware visual diagnostics.
 
         ``viz_eda()`` selects a bounded set of general diagnostics. Supplying a
@@ -763,13 +763,15 @@ class NowEDAAccessor:
             regression from its observed values but never selects a target.
         max_plots : int, default 15
             Maximum number of individual chart panels to render.
+        problem_type : {"classification", "regression"} or None, default None
+            Optionally override inference when a target is supplied.
         """
         from noweda.visualization import render_vizall
 
         analysis_df = _analysis_sample(self._df, sample, "viz_eda()")
         if analysis_df is not self._df:
             result = analysis_df.eda.vizall(
-                sample=sample, target=target, max_plots=max_plots
+                sample=sample, target=target, max_plots=max_plots, problem_type=problem_type
             )
             result["scope"] = {
                 "rows": int(len(self._df)),
@@ -780,7 +782,7 @@ class NowEDAAccessor:
 
         self._ensure_analyzed()
         return render_vizall(
-            self._df, self._report, target=target, max_plots=max_plots
+            self._df, self._report, target=target, max_plots=max_plots, problem_type=problem_type
         )
 
     def mlall(self, target=None, problem_type=None, features=None, plan=False, sample=None):
@@ -811,10 +813,9 @@ class NowEDAAccessor:
         """Deep dive into a single column's characteristics and recommendations.
 
         Shows:
-          - Distribution type (normal, skewed, multimodal, etc.)
-          - Suggested transformations with statistical justification
-          - Outlier explanation
-          - Role confidence and alternative interpretations
+          - Inferred role, confidence, and missingness
+          - Numeric summaries and skewness or categorical value counts
+          - Transformation suggestions when supported by the values
         """
         self._ensure_analyzed()
         df = self._df
@@ -833,9 +834,6 @@ class NowEDAAccessor:
 
         _BOLD  = "\033[1m"
         _CYAN  = "\033[36m"
-        _GREEN = "\033[32m"
-        _YELLOW = "\033[33m"
-        _RED   = "\033[31m"
         _RESET = "\033[0m"
 
         print(f"\n{_BOLD}{_CYAN}{'='*70}{_RESET}")
@@ -847,7 +845,14 @@ class NowEDAAccessor:
         print(f"  Data Type       : {col_schema.get('dtype', 'unknown')}")
         print(f"  Inferred Role   : {col_schema.get('role', 'unknown')} (confidence: {col_schema.get('confidence', 'N/A')})")
         print(f"  Unique Values   : {col.nunique()}")
-        print(f"  Missing         : {col.isna().sum()} ({col.isna().sum() / len(col) * 100:.1f}%)")
+        if col.empty:
+            print("  No rows to profile.")
+            return
+        missing = col_stats["missing"]
+        print(f"  Missing         : {missing} ({missing / len(col):.1%})")
+        if not col_stats["count"]:
+            print("  No observed values to profile.")
+            return
 
         if column_name in results.get("pii", {}):
             print("  Values hidden because this column contains personal data signals.")
@@ -864,29 +869,19 @@ class NowEDAAccessor:
             print(f"  Q1 (25%)        : {col_stats.get('q25', 'N/A'):.4g}")
             print(f"  Q3 (75%)        : {col_stats.get('q75', 'N/A'):.4g}")
 
-            # Distribution insights
-            skewness = col_stats.get('skewness', 0)
+            skewness = col_stats["skewness"]
             print(f"\n{_BOLD}Distribution:{_RESET}")
-            if abs(skewness) < 0.5:
-                print(f"  Shape           : Symmetric/Normal-like")
-                print(f"  Skewness        : {skewness:.3f} (minimal skew)")
-            elif abs(skewness) < 1:
-                print(f"  Shape           : Moderately skewed")
-                print(f"  Skewness        : {skewness:.3f}")
-                if skewness > 0:
-                    print(f"  Direction       : Right-skewed (long tail right)")
-                    print(f"  Recommendation  : Try sqrt or log transformation")
-                else:
-                    print(f"  Direction       : Left-skewed (long tail left)")
-                    print(f"  Recommendation  : Try reflecting then log/sqrt")
+            if not isfinite(skewness):
+                print("  Skewness        : Unavailable")
+            elif abs(skewness) < 0.5:
+                print(f"  Skewness        : {skewness:.3f} (low asymmetry)")
             else:
-                print(f"  Shape           : Highly skewed")
-                print(f"  Skewness        : {skewness:.3f}")
-                if skewness > 0:
-                    print(f"  Direction       : Right-skewed (strong positive skew)")
-                else:
-                    print(f"  Direction       : Left-skewed (strong negative skew)")
-                print(f"  Recommendation  : {_YELLOW}log1p transform strongly recommended{_RESET}")
+                severity = "moderate" if abs(skewness) < 1 else "high"
+                direction = "right" if skewness > 0 else "left"
+                print(f"  Skewness        : {skewness:.3f} ({severity} {direction} skew)")
+                suggestion = get_transformation_suggestion(col)
+                if suggestion:
+                    print(f"  Recommendation  : Consider {suggestion}")
 
         # Categorical-specific analysis
         elif is_textual(col):

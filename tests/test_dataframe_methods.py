@@ -166,3 +166,49 @@ def test_public_results_are_isolated_from_cached_report():
     assert again["results"]["stats"]["amount"]["count"] == 2
     assert again["results"]["missing"]["amount"] == 1 / 3
     assert "User note" not in again["insights"]
+
+
+@pytest.mark.parametrize(("values", "message"), [
+    (pd.Series([], dtype="string"), "No rows to profile."),
+    (pd.Series([None, None], dtype="string"), "No observed values to profile."),
+])
+def test_profile_column_handles_no_observations(values, message, capsys):
+    pd.DataFrame({"value": values}).profile_column_eda("value")
+
+    assert message in capsys.readouterr().out
+
+
+def test_profile_column_reports_low_skew_without_claiming_normality(capsys):
+    pd.DataFrame({"value": [-10] * 20 + [10] * 20}).profile_column_eda("value")
+
+    output = capsys.readouterr().out
+    assert "low asymmetry" in output
+    assert "normal" not in output.lower()
+
+
+@pytest.mark.parametrize(("values", "suggests_log"), [
+    ([-100] + [0] * 29, False),
+    ([-5] * 29 + [100], False),
+    ([1] * 29 + [100], True),
+])
+def test_profile_column_only_suggests_log_for_suitable_values(values, suggests_log, capsys):
+    pd.DataFrame({"value": values}).profile_column_eda("value")
+
+    assert ("log transform" in capsys.readouterr().out) is suggests_log
+
+
+def test_missing_table_runs_without_building_a_full_report(monkeypatch):
+    from noweda.core.engine import AutoEDAEngine
+
+    def unexpected_analysis(*args, **kwargs):
+        pytest.fail("The missing-value table triggered a full analysis")
+
+    monkeypatch.setattr(AutoEDAEngine, "run_df", unexpected_analysis)
+    frame = pd.DataFrame({"a": [1, None, None], "b": [1, 2, 3]})
+
+    assert frame.missing_eda().to_dict("list") == {
+        "Column": ["a", "b"], "Missing_Data": ["66.7%", "0.0%"],
+    }
+    assert frame.missing_eda(format="number")["Missing_Data"].tolist() == [2, 0]
+    frame.loc[1, "a"] = 10
+    assert frame.missing_eda(format="number")["Missing_Data"].tolist() == [1, 0]

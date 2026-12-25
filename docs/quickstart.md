@@ -11,7 +11,8 @@ description: Run automated EDA on a small pandas DataFrame and interpret your fi
 pip install noweda
 ```
 
-For the direct methods in the current checkout, see the [installation guide](installation.md).
+If you installed an earlier release, run `pip install --upgrade noweda`
+to use the direct DataFrame methods.
 
 ## Run your first data check
 
@@ -37,11 +38,6 @@ tables you have already loaded.
 
 Look for **Findings to review** near the top of the output.
 
-```text
-• 1 repeated row (25.0% of rows). Confirm they are duplicate records before removing them.
-• 'total' is missing in 1 of 4 rows (25.0%). Check why the values are missing before filling or dropping them.
-```
-
 - Order 102 appears twice. Check whether both rows came from the same import
   before calling `drop_duplicates()`.
 - Order 103 has no total. Check the source before deciding how to handle it.
@@ -54,7 +50,7 @@ prints findings for you to review. Your rows and values stay as they were.
 ## Use your own data
 
 Replace the example DataFrame with `pd.read_csv("orders.csv")` and call
-`df.stats_eda()` again. You can also load data with
+`df.stats_eda()` again. You can also load a file with
 [`read_eda()`](user-guide/reading-data.md).
 
 - [Generate an HTML report from a CSV](examples/csv-report.md)

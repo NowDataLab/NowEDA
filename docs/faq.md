@@ -146,22 +146,23 @@ df = read_eda("data.txt", sep="\t")
 
 **Q: How does NowEDA handle very large files?**
 
-Use explicit large mode for CSV, TSV, TAB, TXT, and Parquet files that stay on disk.
+Use explicit large mode for CSV, gzip-compressed CSV, TSV, TAB, TXT, and
+Parquet files that stay on disk.
 
 ```python
 from noweda import read_eda
 
-data = read_eda("large.csv", mode="large", chunksize=100_000)
+data = read_eda("large.csv", mode="large")
 data.stats_eda()
 visuals = data.viz_eda(target="outcome", sample=25_000)
 print(visuals["scope"])
 ```
 
-Large mode uses `sample=10_000` by default for `stats_eda()`, `viz_eda()`, and
-`ml_eda()`. Pass another positive integer to change that scope. Large-mode
-`report_eda()`, `profile_column_eda()`, and `compare_eda()` use the loader's
-`chunksize`. Use `read_chunked_eda(..., concat=False)` when you need manual
-streaming over delimited text or line-delimited JSON.
+All large-mode methods use the same default sample limit of 10,000 rows.
+Set `chunksize` when opening the file to share a different limit across
+methods, or pass `sample` to adjust an individual call.
+Use `read_chunked_eda(..., concat=False)` when you need manual streaming over
+delimited text or line-delimited JSON.
 
 ---
 

@@ -11,12 +11,14 @@ from contextlib import closing
 import pandas as pd
 from noweda.ui import loading
 
+_DEFAULT_LARGE_SAMPLE = 10_000
+
 
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
-def read_eda(file_path, mode="small", chunksize=100_000, **kwargs):
+def read_eda(file_path, mode="small", chunksize=_DEFAULT_LARGE_SAMPLE, **kwargs):
     """
     Load a supported file into a pandas DataFrame, or create a disk-backed
     large-mode dataset.
@@ -25,7 +27,7 @@ def read_eda(file_path, mode="small", chunksize=100_000, **kwargs):
     Supported formats
     -----------------
     No extra deps required:
-        .csv  .tsv  .tab  .txt       — delimited text
+        .csv  .csv.gz  .tsv  .tab  .txt  — delimited text
         .xlsx .xlsm                  — spreadsheets
         .json .jsonl                 — JSON and JSON Lines
         .xml                         — XML
@@ -52,11 +54,12 @@ def read_eda(file_path, mode="small", chunksize=100_000, **kwargs):
         Path to the data file.
     mode : {"small", "large"}, default "small"
         ``small`` loads the full file into a pandas DataFrame. ``large`` keeps
-        CSV, TSV, TXT, and Parquet sources on disk and returns a ``LargeDataset``
+        CSV, gzip-compressed CSV, TSV, TAB, TXT, and Parquet sources on disk
+        and returns a ``LargeDataset``
         with the same calling style for its supported methods. Large-mode
         exploratory results are explicitly labelled sample-based.
-    chunksize : int, default 100_000
-        Maximum rows used for each large-mode exploratory sample.
+    chunksize : int, default 10_000
+        Default analysis sample limit shared by all large-mode methods.
     **kwargs
         Forwarded directly to the underlying pandas reader
         (e.g. sheet_name='Sheet1' for Excel, sep='|' for custom CSV).
@@ -111,7 +114,7 @@ def read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs):
 
     Supported formats for chunked reading
     ----------
-    .csv  .tsv  .tab  .txt  — delimited text (any delimiter)
+    .csv  .csv.gz  .tsv  .tab  .txt  — delimited text (any delimiter)
     .json  .jsonl           — JSON and newline-delimited JSON
 
     Other formats (Excel, Parquet, XML, etc.) do not support chunked iteration
@@ -175,12 +178,9 @@ def read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs):
         raise ValueError("chunksize must be a positive integer")
 
     def _pandas_iterator():
-        if ext in (".csv", ".tsv", ".tab", ".txt"):
-            if ext in (".tsv", ".tab"):
-                kwargs.setdefault("sep", "\t")
-            return pd.read_csv(file_path, chunksize=chunksize, **kwargs)
-        kwargs.setdefault("lines", True)
-        return pd.read_json(file_path, chunksize=chunksize, **kwargs)
+        if ext in (".json", ".jsonl"):
+            kwargs.setdefault("lines", True)
+        return _LOADERS[ext](file_path, chunksize=chunksize, **kwargs)
 
     if concat:
         with loading(f"NowEDA · Reading {os.path.basename(file_path)} in chunks"):
@@ -206,8 +206,11 @@ read_chunked = read_chunked_eda
 
 def _extension(file_path):
     """Return the lower-cased file extension including the dot."""
-    _, ext = os.path.splitext(file_path)
-    return ext.lower()
+    stem, ext = os.path.splitext(file_path)
+    ext = ext.lower()
+    if ext == ".gz" and stem.lower().endswith(".csv"):
+        return ".csv.gz"
+    return ext
 
 
 def _should_use_spark(file_path, ext):
@@ -257,6 +260,11 @@ def _spark_dataframe(path, ext, **kw):
 
 def _load_csv(path, **kw):
     return pd.read_csv(path, **kw)
+
+
+def _load_gzip_csv(path, **kw):
+    kw.setdefault("compression", "gzip")
+    return _load_csv(path, **kw)
 
 
 def _load_tsv(path, **kw):
@@ -343,7 +351,7 @@ def _require(package, extra, fmt):
 # Formats that support chunked reading via pandas
 # ---------------------------------------------------------------------------
 
-_CHUNKED_FORMATS = {".csv", ".tsv", ".tab", ".txt", ".json", ".jsonl"}
+_CHUNKED_FORMATS = {".csv", ".csv.gz", ".tsv", ".tab", ".txt", ".json", ".jsonl"}
 
 # ---------------------------------------------------------------------------
 # Formats that can be accelerated by Spark
@@ -361,6 +369,7 @@ _SPARK_AUTO_THRESHOLD_MB = 128
 _LOADERS = {
     # Delimited text
     ".csv":      _load_csv,
+    ".csv.gz":   _load_gzip_csv,
     ".tsv":      _load_tsv,
     ".tab":      _load_tsv,
     ".txt":      _load_csv,   # assume CSV; caller can pass sep='\t' if needed

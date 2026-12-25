@@ -19,15 +19,16 @@ Small mode accepts format-specific pandas options. For example, `nrows=5_000`
 on a CSV loads the first 5,000 rows. Without a row limit, the resulting
 DataFrame must fit in memory.
 
-Choose large mode for a CSV, TSV, TAB, TXT, or Parquet file that should stay
-on disk. It returns a `LargeDataset` with six analysis methods and a pandas
+Choose large mode for CSV, gzip-compressed CSV (`.csv.gz`), TSV, TAB, TXT,
+or Parquet files that should stay on disk. It returns a
+`LargeDataset` with six analysis methods and a pandas
 preview from `head()`. Pass the file path, mode, and chunk size. Extra reader
 options such as `sep` or `nrows` are supported in small mode.
 
 ```python
 from noweda import read_eda
 
-data = read_eda("data.csv", mode="large", chunksize=100_000)
+data = read_eda("data.csv", mode="large")
 print(data.shape)
 preview = data.head()
 data.stats_eda()
@@ -42,17 +43,17 @@ print(report["large_mode"])
 ```
 
 Large mode calculates source dimensions exactly and announces how many rows
-each analysis uses. `stats_eda()`, `viz_eda()`, and `ml_eda()` default to
-`sample=10_000` in large mode. Pass a positive integer to change the cap.
-`report_eda()`, `profile_column_eda()`, and `compare_eda()` use the loader's
-`chunksize`. If the source fits within the cap, the method uses all rows.
+each analysis uses. The loader's `chunksize` sets the default for all six
+methods and starts at 10,000 rows. Pass `sample=25_000` to a method to change
+the limit for that call. Calls with the same limit use the same reproducible
+sample. If the source fits within the limit, the method uses all rows.
 Check the returned chart's `scope` or the report's `large_mode` metadata to
 see which rows the findings represent.
 
 ### Process every row in batches
 
-`read_chunked_eda()` uses pandas to iterate over delimited text or
-line-delimited JSON. Set `concat=False` to process one chunk at a time.
+`read_chunked_eda()` uses pandas to iterate over delimited text, including
+`.csv.gz`, or line-delimited JSON. Set `concat=False` to process one chunk at a time.
 The default `concat=True` combines the chunks into a single DataFrame.
 
 ```python
@@ -72,11 +73,12 @@ Run the `read_eda` import above before trying the format examples.
 
 ### Delimited Text
 
-=== "CSV (.csv)"
+=== "CSV (.csv and .csv.gz)"
 
     ```python
     # Basic
     df = read_eda("data.csv")
+    compressed = read_eda("data.csv.gz")
 
     # With options
     df = read_eda("data.csv", sep=",", encoding="utf-8", nrows=1000)
@@ -87,7 +89,7 @@ Run the `read_eda` import above before trying the format examples.
     df = read_eda("data.csv", na_values=["N/A", "NULL", "-"])
     ```
 
-    File extensions recognized: `.csv`, `.CSV` (case-insensitive)
+    File extensions recognized: `.csv` and `.csv.gz` (case-insensitive)
 
 === "TSV (.tsv / .tab)"
 
@@ -386,6 +388,7 @@ read_eda("data.parquet")
 | Extension | Format | Extra Dep |
 |---|---|---|
 | `.csv` | Comma-separated values | — |
+| `.csv.gz` | Gzip-compressed CSV | — |
 | `.tsv` `.tab` | Tab-separated values | — |
 | `.txt` | Plain text (assumed CSV) | — |
 | `.xlsx` `.xlsm` | Excel (modern) | — |
