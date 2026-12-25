@@ -1,6 +1,7 @@
 from noweda.dtypes import is_textual
 import argparse
 from noweda import read_eda
+from noweda.core.engine import NestedColumnError
 from noweda.insights.findings import findings_to_review
 from noweda.report.html import generate_html_report
 from noweda.report.json import generate_json_report
@@ -41,7 +42,10 @@ def main():
     args = parser.parse_args()
 
     df = read_eda(args.file)
-    report = df.noweda.report()
+    try:
+        report = df.noweda.report()
+    except NestedColumnError as error:
+        parser.exit(2, f"{error}\n")
     results = report["results"]
     scores  = report["scores"]
     insights = report["insights"]

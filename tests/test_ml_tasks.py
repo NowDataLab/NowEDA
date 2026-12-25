@@ -134,6 +134,7 @@ def test_ml_eda_ranking_responds_to_boundary_shape_and_shuffled_labels(capsys):
     assert _names(shuffled) == ["Logistic Regression"]
     assert shuffled["recommendations"][0]["score"] is None
     assert shuffled["visual_diagnostics"]["supported_features"] == {}
+    assert shuffled["visual_diagnostics"]["pairwise_signals"] == []
     output = capsys.readouterr().out
     assert "too limited to rank model families" in output
     assert "Estimated fit:" not in output
@@ -161,6 +162,53 @@ def test_ml_eda_leaves_single_leakage_proxy_unscored():
     assert result["visual_diagnostics"]["feature_shapes"] == {}
     assert _names(result) == ["Median target baseline"]
     assert result["recommendations"][0]["score"] is None
+
+
+@pytest.mark.parametrize(
+    "problem_type, tree, baseline",
+    [
+        ("classification", "Random Forest Classifier", "Logistic Regression"),
+        ("regression", "Random Forest Regressor", "Ridge / Elastic Net Regression"),
+    ],
+)
+def test_ml_eda_finds_joint_signal_with_weak_individual_features(problem_type, tree, baseline, capsys):
+    first = np.tile([False, False, True, True], 80)
+    second = np.tile([False, True, False, True], 80)
+    outcome = (first != second).astype(int)
+    if problem_type == "regression":
+        outcome = outcome * 4 + np.random.default_rng(13).normal(scale=0.4, size=len(outcome))
+    df = pd.DataFrame({
+        "plan_tier": np.where(first, "plus", "basic"),
+        "first_visit": second,
+        "outcome": outcome,
+    }, index=[0] * len(first))
+
+    result = _plan(df, target="outcome", problem_type=problem_type)
+    evidence = result["visual_diagnostics"]
+    assert evidence["supported_features"] == {}
+    signal, = evidence["pairwise_signals"]
+    assert set(signal["features"]) == {"plan_tier", "first_visit"}
+    assert signal["rows"] == len(first)
+    assert signal["strength"] > 0.9
+    scores = {item["name"]: item["score"] for item in result["recommendations"]}
+    assert scores[tree] == max(scores.values())
+    assert scores[tree] > scores[baseline]
+    output = capsys.readouterr().out
+    assert output.index("show stronger target structure together") < output.index("Candidate methods")
+
+
+def test_ml_eda_pair_screen_respects_feature_selection_and_excludes_identifiers():
+    first = np.tile([0, 0, 1, 1], 60)
+    second = np.tile([0, 1, 0, 1], 60)
+    df = pd.DataFrame({
+        "plan_tier": first,
+        "first_visit": second,
+        "account_id": second,
+        "outcome": first ^ second,
+    })
+    restricted = _plan(df, target="outcome", features=["plan_tier", "account_id"])
+    assert restricted["visual_diagnostics"]["pairwise_signals"] == []
+    assert restricted["recommendations"][0]["score"] is None
 
 
 def test_low_cardinality_integer_target_is_inferred_as_multiclass():

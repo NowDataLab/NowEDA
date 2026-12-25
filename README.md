@@ -1,6 +1,8 @@
-<div align="left">
-  <img src="https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/assets/noweda-wordmark-logo.svg" alt="NowEDA" width="560" />
-</div>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/noweda-wordmark-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/noweda-wordmark-light.svg" />
+  <img src="./docs/assets/noweda-wordmark-fallback.svg" alt="NowEDA" width="480" />
+</picture>
 
 [![PyPI version](https://img.shields.io/pypi/v/noweda?cacheSeconds=300)](https://pypi.org/project/noweda/)
 

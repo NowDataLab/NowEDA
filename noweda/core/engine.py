@@ -1,6 +1,29 @@
 from noweda.scoring.scorer import Scorer
 from noweda.insights.generator import InsightGenerator
 
+
+class NestedColumnError(ValueError):
+    """Analysis cannot use a column containing unhashable values."""
+
+
+def _check_nested_columns(df):
+    """Identify unsupported columns after pandas raises a type error."""
+    columns = []
+    for column, series in df.select_dtypes(include="object").items():
+        for value in series:
+            try:
+                hash(value)
+            except TypeError:
+                columns.append(repr(column))
+                break
+    if columns:
+        raise NestedColumnError(
+            f"NowEDA found nested or unhashable values in {', '.join(columns)}. "
+            "Flatten objects with pandas.json_normalize(), expand lists with explode(), "
+            "or select the scalar columns you want to analyze."
+        ) from None
+
+
 class AutoEDAEngine:
 
     def __init__(self, plugins):
@@ -12,10 +35,14 @@ class AutoEDAEngine:
         results = {}
         encoding_details = {}
 
-        for plugin in self.plugins:
-            results[plugin.name] = plugin.run(df)
-            if plugin.name == "encoding":
-                encoding_details = getattr(plugin, "details", {})
+        try:
+            for plugin in self.plugins:
+                results[plugin.name] = plugin.run(df)
+                if plugin.name == "encoding":
+                    encoding_details = getattr(plugin, "details", {})
+        except TypeError:
+            _check_nested_columns(df)
+            raise
 
         # A most common value, a minimum, or even the mean of one record can
         # expose a contact detail. Keep counts for flagged columns in reports.

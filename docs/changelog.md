@@ -10,6 +10,12 @@ All notable changes to NowEDA are documented here.
   shows feature evidence before scoring candidates and offers an unscored
   baseline when that evidence is limited. With `plan=True`, `score` is on
   the new scale or `None` for an unscored baseline.
+- Supervised ML guidance can surface joint target associations between
+  individually weak features using a bounded pairwise screen.
+- Structured DataFrame results are safe to edit independently of NowEDA's
+  cached report.
+- Analysis of nested data names the affected columns and suggests how to
+  prepare them for analysis.
 - The standard installation includes charts and fitted visual diagnostics.
   Existing `noweda[viz]` requirements still install successfully.
 - NowEDA methods such as `df.stats_eda()`, `df.viz_eda()`, and `df.ml_eda()`

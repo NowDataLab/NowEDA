@@ -79,15 +79,16 @@ def test_empty_text_is_not_datetime():
 def test_cached_report_refreshes_after_value_schema_and_dtype_changes():
     df = pd.DataFrame({"a": [1., 2., 3.]})
     report = df.eda.report()
-    assert df.eda.report() is report
+    assert df.eda.report()["scores"] == report["scores"]
     df.loc[0, "a"] = np.nan
     assert df.eda.summary()["missing"]["a"] == pytest.approx(1 / 3)
     df.rename(columns={"a": "renamed"}, inplace=True)
     assert "renamed" in df.eda.summary()["schema"]
     df["renamed"] = df["renamed"].astype("Float64")
     assert df.eda.summary()["schema"]["renamed"]["dtype"] == "Float64"
-    report = df.eda.report()
-    assert df.eda.refresh() is not report
+    cached = df.eda._report
+    df.eda.refresh()
+    assert df.eda._report is not cached
 
 
 @pytest.mark.parametrize("dtype", ["Int64", "Float64"])
@@ -186,10 +187,10 @@ def test_categorical_heatmap_preserves_associations(monkeypatch):
 
 def test_aliases_share_cache_but_copies_do_not():
     df = pd.DataFrame({"a": [1., 2., 3.]})
-    report = df.eda.report()
-    assert df.noweda.report() is report
+    df.eda.report()
+    assert df.noweda._report is df.eda._report
     copied = df.copy()
-    assert copied.eda.report() is not report
+    assert copied.eda._report is None
     copied.loc[0, "a"] = np.nan
     assert copied.eda.summary()["missing"]["a"] > 0
     assert df.eda.summary()["missing"]["a"] == 0

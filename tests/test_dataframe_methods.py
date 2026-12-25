@@ -3,6 +3,7 @@ import sys
 from textwrap import dedent
 
 import pandas as pd
+import pytest
 
 import noweda
 from noweda import read_chunked_eda, read_eda
@@ -29,7 +30,7 @@ def test_import_adds_shortcuts_to_existing_and_new_dataframes():
             assert existing.score_eda() == existing.eda.score()
             assert existing.score.tolist() == [7, 8]
             assert existing["score"].tolist() == [7, 8]
-            assert existing.report_eda() is existing.eda.report()
+            assert existing.report_eda()["scores"] == existing.eda.report()["scores"]
             assert existing.copy().summary_eda()["missing"] == existing.eda.summary()["missing"]
         """)],
         check=True,
@@ -113,7 +114,7 @@ def test_direct_table_methods_match_the_published_accessor():
         pd.testing.assert_frame_equal(getattr(df, direct_name)(), getattr(df.eda, accessor_name)())
     assert df.insights_eda() == df.eda.insights()
     report = df.refresh_eda()
-    assert report is df.report_eda()
+    assert report["scores"] == df.report_eda()["scores"]
 
 
 def test_missing_table_counts_do_not_lose_rows_to_float_rounding():
@@ -122,3 +123,46 @@ def test_missing_table_counts_do_not_lose_rows_to_float_rounding():
     counts = df.missing_eda(format="number")
     assert counts["Missing_Data"].tolist() == [29, 0]
     assert df.missing_eda()["Missing_Data"].tolist() == ["29.0%", "0.0%"]
+
+
+def test_nested_json_names_the_columns_and_leaves_the_data_intact(tmp_path, monkeypatch, capsys):
+    from noweda.cli import main
+    from noweda.core.engine import AutoEDAEngine
+    from noweda.plugins import default_plugins
+
+    path = tmp_path / "orders.json"
+    path.write_text('[{"total": 12, "items": ["tea"], "details": {"channel": "web"}}]')
+    df = read_eda(path)
+
+    with pytest.raises(ValueError, match=r"'items', 'details'.*json_normalize.*explode"):
+        df.stats_eda()
+    with pytest.raises(ValueError, match=r"'items', 'details'"):
+        AutoEDAEngine(default_plugins()).run_df(df)
+    assert df["items"].iloc[0] == ["tea"]
+    assert df[["total"]].report_eda()["dimensions"]["rows"] == 1
+
+    monkeypatch.setattr(sys, "argv", ["noweda", str(path)])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    assert "nested or unhashable values in 'items', 'details'" in capsys.readouterr().err
+
+
+def test_public_results_are_isolated_from_cached_report():
+    df = pd.DataFrame({"amount": [1.0, 2.0, None], "region": ["north"] * 3})
+    report = df.report_eda()
+    scores = df.score_eda()
+    report["scores"]["data_quality"] = -100
+    report["results"]["duplicates"]["constant_columns"].clear()
+    summary = df.summary_eda()
+    summary["stats"]["amount"]["count"] = 100
+    df.score_eda().clear()
+    df.insights_eda().append("User note")
+    df.refresh_eda()["results"]["missing"]["amount"] = 0
+
+    again = df.report_eda()
+    assert again["scores"] == scores
+    assert again["results"]["duplicates"]["constant_columns"] == ["region"]
+    assert again["results"]["stats"]["amount"]["count"] == 2
+    assert again["results"]["missing"]["amount"] == 1 / 3
+    assert "User note" not in again["insights"]

@@ -91,11 +91,23 @@ def test_insights_pii_detected():
 # Lazy evaluation (cache)
 # ---------------------------------------------------------------------------
 
-def test_report_cached():
+def test_report_cached(monkeypatch):
+    from noweda.core.engine import AutoEDAEngine
+
+    run_df = AutoEDAEngine.run_df
+    calls = []
+
+    def track_analysis(engine, frame):
+        calls.append(frame)
+        return run_df(engine, frame)
+
+    monkeypatch.setattr(AutoEDAEngine, "run_df", track_analysis)
     df = noweda.read(SAMPLE_CSV)
     report1 = df.noweda.report()
     report2 = df.noweda.report()
-    assert report1 is report2  # same object — cache works
+    assert len(calls) == 1
+    assert report1 is not report2
+    assert report1["scores"] == report2["scores"]
 
 
 # ---------------------------------------------------------------------------

@@ -182,6 +182,26 @@ Run the `read_eda` import above before trying the format examples.
     df = read_eda("events.jsonl", lines=True)
     ```
 
+#### Prepare nested JSON for analysis
+
+JSON readers can return columns containing dictionaries or lists. NowEDA
+names those columns in its analysis error. Select the scalar columns for a
+quick review, or flatten the objects and decide what each list represents.
+For example, if each row is an order and `items` is a list, count the items
+to keep one row per order.
+
+```python
+import pandas as pd
+from noweda import read_eda
+
+orders = read_eda("orders.json")
+flat = pd.json_normalize(orders.to_dict(orient="records"))
+flat["item_count"] = flat.pop("items").str.len()
+flat.stats_eda()
+```
+
+Use `explode()` when the question calls for one row per item.
+
 ---
 
 ### XML

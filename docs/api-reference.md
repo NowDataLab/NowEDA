@@ -149,7 +149,8 @@ is also available for comparing aligned cells.
 
 The report contains `dimensions`, `results`, `scores`, `insights`,
 `score_breakdown`, and `encoding_details`. NowEDA calculates a data and
-schema fingerprint to detect changes before reusing cached results.
+schema fingerprint to detect changes before reusing cached results. The
+returned dictionaries and lists are copies you can edit independently.
 [Understanding Reports](user-guide/reports.md) describes each field, and
 [Scoring](scoring.md) explains the score ranges and rules.
 

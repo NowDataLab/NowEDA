@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import inspect
 import re
+from itertools import combinations
 from typing import Any, Iterable, Optional
 
 import numpy as np
@@ -151,6 +152,59 @@ def _grouped_target_strength(groups, target, problem_type, threshold):
         return effect
     statistic = explained * residual_dof / ((1 - explained) * (group_count - 1))
     return effect if f.sf(statistic, group_count - 1, residual_dof) <= threshold else None
+
+
+def _pairwise_target_signals(df, target, problem_type, candidates):
+    """Find joint associations among a bounded set of individually weak features."""
+    observed = df[target].reset_index(drop=True).dropna()
+    if pd.api.types.is_numeric_dtype(observed.dtype):
+        observed = observed.replace([np.inf, -np.inf], np.nan).dropna()
+    if len(observed) < 60 or len(candidates) < 2:
+        return []
+    if len(observed) > 5_000:
+        observed = observed.sample(n=5_000, random_state=42)
+
+    max_levels = 4
+    levels = {}
+    for column in candidates[:8]:
+        values = df[column].iloc[observed.index]
+        numeric = values.dtype.kind in ("i", "u", "f")
+        if numeric:
+            values = values.replace([np.inf, -np.inf], np.nan)
+        distinct = values.nunique()
+        if distinct < 2:
+            continue
+        if distinct > max_levels:
+            if not numeric:
+                continue
+            try:
+                values = pd.qcut(values, q=max_levels, duplicates="drop")
+            except (TypeError, ValueError):
+                continue
+        codes, _ = pd.factorize(values)
+        levels[column] = pd.Series(codes, index=observed.index)
+
+    pairs = list(combinations(levels, 2))
+    signals = []
+    for left, right in pairs:
+        complete = (levels[left] >= 0) & (levels[right] >= 0)
+        labels = observed[complete]
+        if len(labels) < 60:
+            continue
+        left_groups, right_groups = levels[left][complete], levels[right][complete]
+        joint_groups = left_groups * max_levels + right_groups
+        counts = joint_groups.value_counts()
+        if len(counts) < 4 or counts.min() < 5:
+            continue
+        strength = _grouped_target_strength(joint_groups, labels, problem_type, 0.05 / len(pairs))
+        if strength is None or strength < 0.35:
+            continue
+        # Use the same rows and groupings when checking the individual features.
+        if any(_grouped_target_strength(groups, labels, problem_type, 1.0) is not None
+               for groups in (left_groups, right_groups)):
+            continue
+        signals.append({"features": [left, right], "strength": strength, "rows": len(labels)})
+    return sorted(signals, key=lambda signal: -signal["strength"])[:3]
 
 
 def _numeric_pattern(feature: pd.Series, target: pd.Series, problem_type: str,

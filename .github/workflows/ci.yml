@@ -59,12 +59,15 @@ jobs:
 
           readme = Path("README.md")
           text = readme.read_text(encoding="utf-8")
-          assets_url = "https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/assets/"
-          readme.write_text(text.replace("](./assets/", f"]({assets_url}"), encoding="utf-8")
+          repo_url = "https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/"
+          text = text.replace("](./assets/", f"]({repo_url}assets/")
+          for attribute in ("src", "srcset"):
+              text = text.replace(f'{attribute}="./docs/assets/', f'{attribute}="{repo_url}docs/assets/')
+          readme.write_text(text, encoding="utf-8")
           PY
       - run: python -m build
       - run: python -m twine check --strict dist/*
-      - name: Verify README labels render as bold
+      - name: Verify README logo and bold labels render
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -72,6 +75,8 @@ jobs:
           from readme_renderer.markdown import render
           html = render(Path("README.md").read_text())
           assert html is not None
+          logo_url = "https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/docs/assets/noweda-wordmark-fallback.svg"
+          assert f'src="{logo_url}"' in html
           for label in ["Findings to review", "Use your own CSV"]:
               assert f"<strong>{escape(label)}</strong>" in html, label
           PY

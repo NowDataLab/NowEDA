@@ -860,7 +860,7 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
     patterns = {}
     scoring_features = selected_features
     if target is not None:
-        from noweda.visualization import build_visual_diagnostics
+        from noweda.visualization import _pairwise_target_signals, build_visual_diagnostics
 
         correlation = results.get("correlation", {})
         near_perfect = []
@@ -900,11 +900,27 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
         excluded = set(near_perfect) | set(visual["excluded_features"]) | set(visual["leakage_candidates"])
         scoring_features = [column for column in selected_features if column not in excluded]
         feature_df = feature_df[scoring_features]
+        visual["pairwise_signals"] = []
         if target_summary["readiness"] != "limited":
             for column, shape in visual["feature_shapes"].items():
                 if column not in excluded:
                     strength = visual["supported_features"][column]["strength"]
                     patterns[shape] = max(strength, patterns.get(shape, 0.0))
+            weak_features = [
+                item["column"] for item in visual["associations"]
+                if item["column"] not in excluded and item["column"] not in visual["supported_features"]
+            ]
+            pairs = _pairwise_target_signals(df, target, resolved, weak_features)
+            visual["pairwise_signals"] = pairs
+            if pairs:
+                strongest = pairs[0]
+                patterns["nonlinear"] = max(patterns.get("nonlinear", 0.0), strongest["strength"])
+                left, right = strongest["features"]
+                visual["model_signals"].append(
+                    f"{left!r} and {right!r} show stronger target structure together across "
+                    f"{strongest['rows']:,} screened rows. Check that both inputs are available at "
+                    "prediction time, then compare a model that can represent interactions."
+                )
 
     selected_results = _selected_results(results, scoring_features)
     profile = _profile(

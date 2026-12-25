@@ -30,8 +30,34 @@ categorical features. It compares target behavior across numeric quantile
 bins or category groups and checks effect size and available observations.
 Suspected leakage and excluded fields do not contribute to the ranking. If
 no usable features remain, NowEDA suggests a reference based on training
-labels alone. A pair of features can still show useful structure in the
-boundary plots when each feature is weak on its own.
+labels alone.
+
+### When features matter together
+
+`ml_eda()` checks pairs among up to eight individually weak features using
+at most 5,000 labeled rows. It looks for a strong target association in their
+joint groups and checks that both individual relationships are weak on the
+same rows. A supported pair favors methods that can represent interactions.
+Check that both features are available at prediction time, then compare the
+candidates on a validation set.
+
+```python
+import pandas as pd
+
+orders = pd.DataFrame({
+    "new_customer": [False, False, True, True] * 30,
+    "used_coupon": [False, True, False, True] * 30,
+})
+orders["outcome"] = orders["new_customer"] ^ orders["used_coupon"]
+plan = orders.ml_eda(target="outcome", plan=True)
+print(plan["visual_diagnostics"]["pairwise_signals"])
+```
+
+In this synthetic example, the outcome depends on the combination. Each
+returned finding identifies the two features, the association strength on
+a 0–1 scale, and the number of complete rows screened. The check focuses on
+well-populated groups. It uses categories directly when there are up to four
+values and bins higher-cardinality numeric features into quartiles.
 
 Use `viz_eda(target=...)` to inspect the visual evidence behind model-family
 signals and optional fitted visual baselines before a full modeling workflow:
@@ -41,9 +67,9 @@ visuals = df.viz_eda(target="fraud_flag", max_plots=15)
 print(visuals["model_signals"])
 ```
 
-When a target is supplied, `ml_eda()` reuses the same diagnostic evidence so its
-written guidance stays aligned with the charts. `ml_eda()` itself remains
-model-free; any disposable fitted overlays belong to `viz_eda()`. See
+When a target is supplied, `ml_eda()` shares the single-feature evidence with
+`viz_eda()` and adds its pairwise screen. `ml_eda()` remains model-free.
+`viz_eda()` fits the disposable chart overlays. See
 [Visual ML Diagnostics](visual-diagnostics.md) for chart selection, sampling,
 returned fields, and interpretation limits.
 
@@ -169,7 +195,7 @@ With `plan=True`, `ml_eda()` returns these fields after printing the guidance:
 | `warnings` | Conditions requiring review before modeling |
 | `supervised_unavailable` | Whether a supervised request with no observed labels fell back to an assessment |
 | `supported_problem_types` | List of supported task names |
-| `visual_diagnostics` | Associations and chart interpretations when diagnostics are available for the supplied target |
+| `visual_diagnostics` | Associations, feature shapes, `pairwise_signals`, and interpretations for the supplied target |
 
 Use a leakage-safe train/validation design, fit preprocessing only on training data,
 and compare metrics that match the actual decision objective.

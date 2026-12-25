@@ -39,6 +39,11 @@ report
 In large mode, `dimensions` describes the analyzed sample and `large_mode`
 also records the source file dimensions and the scope of the findings.
 
+NowEDA reuses analysis internally when the data is unchanged. The report,
+summary, scores, and insights returned to you are safe to edit. For example,
+you can remove sections from a report before exporting it and still get the
+complete report the next time you call `report_eda()`.
+
 ---
 
 ## results

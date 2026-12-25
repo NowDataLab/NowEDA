@@ -3,6 +3,9 @@ title: Automated Exploratory Data Analysis for Python and pandas
 description: Use NowEDA to profile a pandas DataFrame, find missing values and duplicates, and decide what to check before modeling.
 ---
 
+![](assets/noweda-wordmark-light.svg#only-light){ width="380" }
+![](assets/noweda-wordmark-dark.svg#only-dark){ width="380" }
+
 # NowEDA — Automated Exploratory Data Analysis for Python and pandas
 
 [![PyPI version](https://img.shields.io/pypi/v/noweda?label=PyPI)](https://pypi.org/project/noweda/)

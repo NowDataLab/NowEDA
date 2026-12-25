@@ -203,7 +203,6 @@ class LargeEDAAccessor:
         """Return a sampled report with large-mode metadata describing its scope."""
         self._announce_sample("report_eda()")
         report = self._pandas_accessor().report()
-        report = dict(report)
         sampled = self._dataset.row_count > self._dataset.chunksize
         report["large_mode"] = {
             "source": self._dataset.path,

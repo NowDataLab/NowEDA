@@ -1,8 +1,9 @@
 from noweda.dtypes import is_textual
 import hashlib
 import pandas as pd
+from copy import deepcopy
 from functools import wraps
-from noweda.core.engine import AutoEDAEngine
+from noweda.core.engine import AutoEDAEngine, _check_nested_columns
 from noweda.comparison import comparison_sections
 from noweda.insights.findings import findings_to_review
 from noweda.plugins import default_plugins
@@ -52,7 +53,12 @@ class NowEDAAccessor:
 
     def _ensure_analyzed(self):
         # Check values, row order, index, column names and dtype metadata.
-        digest = hashlib.sha256(pd.util.hash_pandas_object(self._df, index=True).values.tobytes())
+        try:
+            row_hashes = pd.util.hash_pandas_object(self._df, index=True)
+        except TypeError:
+            _check_nested_columns(self._df)
+            raise
+        digest = hashlib.sha256(row_hashes.values.tobytes())
         digest.update(repr(tuple(self._df.columns)).encode())
         digest.update(repr([repr(dtype) for dtype in self._df.dtypes]).encode())
         fingerprint = digest.digest()
@@ -65,25 +71,25 @@ class NowEDAAccessor:
         """Force analysis to run again and return the complete report."""
         self._report = None
         self._ensure_analyzed()
-        return self._report
+        return deepcopy(self._report)
 
     def summary(self):
         """Return raw results from all built-in plugins."""
         self._ensure_analyzed()
-        return self._report["results"]
+        return deepcopy(self._report["results"])
 
     def insights(self):
         self._ensure_analyzed()
-        return self._report["insights"]
+        return self._report["insights"].copy()
 
     def score(self):
         self._ensure_analyzed()
-        return self._report["scores"]
+        return self._report["scores"].copy()
 
     def report(self):
         """Return the complete analysis report dict (for programmatic use, e.g., HTML export)."""
         self._ensure_analyzed()
-        return self._report
+        return deepcopy(self._report)
 
     # ────────────────────────────────────────────────────────────────────────
     # Convenience one-liner methods — Quick access to individual tables
