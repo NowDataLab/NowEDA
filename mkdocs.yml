@@ -9,6 +9,7 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  custom_dir: overrides
   logo: assets/noweda-monogram.svg
   favicon: assets/noweda-monogram.svg
   palette:
@@ -57,11 +58,19 @@ markdown_extensions:
   - toc:
       permalink: true
 
+extra_css:
+  - assets/stylesheets/tutorials.css
+
 nav:
   - Home: index.md
   - Getting Started:
     - Installation: installation.md
     - Quick Start: quickstart.md
+  - Tutorials:
+    - Overview: tutorials/index.md
+    - Check a CSV: tutorials/check-a-csv.md
+    - Explore customer churn: tutorials/explore-customer-churn.md
+    - Share an HTML report: tutorials/share-an-html-report.md
   - Core Workflow:
     - Reading Data: user-guide/reading-data.md
     - DataFrame Methods: user-guide/accessor.md

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-labelledby="title">
+  <title id="title">NowEDA monogram</title>
+  <circle cx="96" cy="96" r="86" fill="#f3e9ff" stroke="#c2a1ff" stroke-width="6"/>
+  <path d="M62 134V58h18l32 43V58h18v76h-18l-32-43v43z" fill="#24108a"/>
+  <circle cx="52" cy="52" r="8" fill="#bd7000"/>
+  <circle cx="140" cy="52" r="8" fill="#d71b81"/>
+  <circle cx="52" cy="140" r="8" fill="#d71b81"/>
+  <circle cx="140" cy="140" r="8" fill="#bd7000"/>
+</svg>

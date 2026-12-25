@@ -27,7 +27,7 @@ df.stats_eda()
 ```
 
 [Run a complete example](quickstart.md){ .md-button .md-button--primary }
-[Generate a report from a CSV](examples/csv-report.md){ .md-button }
+[Browse tutorials](tutorials/index.md){ .md-button }
 [Look up a method](api-reference.md){ .md-button }
 
 ## What you can do with the findings

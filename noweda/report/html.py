@@ -73,6 +73,7 @@ def generate_html_report(report, output_path):
 <title>NowEDA Report</title>
 <style>
   :root {{
+    color-scheme: dark;
     --bg: #0f1117;
     --surface: #1a1d27;
     --surface2: #22263a;
@@ -83,6 +84,21 @@ def generate_html_report(report, output_path):
     --green: #4ade80;
     --yellow: #facc15;
     --red: #f87171;
+  }}
+  @media (prefers-color-scheme: light) {{
+    :root {{
+      color-scheme: light;
+      --bg: #f7f5fc;
+      --surface: #fff;
+      --surface2: #f2edf9;
+      --border: #d9cdeb;
+      --text: #211637;
+      --muted: #5c4b77;
+      --accent: #5428a3;
+      --green: #17643a;
+      --yellow: #805400;
+      --red: #a62b42;
+    }}
   }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{ background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; }}
