@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 212" role="img" aria-labelledby="title">
   <title id="title">NowEDA</title>
-  <rect width="660" height="212" rx="20" fill="#f4f0ff"/>
 
   <g transform="translate(18 18)">
     <circle cx="88" cy="88" r="86" fill="#1b0b73"/>
