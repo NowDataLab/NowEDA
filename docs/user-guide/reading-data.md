@@ -1,46 +1,74 @@
 # Reading Data
 
-`eda.read()` is your single entry point for loading any tabular dataset. It auto-detects the file format from the extension, routes to the correct pandas reader, and returns a standard DataFrame with the `df.noweda` accessor ready to use.
+`read_eda()` chooses a reader from the file extension and returns a pandas
+DataFrame in small mode. You can call NowEDA's analysis methods directly on
+the returned DataFrame. See the [API reference](../api-reference.md#loading-data)
+for loader signatures and [large-mode methods](../api-reference.md#large-mode-datasets).
 
 ---
 
 ## Basic Usage
 
 ```python
-import noweda as eda
+from noweda import read_eda
 
-df = eda.read("path/to/file.csv")
+df = read_eda("path/to/file.csv")
 ```
 
-All `**kwargs` are forwarded directly to the underlying pandas reader, so every option you know from `pd.read_csv`, `pd.read_excel`, etc. works exactly the same way.
+Small mode accepts format-specific pandas options. For example, `nrows=5_000`
+on a CSV loads the first 5,000 rows. Without a row limit, the resulting
+DataFrame must fit in memory.
 
-Use explicit large mode when a CSV, TSV, TXT, or Parquet file should remain on
-disk. It returns a `LargeDataset`, rather than a pandas DataFrame, with the
-same core `.eda` workflow:
+Choose large mode for a CSV, TSV, TAB, TXT, or Parquet file that should stay
+on disk. It returns a `LargeDataset` with six analysis methods and a pandas
+preview from `head()`. Pass the file path, mode, and chunk size. Extra reader
+options such as `sep` or `nrows` are supported in small mode.
 
 ```python
-data = eda.read("data.csv", mode="large", chunksize=100_000)
-data.eda.statsall()
-visuals = data.eda.vizall(
+from noweda import read_eda
+
+data = read_eda("data.csv", mode="large", chunksize=100_000)
+print(data.shape)
+preview = data.head()
+data.stats_eda()
+visuals = data.viz_eda(
     target="fraud_flag",
     sample=25_000,
     max_plots=15,
 )
-data.eda.mlall(target="fraud_flag")
+data.ml_eda(target="fraud_flag")
+report = data.report_eda()
+print(report["large_mode"])
 ```
 
-Large mode calculates dataset dimensions exactly. `statsall()`, `report()`,
-`vizall()`, `mlall()`, `profile_column()`, and `compare()` otherwise use a
-bounded sample and announce its size before displaying estimated findings.
-`statsall()`, `vizall()`, and `mlall()` default to `sample=10_000` in large
-mode; pass another positive integer to adjust the analysis scope. Review the
-returned `vizall()` scope to confirm how many source and sample rows were used.
+Large mode calculates source dimensions exactly and announces how many rows
+each analysis uses. `stats_eda()`, `viz_eda()`, and `ml_eda()` default to
+`sample=10_000` in large mode. Pass a positive integer to change the cap.
+`report_eda()`, `profile_column_eda()`, and `compare_eda()` use the loader's
+`chunksize`. If the source fits within the cap, the method uses all rows.
+Check the returned chart's `scope` or the report's `large_mode` metadata to
+see which rows the findings represent.
 
-`eda.read_chunked()` always uses pandas. Use `concat=False` to iterate within bounded memory; the default `concat=True` retains all chunks and allocates a combined DataFrame.
+### Process every row in batches
+
+`read_chunked_eda()` uses pandas to iterate over delimited text or
+line-delimited JSON. Set `concat=False` to process one chunk at a time.
+The default `concat=True` combines the chunks into a single DataFrame.
+
+```python
+from noweda import read_chunked_eda
+
+rows = 0
+for chunk in read_chunked_eda("data.csv", chunksize=20_000, concat=False):
+    rows += len(chunk)
+print(rows)
+```
 
 ---
 
 ## Supported Formats
+
+Run the `read_eda` import above before trying the format examples.
 
 ### Delimited Text
 
@@ -48,15 +76,15 @@ returned `vizall()` scope to confirm how many source and sample rows were used.
 
     ```python
     # Basic
-    df = eda.read("data.csv")
+    df = read_eda("data.csv")
 
     # With options
-    df = eda.read("data.csv", sep=",", encoding="utf-8", nrows=1000)
-    df = eda.read("data.csv", skiprows=2, header=0)
-    df = eda.read("data.csv", usecols=["id", "name", "amount"])
-    df = eda.read("data.csv", dtype={"id": str, "amount": float})
-    df = eda.read("data.csv", parse_dates=["created_at"])
-    df = eda.read("data.csv", na_values=["N/A", "NULL", "-"])
+    df = read_eda("data.csv", sep=",", encoding="utf-8", nrows=1000)
+    df = read_eda("data.csv", skiprows=2, header=0)
+    df = read_eda("data.csv", usecols=["id", "name", "amount"])
+    df = read_eda("data.csv", dtype={"id": str, "amount": float})
+    df = read_eda("data.csv", parse_dates=["created_at"])
+    df = read_eda("data.csv", na_values=["N/A", "NULL", "-"])
     ```
 
     File extensions recognized: `.csv`, `.CSV` (case-insensitive)
@@ -65,12 +93,12 @@ returned `vizall()` scope to confirm how many source and sample rows were used.
 
     ```python
     # Auto-detected as tab-separated
-    df = eda.read("data.tsv")
-    df = eda.read("data.tab")
+    df = read_eda("data.tsv")
+    df = read_eda("data.tab")
 
     # Override separator for non-standard delimiters
-    df = eda.read("data.csv", sep="|")    # pipe-delimited
-    df = eda.read("data.csv", sep=";")    # semicolon-delimited
+    df = read_eda("data.csv", sep="|")    # pipe-delimited
+    df = read_eda("data.csv", sep=";")    # semicolon-delimited
     ```
 
     File extensions recognized: `.tsv`, `.tab`
@@ -79,8 +107,8 @@ returned `vizall()` scope to confirm how many source and sample rows were used.
 
     ```python
     # Treated as CSV by default; pass sep= for other delimiters
-    df = eda.read("data.txt")
-    df = eda.read("data.txt", sep="\t")
+    df = read_eda("data.txt")
+    df = read_eda("data.txt", sep="\t")
     ```
 
 ---
@@ -91,18 +119,18 @@ returned `vizall()` scope to confirm how many source and sample rows were used.
 
     ```python
     # Basic — reads the first sheet
-    df = eda.read("data.xlsx")
+    df = read_eda("data.xlsx")
 
     # Specific sheet
-    df = eda.read("data.xlsx", sheet_name="Sales Q1")
-    df = eda.read("data.xlsx", sheet_name=0)   # by index
+    df = read_eda("data.xlsx", sheet_name="Sales Q1")
+    df = read_eda("data.xlsx", sheet_name=0)   # by index
 
     # Skip header rows
-    df = eda.read("data.xlsx", skiprows=3, header=0)
+    df = read_eda("data.xlsx", skiprows=3, header=0)
 
     # Select specific columns
-    df = eda.read("data.xlsx", usecols="A:E")
-    df = eda.read("data.xlsx", usecols=[0, 1, 4])
+    df = read_eda("data.xlsx", usecols="A:E")
+    df = read_eda("data.xlsx", usecols=[0, 1, 4])
     ```
 
     File extensions recognized: `.xlsx`, `.xlsm`, `.xlsb`. For `.xlsb`, install `noweda[excel]`.
@@ -110,8 +138,8 @@ returned `vizall()` scope to confirm how many source and sample rows were used.
 === "Legacy Excel (.xls)"
 
     ```python
-    df = eda.read("data.xls")
-    df = eda.read("data.xls", sheet_name="Sheet1")
+    df = read_eda("data.xls")
+    df = read_eda("data.xls", sheet_name="Sheet1")
     ```
 
     File extensions recognized: `.xls`
@@ -119,9 +147,9 @@ returned `vizall()` scope to confirm how many source and sample rows were used.
 === "OpenDocument (.ods)"
 
     ```python
-    df = eda.read("data.ods")
-    df = eda.read("data.odf")
-    df = eda.read("data.odt")
+    df = read_eda("data.ods")
+    df = read_eda("data.odf")
+    df = read_eda("data.odt")
     ```
 
     Requires `odfpy`: `pip install "noweda[excel]"`
@@ -135,15 +163,15 @@ returned `vizall()` scope to confirm how many source and sample rows were used.
     ```python
     # Records orient (most common)
     # [{"col1": val1, "col2": val2}, ...]
-    df = eda.read("data.json")
+    df = read_eda("data.json")
 
     # Other orients
-    df = eda.read("data.json", orient="columns")
-    df = eda.read("data.json", orient="index")
-    df = eda.read("data.json", orient="split")
+    df = read_eda("data.json", orient="columns")
+    df = read_eda("data.json", orient="index")
+    df = read_eda("data.json", orient="split")
 
-    # Nested JSON with normalization
-    df = eda.read("data.json", orient="records")
+    # Records written as a list of objects
+    df = read_eda("data.json", orient="records")
     ```
 
 === ".jsonl (JSON Lines)"
@@ -151,7 +179,7 @@ returned `vizall()` scope to confirm how many source and sample rows were used.
     Each line is one JSON object — common for streaming / log data:
 
     ```python
-    df = eda.read("events.jsonl", lines=True)
+    df = read_eda("events.jsonl", lines=True)
     ```
 
 ---
@@ -159,13 +187,13 @@ returned `vizall()` scope to confirm how many source and sample rows were used.
 ### XML
 
 ```python
-df = eda.read("data.xml")
+df = read_eda("data.xml")
 
 # Specify XPath to the row elements
-df = eda.read("data.xml", xpath=".//record")
+df = read_eda("data.xml", xpath=".//record")
 
 # Specify namespace
-df = eda.read("data.xml", namespaces={"ns": "http://example.com/ns"})
+df = read_eda("data.xml", namespaces={"ns": "http://example.com/ns"})
 ```
 
 !!! note
@@ -177,11 +205,11 @@ df = eda.read("data.xml", namespaces={"ns": "http://example.com/ns"})
 
 ```python
 # Reads the first `<table>` found in the file
-df = eda.read("data.html")
-df = eda.read("data.htm")
+df = read_eda("data.html")
+df = read_eda("data.htm")
 
-# Select a specific table by index (0-based)
-df = eda.read("data.html", match="Revenue")   # match by text
+# Select the first table that matches the text
+df = read_eda("data.html", match="Revenue")   # match by text
 ```
 
 !!! tip
@@ -192,17 +220,20 @@ df = eda.read("data.html", match="Revenue")   # match by text
 ### Parquet / Feather / ORC
 
 PyArrow is included in the standard `pip install noweda` package.
+For Parquet or ORC files of at least 128 MiB, small mode can try Spark when
+you pass no reader options. It still returns a pandas DataFrame and falls
+back to the pandas reader if Spark fails.
 
 === "Parquet"
 
     ```python
-    df = eda.read("data.parquet")
+    df = read_eda("data.parquet")
 
     # Specific columns (efficient — only reads those columns from disk)
-    df = eda.read("data.parquet", columns=["id", "amount", "date"])
+    df = read_eda("data.parquet", columns=["id", "amount", "date"])
 
     # Specific row groups
-    df = eda.read("data.parquet", filters=[("amount", ">", 1000)])
+    df = read_eda("data.parquet", filters=[("amount", ">", 1000)])
     ```
 
     Parquet is the industry standard for large analytical datasets.
@@ -211,8 +242,8 @@ PyArrow is included in the standard `pip install noweda` package.
 === "Feather"
 
     ```python
-    df = eda.read("data.feather")
-    df = eda.read("data.feather", columns=["col1", "col2"])
+    df = read_eda("data.feather")
+    df = read_eda("data.feather", columns=["col1", "col2"])
     ```
 
     Feather is optimized for fast read/write within Python/R workflows.
@@ -220,8 +251,8 @@ PyArrow is included in the standard `pip install noweda` package.
 === "ORC"
 
     ```python
-    df = eda.read("data.orc")
-    df = eda.read("data.orc", columns=["id", "value"])
+    df = read_eda("data.orc")
+    df = read_eda("data.orc", columns=["id", "value"])
     ```
 
     ORC is common in Hadoop and Spark pipelines.
@@ -236,16 +267,17 @@ PyArrow is included in the standard `pip install noweda` package.
     ```
 
 ```python
-df = eda.read("data.h5")
-df = eda.read("data.hdf5")
-df = eda.read("data.hdf")
+df = read_eda("data.h5")
+df = read_eda("data.hdf5")
+df = read_eda("data.hdf")
 
 # Specify the key (dataset name inside the HDF5 file)
-df = eda.read("data.h5", key="/transactions")
-df = eda.read("data.h5", key="df")
+df = read_eda("data.h5", key="/transactions")
+df = read_eda("data.h5", key="df")
 ```
 
-HDF5 stores multiple datasets in a single file under named keys. Use `h5py` or `pandas.HDFStore` to inspect what keys a file contains.
+HDF5 stores multiple datasets in a single file under named keys. Use
+`pandas.HDFStore` to inspect the keys of a pandas HDF file.
 
 ---
 
@@ -254,10 +286,10 @@ HDF5 stores multiple datasets in a single file under named keys. Use `h5py` or `
 === "Stata (.dta)"
 
     ```python
-    df = eda.read("data.dta")
+    df = read_eda("data.dta")
 
     # Convert categoricals (Stata uses numeric codes with labels)
-    df = eda.read("data.dta", convert_categoricals=True)
+    df = read_eda("data.dta", convert_categoricals=True)
     ```
 
     No extra dependencies needed.
@@ -265,14 +297,14 @@ HDF5 stores multiple datasets in a single file under named keys. Use `h5py` or `
 === "SAS (.sas7bdat / .xpt)"
 
     ```python
-    df = eda.read("data.sas7bdat")
-    df = eda.read("data.xpt")      # SAS transport format
+    df = read_eda("data.sas7bdat")
+    df = read_eda("data.xpt")      # SAS transport format
 
-    # Chunk large SAS files
-    df = eda.read("data.sas7bdat", chunksize=10000)
     ```
 
-    No extra dependencies needed.
+    No extra dependencies needed. For chunked SAS reads, call pandas'
+    `pd.read_sas(..., chunksize=10_000)` directly, then use the NowEDA methods
+    on each DataFrame it yields.
 
 === "SPSS (.sav)"
 
@@ -282,11 +314,11 @@ HDF5 stores multiple datasets in a single file under named keys. Use `h5py` or `
         ```
 
     ```python
-    df = eda.read("data.sav")
-    df = eda.read("data.zsav")    # compressed SPSS
+    df = read_eda("data.sav")
+    df = read_eda("data.zsav")    # compressed SPSS
 
     # Apply value labels
-    df = eda.read("data.sav", apply_value_labels=True)
+    df = read_eda("data.sav", apply_value_labels=True)
     ```
 
 ---
@@ -294,8 +326,8 @@ HDF5 stores multiple datasets in a single file under named keys. Use `h5py` or `
 ### Python Pickle
 
 ```python
-df = eda.read("data.pkl")
-df = eda.read("data.pickle")
+df = read_eda("data.pkl")
+df = read_eda("data.pickle")
 ```
 
 !!! warning "Security note"
@@ -308,7 +340,7 @@ df = eda.read("data.pickle")
 ### Unsupported format
 
 ```python
-eda.read("data.avro")
+read_eda("data.avro")
 # ValueError: Unsupported file extension: '.avro'
 # Supported extensions: .csv, .feather, .h5, .hdf, ...
 ```
@@ -316,14 +348,14 @@ eda.read("data.avro")
 ### File not found
 
 ```python
-eda.read("missing.csv")
+read_eda("missing.csv")
 # FileNotFoundError: File not found: missing.csv
 ```
 
 ### Missing optional dependency
 
 ```python
-eda.read("data.parquet")
+read_eda("data.parquet")
 # Reinstall NowEDA to include its standard pyarrow dependency.
 ```
 
@@ -343,11 +375,11 @@ eda.read("data.parquet")
 | `.json` `.jsonl` | JSON / JSON Lines | — |
 | `.xml` | XML | `lxml` (auto-installed) |
 | `.html` `.htm` | HTML table | `lxml` (auto-installed) |
-| `.parquet` | Apache Parquet | `pyarrow` |
-| `.feather` | Apache Feather | `pyarrow` |
-| `.orc` | Apache ORC | `pyarrow` |
-| `.h5` `.hdf` `.hdf5` | HDF5 | `tables` |
+| `.parquet` | Apache Parquet | Included via `pyarrow` |
+| `.feather` | Apache Feather | Included via `pyarrow` |
+| `.orc` | Apache ORC | Included via `pyarrow` |
+| `.h5` `.hdf` `.hdf5` | HDF5 | `noweda[hdf]` |
 | `.dta` | Stata | — |
 | `.sas7bdat` `.xpt` | SAS | — |
-| `.sav` `.zsav` | SPSS | `pyreadstat` |
+| `.sav` `.zsav` | SPSS | `noweda[spss]` |
 | `.pkl` `.pickle` | Python pickle | — |

@@ -1,5 +1,11 @@
 # Missing Values Plugin
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 **Class:** `MissingDataPlugin`  
 **Result key:** `missing`  
 **Import:** `from noweda.plugins.missing import MissingDataPlugin`
@@ -24,7 +30,9 @@ The Missing Values plugin computes the fraction of null/NaN values in each colum
 }
 ```
 
-Values are floats in the range `[0.0, 1.0]`. Every column in the DataFrame appears in the output.
+Values are floats in the range `[0.0, 1.0]`. Every column in the DataFrame
+appears in the output. For a notebook table, use `df.missing_eda()` for
+formatted rates or `df.missing_eda(format="number")` for counts.
 
 ---
 
@@ -44,7 +52,7 @@ NowEDA uses these thresholds to generate insights and penalise scores:
 ## How to Use the Results
 
 ```python
-summary = df.noweda.summary()
+summary = df.summary_eda()
 missing = summary["missing"]
 
 # Columns with any missing values
@@ -109,7 +117,7 @@ Once NowEDA identifies which columns have missing data and at what rate, you can
 
 ```python
 # Example: act on NowEDA's findings
-missing = df.noweda.summary()["missing"]
+missing = df.summary_eda()["missing"]
 
 # Drop columns with >50% missing
 cols_to_drop = [col for col, pct in missing.items() if pct > 0.5]

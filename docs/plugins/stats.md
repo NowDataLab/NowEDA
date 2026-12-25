@@ -1,5 +1,11 @@
 # Descriptive Stats Plugin
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 **Class:** `StatsPlugin`  
 **Result key:** `stats`  
 **Import:** `from noweda.plugins.stats import StatsPlugin`
@@ -77,7 +83,7 @@ A few executives earn $500k+
 ## How to Use the Results
 
 ```python
-summary = df.noweda.summary()
+summary = df.summary_eda()
 stats = summary["stats"]
 
 # Print mean and std for all numeric columns

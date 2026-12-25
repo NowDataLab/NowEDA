@@ -6,20 +6,21 @@
 
 **Q: Does NowEDA modify my DataFrame?**
 
-No. NowEDA only reads your DataFrame. Plugins never mutate the input. The accessor stores analysis results on its own instance, not on the DataFrame object.
+NowEDA reads the data and caches analysis results on the DataFrame object.
+The values and columns stay as supplied.
 
 ---
 
-**Q: Does NowEDA work with DataFrames I didn't load with `eda.read()`?** (e.g., `pd.read_sql`, `pd.read_csv`)
+**Q: Does NowEDA work with DataFrames I didn't load with `read_eda()`?** (e.g., `pd.read_sql`, `pd.read_csv`)
 
-Yes. As long as `import noweda as eda` has been executed, `df.noweda.*` is available on any pandas DataFrame, regardless of how it was created.
+Yes. After `import noweda`, the direct methods work on any pandas DataFrame.
 
 ```python
-import noweda as eda
+import noweda
 import pandas as pd
 
 df = pd.read_sql("SELECT * FROM orders", conn)
-df.noweda.insights()   # works
+df.insights_eda()   # works
 ```
 
 ---
@@ -27,36 +28,43 @@ df.noweda.insights()   # works
 **Q: How do I use NowEDA with a DataFrame from a database?**
 
 ```python
-import noweda as eda
+import noweda
 import pandas as pd
 import sqlite3
 
 conn = sqlite3.connect("mydb.sqlite")
 df = pd.read_sql("SELECT * FROM transactions LIMIT 10000", conn)
-df.noweda.score()
+df.score_eda()
 ```
 
 ---
 
-**Q: Why is `df.noweda` not available?**
+**Q: Why can't I call `df.stats_eda()`?**
 
-You need to `import noweda as eda` in the same Python session. The import is what registers the accessor. If you just did `from noweda.plugins.pii import PIIDetectorPlugin` without importing the top-level package, the accessor won't be registered.
+Import NowEDA in the same Python session as your DataFrame. In Jupyter,
+make sure the import cell has run in the current kernel. For the direct
+methods in this checkout, follow the [installation guide](installation.md).
 
 ```python
-import noweda as eda   # this line is required
+import noweda
 ```
+
+If the import warns that another package already registered `stats_eda`,
+see [compatibility with earlier releases](changelog.md#compatibility-with-earlier-releases)
+for the fallback.
 
 ---
 
-**Q: I updated a column and re-ran `df.noweda.insights()` — it returned the same old results. Why?**
+**Q: I updated a column and re-ran `df.insights_eda()` — it returned the same old results. Why?**
 
-Since 0.1.3, changes to DataFrame values and schema automatically invalidate the
-cached report. You can also explicitly force a new analysis:
+Changes to DataFrame values or schema invalidate the cached report. If you
+saved an earlier result in a variable, call the method again to get fresh
+results. You can also explicitly force a new analysis.
 
 ```python
 df["col"] = df["col"].fillna(0)
-df.noweda.score()       # reflects the modified values
-report = df.noweda.refresh()
+df.score_eda()       # reflects the modified values
+report = df.refresh_eda()
 ```
 
 ---
@@ -69,7 +77,7 @@ It does not choose one silently. The target represents what you want to predict,
 so supervised guidance requires you to name it:
 
 ```python
-df.noweda.mlall(target="fraud_flag", problem_type="classification")
+df.ml_eda(target="fraud_flag", problem_type="classification")
 ```
 
 If you omit `problem_type` but provide `target`, NowEDA infers classification or
@@ -78,7 +86,7 @@ the inference so you can override it.
 
 ---
 
-**Q: What happens if I call `df.noweda.mlall()` with no arguments?**
+**Q: What happens if I call `df.ml_eda()` with no arguments?**
 
 It assesses the dataset first. The output shows possible target candidates for
 review, supervised and unsupervised readiness, likely identifiers, and ranked
@@ -89,21 +97,21 @@ algorithms into an unsupervised ranking.
 
 **Q: Are the recommended algorithms expected to be the best performers?**
 
-No. They are task-specific candidates based on data characteristics. NowEDA does
-not fit or evaluate models in `mlall()`. Stars and `/5` values are
-estimated dataset-fit ratings, not expected accuracy. The output includes suitable
-validation approaches, metrics, preprocessing, and cautions so you can compare the
-candidates without leakage.
+Treat `Estimated fit: 7.2/10` as a guide for which candidate to test first.
+The estimate reflects observed data patterns and preparation needs. If the
+supervised evidence is limited, NowEDA suggests a baseline without a fit
+score. Use the suggested validation approach and metric to compare how the
+models perform on held-out data.
 
 ---
 
-**Q: Can `vizall()` tell me whether to use a linear or nonlinear model?**
+**Q: Can `viz_eda()` tell me whether to use a linear or nonlinear model?**
 
 It provides evidence for choosing models to compare, not a final selection.
 Pass the target explicitly:
 
 ```python
-visuals = df.noweda.vizall(target="fraud_flag", max_plots=15)
+visuals = df.viz_eda(target="fraud_flag", max_plots=15)
 print(visuals["model_signals"])
 ```
 
@@ -127,7 +135,9 @@ as ordinary regression.
 **Q: My file has a `.txt` extension but it's tab-separated. How do I load it?**
 
 ```python
-df = eda.read("data.txt", sep="\t")
+from noweda import read_eda
+
+df = read_eda("data.txt", sep="\t")
 ```
 
 `.txt` is treated as CSV by default. Pass `sep=` to override.
@@ -136,27 +146,31 @@ df = eda.read("data.txt", sep="\t")
 
 **Q: How does NowEDA handle very large files?**
 
-Use explicit large mode for CSV, TSV, TXT, and Parquet files that should stay on disk:
+Use explicit large mode for CSV, TSV, TAB, TXT, and Parquet files that stay on disk.
 
 ```python
-data = eda.read("large.csv", mode="large", chunksize=100_000)
-data.eda.statsall()
-visuals = data.eda.vizall(target="outcome", sample=25_000)
+from noweda import read_eda
+
+data = read_eda("large.csv", mode="large", chunksize=100_000)
+data.stats_eda()
+visuals = data.viz_eda(target="outcome", sample=25_000)
 print(visuals["scope"])
 ```
 
-Large mode uses `sample=10_000` by default for `statsall()`, `vizall()`, and
-`mlall()`. Pass another positive integer to change that scope. It prints a
-notice whenever a result is sample-based. Use
-`read_chunked(..., concat=False)` when you need manual streaming over CSV or
-line-delimited JSON batches.
+Large mode uses `sample=10_000` by default for `stats_eda()`, `viz_eda()`, and
+`ml_eda()`. Pass another positive integer to change that scope. Large-mode
+`report_eda()`, `profile_column_eda()`, and `compare_eda()` use the loader's
+`chunksize`. Use `read_chunked_eda(..., concat=False)` when you need manual
+streaming over delimited text or line-delimited JSON.
 
 ---
 
 **Q: I have a multi-sheet Excel file. How do I load a specific sheet?**
 
 ```python
-df = eda.read("report.xlsx", sheet_name="Q3 Sales")
+from noweda import read_eda
+
+df = read_eda("report.xlsx", sheet_name="Q3 Sales")
 ```
 
 All `**kwargs` are passed to `pd.read_excel()`.
@@ -165,12 +179,14 @@ All `**kwargs` are passed to `pd.read_excel()`.
 
 **Q: Can NowEDA read files from a URL?**
 
-Not directly — `eda.read()` / `noweda.read()` requires a local file path. Download first:
+Download the file first. `read_eda()` takes a local file path.
 
 ```python
+from noweda import read_eda
+
 import urllib.request
 urllib.request.urlretrieve("https://example.com/data.csv", "data.csv")
-df = eda.read("data.csv")
+df = read_eda("data.csv")
 ```
 
 ---
@@ -206,7 +222,9 @@ No. The Correlation plugin only runs on numeric columns. With no numeric data, t
 
 **Q: The Schema plugin marked my `age` column as `id_candidate`. Why?**
 
-`id_candidate` for integer columns requires 100% uniqueness. If your `age` column has all distinct values (no repeated ages), it triggers this rule. In practice, adding more rows usually causes some ages to repeat and removes the flag. You can also just ignore this insight for domain columns you know are not IDs.
+`id_candidate` for an integer column requires more than five distinct values
+and an observed value unique to every row. An age column can meet that rule
+in a small sample. Use the column's meaning to decide whether to keep it.
 
 ---
 
@@ -225,7 +243,7 @@ Common causes:
 - Many `text`-role columns (free text needs NLP preprocessing) — each reduces by 3
 - Missing values — even small amounts reduce readiness
 
-Check `df.noweda.summary()["stats"]` for skewness values and `df.noweda.summary()["schema"]` for column roles.
+Check `df.summary_eda()["stats"]` for skewness values and `df.summary_eda()["schema"]` for column roles.
 
 ---
 
@@ -238,7 +256,7 @@ Check `df.noweda.summary()["stats"]` for skewness values and `df.noweda.summary(
 | 21–50 | Moderate |
 | >50 | High |
 
-A risk of 25 means one PII column (e.g., emails, +15) and one encoded column (+10) were detected. Check `df.noweda.summary()["pii"]` and `["encoding"]` to see exactly what was found.
+A risk of 25 means one PII column (e.g., emails, +15) and one encoded column (+10) were detected. Check `df.summary_eda()["pii"]` and `["encoding"]` to see exactly what was found.
 
 ---
 

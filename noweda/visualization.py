@@ -1,4 +1,4 @@
-"""Ranked, ML-aware visual diagnostics used by ``DataFrame.eda.vizall``.
+"""Ranked, ML-aware visual diagnostics used by ``DataFrame.viz_eda``.
 
 Most analysis is descriptive.  Small, disposable diagnostic estimators may be
 fitted to draw regression, classification-boundary, and clustering overlays.
@@ -123,34 +123,72 @@ def _association(feature: pd.Series, target: pd.Series, problem_type: str) -> fl
         return 0.0
 
 
-def _numeric_shape(feature: pd.Series, target: pd.Series, problem_type: str) -> Optional[str]:
+def _grouped_target_strength(groups, target, problem_type, threshold):
+    """Return the effect size when the grouped relationship passes screening."""
+    from scipy.stats import chi2_contingency, f
+
+    pairs = pd.DataFrame({"group": groups, "target": target}).dropna()
+    group_count = pairs["group"].nunique()
+    if len(pairs) < 30 or group_count < 2 or pairs["target"].nunique() < 2:
+        return None
+
+    if problem_type == "classification":
+        if group_count * pairs["target"].nunique() > len(pairs) / 4:
+            return None
+        counts = pd.crosstab(pairs["group"], pairs["target"])
+        statistic, p_value, _, expected = chi2_contingency(counts, correction=False)
+        if (expected < 1).any() or (expected >= 5).mean() < 0.8:
+            return None
+        effect = math.sqrt(statistic / (len(pairs) * (min(counts.shape) - 1)))
+        return min(effect, 1.0) if effect >= 0.15 and p_value <= threshold else None
+
+    effect = _correlation_ratio(pairs["group"], pairs["target"])
+    residual_dof = len(pairs) - group_count
+    if effect < 0.25 or residual_dof <= 0:
+        return None
+    explained = effect ** 2
+    if explained == 1:
+        return effect
+    statistic = explained * residual_dof / ((1 - explained) * (group_count - 1))
+    return effect if f.sf(statistic, group_count - 1, residual_dof) <= threshold else None
+
+
+def _numeric_pattern(feature: pd.Series, target: pd.Series, problem_type: str,
+                     threshold: float):
     pairs = pd.DataFrame({"feature": feature, "target": target})
     pairs = pairs.replace([np.inf, -np.inf], np.nan).dropna()
-    if len(pairs) < 30 or pairs["feature"].nunique() < 5:
+    unique = pairs["feature"].nunique()
+    if len(pairs) < 30 or unique < 2:
         return None
+    bin_count = 8
+    if problem_type == "classification":
+        counts = pairs["target"].value_counts()
+        bin_count = min(bin_count, max(2, int(counts[counts > 0].min()) // 5))
     try:
-        bins = pd.qcut(
-            pairs["feature"], q=min(8, pairs["feature"].nunique()), duplicates="drop"
+        bins = pairs["feature"] if unique < 5 else pd.qcut(
+            pairs["feature"], q=min(bin_count, unique), duplicates="drop"
         )
     except (TypeError, ValueError):
         return None
-    if bins.nunique() < 4:
+    strength = _grouped_target_strength(bins, pairs["target"], problem_type, threshold)
+    if strength is None:
         return None
+    if unique < 5 or bins.nunique() < 4:
+        return "association", strength
 
     if problem_type == "regression":
         pearson = pairs["feature"].corr(pairs["target"])
         linear_strength = 0.0 if pd.isna(pearson) else float(abs(pearson))
-        binned_strength = _correlation_ratio(bins, pairs["target"])
-        nonlinear_gain = binned_strength ** 2 - linear_strength ** 2
+        nonlinear_gain = strength ** 2 - linear_strength ** 2
         if linear_strength >= 0.50 and nonlinear_gain < 0.10:
-            return "linear"
-        if binned_strength >= 0.40 and nonlinear_gain >= 0.10:
-            return "nonlinear"
-        return None
+            return "linear", strength
+        if strength >= 0.40 and nonlinear_gain >= 0.10:
+            return "nonlinear", strength
+        return "association", strength
 
     if pairs["target"].nunique() != 2:
-        return None
-    event = pairs["target"].value_counts().idxmin()
+        return "association", strength
+    event = counts[counts > 0].idxmin()
     working = pairs.assign(_bin=bins, _event=(pairs["target"] == event).astype(float))
     grouped = working.groupby("_bin", observed=True)
     x_values = grouped["feature"].mean().to_numpy(dtype=float)
@@ -159,13 +197,13 @@ def _numeric_shape(feature: pd.Series, target: pd.Series, problem_type: str) -> 
     # absolute event-rate spread is modest.  A 10-point spread is large enough
     # to flag for visual validation without treating small bin noise as shape.
     if len(rates) < 4 or float(np.nanmax(rates) - np.nanmin(rates)) < 0.10:
-        return None
+        return "association", strength
     logits = np.log(np.clip(rates, 0.01, 0.99) / (1 - np.clip(rates, 0.01, 0.99)))
     coefficients = np.polyfit(x_values, logits, 1)
     fitted = np.poly1d(coefficients)(x_values)
     total = float(((logits - logits.mean()) ** 2).sum())
     r_squared = 0.0 if total <= 0 else 1 - float(((logits - fitted) ** 2).sum()) / total
-    return "linear" if r_squared >= 0.75 else "nonlinear"
+    return ("linear" if r_squared >= 0.75 else "nonlinear"), strength
 
 
 def build_visual_diagnostics(
@@ -174,6 +212,7 @@ def build_visual_diagnostics(
     *,
     target: Any = None,
     problem_type: Optional[str] = None,
+    leakage_review: Iterable = (),
 ) -> dict:
     """Return ranked evidence for visualization and ML guidance."""
     if not df.columns.is_unique:
@@ -243,6 +282,7 @@ def build_visual_diagnostics(
     observations = []
     model_signals = []
     shapes = {}
+    supported_features = {}
 
     target_summary = None
     if target_series is not None:
@@ -291,7 +331,7 @@ def build_visual_diagnostics(
         target_tokens = _name_tokens(target)
         leakage_candidates = [
             item["column"] for item in associations
-            if item["score"] >= 0.9995
+            if item["column"] in leakage_review or item["score"] >= 0.9995
             or (
                 item["score"] >= 0.90
                 and bool(target_tokens.intersection(_name_tokens(item["column"])))
@@ -302,28 +342,42 @@ def build_visual_diagnostics(
                 "Possible target leakage: {} has a near-deterministic univariate association; verify when it becomes available."
                 .format(", ".join(_label(column) for column in leakage_candidates[:3]))
             )
-        for column in ranked_numeric[:10]:
-            if column in leakage_candidates:
-                continue
-            shape = _numeric_shape(df[column], target_series, problem_type)
-            if shape:
-                shapes[column] = shape
+        numeric_candidates = [col for col in ranked_numeric if col not in leakage_candidates][:10]
+        categorical_candidates = [col for col in ranked_categorical if col not in leakage_candidates][:10]
+        # Correct for screening multiple columns, including those outside the display budget.
+        threshold = 0.05 / max(1, len(associations))
+        for column in numeric_candidates:
+            signal = _numeric_pattern(df[column], target_series, problem_type, threshold)
+            if signal:
+                pattern, strength = signal
+                supported_features[column] = {"pattern": pattern, "strength": strength}
+                if pattern != "association":
+                    shapes[column] = pattern
+        for column in categorical_candidates:
+            strength = _grouped_target_strength(df[column], target_series, problem_type, threshold)
+            if strength is not None:
+                supported_features[column] = {"pattern": "association", "strength": strength}
         linear_features = [column for column, shape in shapes.items() if shape == "linear"]
         nonlinear_features = [column for column, shape in shapes.items() if shape == "nonlinear"]
         if linear_features:
             family = "linear regression" if problem_type == "regression" else "logistic regression or a linear SVM"
             model_signals.append(
-                "Approximately linear target structure appears in {}; {} is a reasonable baseline to validate."
+                "Approximately linear target structure appears in {}. Start by validating {}."
                 .format(", ".join(_label(column) for column in linear_features[:3]), family)
             )
         if nonlinear_features:
             model_signals.append(
-                "Curved or threshold-like target structure appears in {}; compare tree-based or nonlinear-kernel models."
+                "Curved or threshold-like target structure appears in {}. Compare tree-based or nonlinear-kernel models."
                 .format(", ".join(_label(column) for column in nonlinear_features[:3]))
             )
-        if associations and associations[0]["score"] < 0.15:
+        if supported_features and not shapes:
             model_signals.append(
-                "Univariate target separation is limited; interactions or additional features may matter more than any single chart."
+                "Target associations appear in {}. Start with a simple baseline."
+                .format(", ".join(_label(column) for column in list(supported_features)[:3]))
+            )
+        if not supported_features:
+            model_signals.append(
+                "The feature screen found limited univariate evidence. Interactions or additional features may warrant investigation."
             )
         if problem_type == "classification":
             model_signals.append(
@@ -359,6 +413,7 @@ def build_visual_diagnostics(
         "excluded_features": excluded,
         "leakage_candidates": leakage_candidates,
         "feature_shapes": shapes,
+        "supported_features": supported_features,
         "numeric_scales": numeric_scales,
         "observations": observations,
         "model_signals": model_signals,
@@ -763,7 +818,8 @@ def render_vizall(
         import matplotlib.pyplot as plt
     except ImportError:
         raise ImportError(
-            "matplotlib is required for vizall(). Install it with: pip install matplotlib"
+            "viz_eda() needs matplotlib, which is included in a standard NowEDA install. "
+            "Run: python -m pip install --upgrade noweda"
         ) from None
 
     diagnostics = build_visual_diagnostics(df, report, target=target)
@@ -839,7 +895,8 @@ def render_vizall(
         model_numeric = _model_numeric_features(training_evidence)
     if diagnostic_tools is None:
         diagnostics["observations"].append(
-            "Install noweda[viz] to include fitted model overlays."
+            "Fitted model overlays are unavailable because scikit-learn could not be imported. "
+            "Check your NowEDA installation."
         )
     elif split is not None and problem_type == "regression":
         if budget.remaining >= 2 and model_numeric:

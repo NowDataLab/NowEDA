@@ -1,5 +1,11 @@
 # Outlier Detection Plugin
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 **Class:** `OutlierPlugin`  
 **Result key:** `outliers`  
 **Import:** `from noweda.plugins.outliers import OutlierPlugin`
@@ -50,7 +56,7 @@ Only numeric columns appear. String, datetime, and boolean columns are skipped.
 ## How to Use the Results
 
 ```python
-summary = df.noweda.summary()
+summary = df.summary_eda()
 outliers = summary["outliers"]
 
 # Columns with outliers
@@ -76,10 +82,13 @@ print(outlier_rows)
 | `> 1%` and `≤ 5%` | −5 | −5 |
 | `≤ 1%` | 0 | 0 |
 
-Starting in 0.1.4, the denominator sums nonmissing counts in the numeric columns
+The denominator sums nonmissing counts in the numeric columns
 with outlier results. The same rate incurs the same penalty at any dataset size.
 Missing denominators produce an unavailable rate and no penalty. See
 [score contributions](../scoring.md#outlier-rates-and-score-contributions-014).
+
+`df.outliers_eda(format="percentage")` displays a per-column percentage of
+all rows. The scoring rule pools the outliers across observed numeric cells.
 
 ---
 

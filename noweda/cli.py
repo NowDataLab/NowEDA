@@ -1,6 +1,7 @@
 from noweda.dtypes import is_textual
 import argparse
-from noweda import read
+from noweda import read_eda
+from noweda.insights.findings import findings_to_review
 from noweda.report.html import generate_html_report
 from noweda.report.json import generate_json_report
 
@@ -39,7 +40,7 @@ def main():
 
     args = parser.parse_args()
 
-    df = read(args.file)
+    df = read_eda(args.file)
     report = df.noweda.report()
     results = report["results"]
     scores  = report["scores"]
@@ -56,6 +57,16 @@ def main():
     print(f"{_BOLD}{_CYAN}{bar}{_RESET}")
     print(f"  Rows    : {_BOLD}{len(df):,}{_RESET}")
     print(f"  Columns : {_BOLD}{len(df.columns)}{_RESET}")
+
+    print(f"\n{_BOLD}Findings to review{_RESET}\n{thin}")
+    if df.empty:
+        print("  There are no observations to review.")
+    else:
+        findings = findings_to_review(results, len(df))
+        for finding in findings:
+            print(f"  • {finding}")
+        if not findings:
+            print("  See the detailed checks below for other findings.")
 
     # ── Scores ───────────────────────────────────────────────────────────────
     print(f"\n{_BOLD}Scores{_RESET}\n{thin}")

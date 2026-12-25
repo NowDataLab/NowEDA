@@ -1,297 +1,151 @@
 <div align="left">
-  <img src="https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/assets/noweda-wordmark-logo.svg" alt="NowEDA" width="700" />
+  <img src="https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/assets/noweda-wordmark-logo.svg" alt="NowEDA" width="560" />
 </div>
 
 [![PyPI version](https://img.shields.io/pypi/v/noweda?cacheSeconds=300)](https://pypi.org/project/noweda/)
 
-# NowEDA
+# NowEDA — Automated Exploratory Data Analysis for Python and pandas
 
-NowEDA helps you explore a pandas table and choose a first machine learning model to try. Use `df.eda` to inspect your data, see how columns relate to an outcome, and get a shortlist of models to test.
+NowEDA automates the first review of a pandas DataFrame. In one call you can
+find missing values, repeated rows, and unusual columns, then see which
+findings need a closer look. Use it when you receive a new export, want to
+verify a cleanup, or need to understand a dataset before building a model.
 
 [Documentation](https://codewithdaniel1.github.io/NowEDA/) ·
+[Beginner playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground.ipynb) ·
+[Advanced playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground_advanced.ipynb) ·
 [API reference](https://codewithdaniel1.github.io/NowEDA/api-reference/) ·
-[Changelog](https://codewithdaniel1.github.io/NowEDA/changelog/) ·
-[Report an issue](https://github.com/codewithdaniel1/NowEDA/issues)
+[Changelog](https://codewithdaniel1.github.io/NowEDA/changelog/)
 
-## Install
+## What NowEDA does
 
-Requires Python 3.8 or later. pip selects dependency versions compatible with
-your Python version.
+| When you need to | What NowEDA gives you |
+| --- | --- |
+| **Understand a new dataset** | Prioritized findings, column types, descriptive statistics, and checks for missing values, duplicates, outliers, and possible personal information. |
+| **Check what changed** | Before-and-after values for missingness, duplicate counts, data types, numeric summaries, and category shares. |
+| **Explore a prediction question** | Charts for the target you choose, with model diagnostics where the data supports them and guidance on what to validate next. |
+| **Share or automate the review** | A self-contained HTML report, JSON for scripts, and pandas tables for notebooks. |
+| **Work with a large file** | A disk-backed workflow for CSV, TSV, TAB, TXT, and Parquet, with the number of analyzed rows shown alongside sampled results. |
 
-```bash
-pip install noweda
-pip install "noweda[viz]"  # Add charts and density overlays
-```
+Import NowEDA and call its methods directly on the DataFrames you already work
+with. Start with a data check and add charts or modeling guidance when you need
+them.
 
 ## Quick start
 
-Which flower species can we predict from its measurements? In this example, the
-**target** is the species we want to predict. The **features** are the measurements
-we will know when we make a prediction.
-
-Install `noweda[viz]` for this example. The flower dataset comes with scikit-learn
-and runs offline.
-
-```python
-import noweda as eda
-from sklearn.datasets import load_iris
-
-df = load_iris(as_frame=True).frame   # For your own table: eda.read("flowers.csv")
-df.eda.statsall()                     # Are there missing values or duplicates?
-charts = df.eda.vizall(target="target")
-df.eda.mlall(target="target")          # Which models are worth trying first?
-```
-
-In the boundary charts, each dot is a flower the models did not see during
-training. Look for crosses where a model predicted the wrong species. If a
-straight boundary and a curved boundary make similar mistakes, try the simpler
-linear model first. A prediction of a number, such as a price, is a regression
-task. Its chart shows how far each prediction falls from the observed value.
-
-Follow a complete customer churn example in the
-[playground notebook](https://github.com/codewithdaniel1/NowEDA/blob/main/playground.ipynb).
-
-### Large files
-
-Use explicit large mode when a CSV, TSV, TXT, or Parquet file should stay on
-disk. The same core `.eda` workflow supports `statsall()`, `report()`,
-`vizall()`, `mlall()`, `profile_column()`, and `compare()`.
-
-```python
-data = eda.read("data.csv", mode="large", chunksize=100_000)
-data.head()  # Reads only the requested leading rows from disk.
-data.eda.statsall()
-data.eda.mlall(target="fraud_flag")
-```
-
-Large mode calculates the dataset dimensions exactly. Exploratory findings,
-charts, profiles, comparisons, and ML guidance use a repeatable sample drawn
-from across the file. Each method prints how many rows it used.
-`statsall()`, `vizall()`, and `mlall()` use `sample=10_000` by default in large
-mode; pass another positive integer to adjust that scope. In small mode those
-methods use every loaded row by default, and accept the same `sample=` override.
-
-## Analysis methods
-
-### 1. `df.eda.statsall()` — Statistical profile
-
-Prints scores, column roles, numeric and categorical statistics, missingness,
-outliers, and preprocessing suggestions. VIF uses multivariate regression
-in the standard install. Optional `noweda[ml]` dependencies add time-series
-diagnostics. Constant columns and insufficient observations yield unavailable VIF.
-
-### 2. `df.eda.mlall()` — Task-aware ML guidance
-
-With no arguments, NowEDA assesses whether supervised or unsupervised analysis is
-plausible. It presents possible target columns for review, excludes likely IDs,
-and ranks appropriate unsupervised directions. It never silently selects a target.
-
-```python
-# Assess a dataset when you do not yet know the ML objective.
-df.eda.mlall()
-
-# Infer binary/multiclass classification or regression from the named target.
-df.eda.mlall(target="segment")
-
-# State the objective explicitly when you already know it.
-df.eda.mlall(target="segment", problem_type="classification")
-df.eda.mlall(problem_type="clustering", features=["age", "income"])
-
-# Get the printed guidance and the structured result for use in code.
-plan = df.eda.mlall(target="segment", plan=True)
-```
-
-**Supported problem types**
-
-`classification`, `regression`, `clustering`, `anomaly_detection`, and
-`dimensionality_reduction`. Binary and multiclass are classification subtypes.
-Forecasting is planned separately because it needs a time column, horizon, and
-time-aware validation.
-
-**Supervised tasks**
-
-Classification and regression require `target=`. If `problem_type` is omitted,
-NowEDA infers one from the target dtype and cardinality, shows the reason, and lets
-you override it. The target is excluded from features. It reports label coverage,
-partial labels, small samples, imbalance, likely IDs, and potential leakage before
-recommending a supervised workflow.
-
-**Unsupervised tasks**
-
-Clustering, anomaly detection, and dimensionality reduction do not accept a target.
-Use `features=` to limit the analysis to columns available for that objective.
-When no usable labels are available for a selected target, NowEDA explains that
-supervised training cannot begin and presents unsupervised directions instead.
-
-**Honest guidance**
-
-Recommendations are task-specific candidates with preprocessing, validation,
-metrics, and cautions. Stars and `/5` values are estimated dataset-fit ratings
-within the selected task, not measured accuracy or expected performance. NowEDA
-does not train models in this step. See the [ML guidance documentation](https://codewithdaniel1.github.io/NowEDA/ml-guidance/).
-
-### 3. `df.eda.vizall()` — Ranked visual diagnostics
-
-Install `noweda[viz]` to draw a bounded set of distributions, relationships,
-missingness, outliers, feature scales, and applicable temporal plots. Supply the
-prediction target to add classification or regression diagnostics. NowEDA ranks
-useful features, excludes likely identifiers and detected PII, and describes
-model-family signals without claiming that a chart proves the best model.
-Where applicable, it fits bounded visual baselines for linear regression,
-logistic probability, linear and nonlinear SVM boundaries, and K-Means.
-
-```python
-df.eda.vizall()  # General and unsupervised structure
-
-visuals = df.eda.vizall(
-    target="fraud_flag",
-    max_plots=15,
-)
-print(visuals["model_signals"])
-print(visuals["diagnostic_models"])
-
-df.eda.vizall(sample=5_000)  # Optional bounded sample
-```
-
-`max_plots` counts individual chart panels, including subplots. The returned
-result contains the figures, ranked associations, selected features, plot
-titles, scope, and cautious model signals. In small mode, `sample=` bounds this
-visual analysis without changing the loaded DataFrame.
-See the [visual diagnostics guide](https://codewithdaniel1.github.io/NowEDA/visual-diagnostics/)
-for classification, regression, sampling, and interpretation details.
-
-### 4. `df.eda.profile_column("age")` — One-column profile
-
-Inspect a column's distribution, missingness, outliers, and suggested transforms.
-
-### 5. `df.eda.compare(other_df)` — Compare reports
-
-Compare dimensions, inferred column roles, scores, and detected risks between
-two DataFrames. This is not a formal statistical test for distribution drift.
-
-## Advanced: tables and programmatic reports
-
-Most notebook and pipeline code should start with `report()`. The individual
-tables below are focused extracts for dashboards, tests, and custom workflows.
-
-| Method | Output |
-|---|---|
-| `scores_df()` | `Value` column indexed by score name |
-| `insights_df()` | `Insight` column |
-| `schema_df()` | `Column`, `dtype`, `role`, `confidence`, `unique`, `uniqueness_ratio` |
-| `stats_df()` | Per-column statistics; numeric fields include `mean`, `std`, `q25`, `median`, `q75`, `skewness`, `kurtosis` |
-| `missing_df()` | Missing percentages; use `format="number"` for counts |
-| `duplicates_df()` | Duplicate rows and constant columns |
-| `correlation_df()` | Numeric Pearson correlation matrix |
-| `outliers_df()` | IQR outlier counts; use `format="percentage"` for percentages |
-| `pii_df()` | `Column`, `PII_Type`, `Count` |
-| `encoding_df()` | `Column`, `Encoding_Type`; `include_confidence=True` adds sample evidence |
-| `summary()` | Dictionary of raw plugin outputs |
-| `report()` | `results`, `scores`, `insights`, `score_breakdown`, and `encoding_details` |
-
-In 0.1.4, outlier penalties use the fraction of observed numeric values flagged
-by the IQR rule: above 1% deducts 5 points; above 5% deducts 10 from quality and
-readiness. `report()["score_breakdown"]` explains the score contributions.
-Base64 detection requires at least six matches and an 80% sample match rate,
-with extra evidence beyond simply being decodable. Its confidence field is the
-sample match fraction, not a probability that data is encoded or malicious.
-
-Column labels may be integers, strings, or tuples but must be unique. Empty
-DataFrames produce an explanatory message; their scores are not informative.
-
-Reports are cached. Each request fingerprints the DataFrame's values and schema,
-recomputing analysis when they change. This check scans the data; cached access is
-not constant-time. Use `df.eda.refresh()` to explicitly force a new report.
-
-PII detection uses patterns and can miss sensitive values or flag false positives.
-A risk score of zero means no configured pattern was detected, not that data is
-safe to share. Quality and readiness scores are heuristics.
-
-## File formats and optional dependencies
-
-```python
-df = eda.read("data.csv", dtype={"customer_id": str})
-# eda.read("data.jsonl") defaults to lines=True
-```
-
-| Formats / feature | Installation |
-|---|---|
-| CSV, TSV, TXT, JSON/JSONL, XLSX/XLSM, XML, HTML, Stata, SAS, Pickle | `pip install noweda` |
-| XLS, XLSB, ODS/ODF/ODT | `pip install "noweda[excel]"` |
-| Parquet, Feather, ORC | Included with `pip install noweda` |
-| HDF5 | `pip install "noweda[hdf]"` |
-| SPSS | `pip install "noweda[spss]"` |
-| Charts, KDE overlays, and fitted visual diagnostics | `pip install "noweda[viz]"` |
-| Stationarity and seasonality dependencies | `pip install "noweda[ml]"` |
-| All optional analysis and format dependencies | `pip install "noweda[full]"` |
-
-Only read Pickle files from trusted sources, since loading them can execute code.
-
-## Large files
-
-Use explicit large mode for CSV, TSV, TXT, and Parquet files that should stay
-on disk:
-
-```python
-data = eda.read("large.csv", mode="large", chunksize=100_000)
-data.eda.report()
-```
-
-Large mode reports exact dimensions. Its exploratory methods print a clear
-sample-size notice before returning sample-based estimates. `read_chunked()`
-remains available for manual streaming of CSV and line-delimited JSON.
-
-For data that does not fit in memory, iterate over CSV or line-delimited JSON:
-
-```python
-for chunk in eda.read_chunked("large.csv", chunksize=10000, concat=False):
-    print(chunk.eda.missing_df())
-```
-
-The default `concat=True` retains all chunks and allocates a combined DataFrame;
-it is appropriate only when the data and concatenation overhead fit in RAM.
-Per-chunk scores describe each chunk, not the whole dataset.
-
-If processing may stop early, wrap the generator in `contextlib.closing()`:
-
-```python
-from contextlib import closing
-
-with closing(eda.read_chunked("large.csv", concat=False)) as chunks:
-    for chunk in chunks:
-        print(chunk.eda.missing_df())
-        break  # Optional: the reader closes and the indicator reports stopped.
-```
-
-Running indicators show elapsed time; 100% appears only after completion.
-Closing a stream early displays "Stopped before completion".
-
-## Export and CLI
-
-```python
-from noweda.report.html import generate_html_report
-from noweda.report.json import generate_json_report
-
-generate_html_report(df.eda.report(), "report.html")
-generate_json_report(df.eda.report(), "report.json")
-```
+Requires Python 3.8 or later.
 
 ```bash
-noweda data.csv --html report.html --json report.json
+pip install noweda
 ```
 
-JSON exports replace undefined/nonfinite statistics with `null`. Column labels
-become strings; colliding labels raise an error before overwriting a file.
-The in-memory report retains its original labels and numeric values.
+These examples use the direct `_eda()` methods. If your installed release
+doesn't include them yet, see the [installation guide](https://codewithdaniel1.github.io/NowEDA/installation/).
 
-## Development
+Download [customers.csv](https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/examples/customers.csv)
+and save it beside your notebook or script. The three examples use the same
+5,000 synthetic customer records as the beginner playground. If you cloned the
+repository, the file is at `examples/customers.csv`.
 
-```bash
-git clone https://github.com/codewithdaniel1/NowEDA.git
-cd NowEDA
-pip install -e ".[test]"
-python -m pytest tests/
+| Record ID | Transactions | Satisfaction | Last login | Churned |
+| --- | ---: | ---: | --- | --- |
+| REC-1000000 | 40 | 2.7 | Missing | yes |
+| REC-1000001 | 43 | 3.4 | 2025-12-17 01:11 | yes |
+| REC-1000002 | 109 | 4.1 | 2025-12-30 04:22 | no |
+
+### 1. `stats_eda()` — Check the data
+
+```python
+from noweda import read_eda
+
+df = read_eda("customers.csv")
+df.stats_eda()
 ```
 
-NowEDA is alpha software, licensed under MIT. See the
-[documentation](https://codewithdaniel1.github.io/NowEDA/) for plugins and examples.
+**Findings to review** appears near the top of the report.
+
+```text
+• 25 repeated rows (0.5% of rows). Confirm they are duplicate records before removing them.
+• 'last_login_timestamp' is missing in 264 of 5,000 rows (5.3%). Check why the values are missing before filling or dropping them.
+```
+
+In this synthetic export, the repeated rows are known copies. On your own data,
+check for duplicate imports before deleting rows and investigate missing
+timestamps before filling them in.
+
+**Use your own CSV** by passing its path to `read_eda()`. If you already have
+a pandas DataFrame, run `import noweda` and call `df.stats_eda()` directly.
+
+### 2. `viz_eda()` — Explore the data visually
+
+The standard NowEDA install includes charts and fitted visual diagnostics.
+
+```python
+cleaned_df = df.drop_duplicates()
+model_data = cleaned_df[["transaction_count", "satisfaction_score", "churned"]]
+model_data.viz_eda(target="churned", max_plots=2)
+```
+
+The charts show how many customers stayed or left and how the estimated
+probability of leaving falls as transaction count increases.
+
+![NowEDA logistic chart showing estimated churn probability falling as transaction count increases](./assets/example-churn-chart.png)
+
+### 3. `ml_eda()` — Get model guidance
+
+```python
+model_data.ml_eda(target="churned")
+```
+
+Example output excerpt
+
+```text
+Problem type: classification
+Subtype: binary
+Target: 'churned'
+Usable labels: 4,975 of 4,975
+
+Review before modeling:
+  • Class counts differ by more than 2:1; use stratified splits and class-aware metrics.
+
+What the selected features suggest
+  • Approximately linear target structure appears in transaction_count, satisfaction_score.
+    Start by validating logistic regression or a linear SVM.
+
+Candidate methods (ranked by estimated fit)
+
+  Logistic Regression
+    Estimated fit: 7.2/10
+```
+
+Here, the target is whether a customer left. Since fewer customers left than
+stayed, keep both groups represented when you split the data for validation.
+The observed relationships support testing a simple logistic baseline first.
+When the feature evidence is limited, NowEDA suggests a baseline without
+assigning it a score.
+[Walk through the pre-modeling checks](https://codewithdaniel1.github.io/NowEDA/examples/before-modeling/).
+
+## What else you can do
+
+- **Inspect one column** with `df.profile_column_eda("transaction_count")`.
+- **Compare before and after cleaning** with `df.compare_eda(cleaned_df)`.
+- **Check for possible personal information** with `df.pii_eda()`.
+- **Use findings in your own code** with `df.report_eda()`.
+- **Save a shareable HTML report** with `noweda customers.csv --html report.html` in your terminal.
+- **Profile a sample of a file on disk** with [large mode](https://codewithdaniel1.github.io/NowEDA/user-guide/reading-data/).
+
+## Choosing the right output
+
+Use [the HTML report](https://codewithdaniel1.github.io/NowEDA/html-reports/) to
+share findings and summary charts. Use `report_eda()` or JSON when you want to
+track findings across runs or use them in other code. The
+[advanced playground](https://github.com/codewithdaniel1/NowEDA/blob/main/playground_advanced.ipynb)
+walks through these workflows with the full synthetic customer export.
+
+Quality and readiness scores summarize the data checks that ran. Estimated
+model fit helps shortlist candidates for validation. Pattern-based privacy
+checks can miss sensitive values, so review reports before sharing them.
+
+NowEDA is alpha software licensed under MIT. Use
+[GitHub Issues](https://github.com/codewithdaniel1/NowEDA/issues) to report a
+problem or suggest an improvement.

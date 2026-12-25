@@ -1,5 +1,11 @@
 # Duplicates & Constants Plugin
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 **Class:** `DuplicatesPlugin`  
 **Result key:** `duplicates`  
 **Import:** `from noweda.plugins.duplicates import DuplicatesPlugin`
@@ -37,7 +43,7 @@ If there are no constant columns: `constant_columns = []`
 Duplicate detection uses `pandas.DataFrame.duplicated()` with default settings — a row is a duplicate if **all** column values are identical to another row.
 
 ```python
-summary = df.noweda.summary()
+summary = df.summary_eda()
 dups = summary["duplicates"]
 
 print(f"Duplicate rows: {dups['duplicate_rows']} ({dups['duplicate_rows_pct']:.1%})")
@@ -47,7 +53,7 @@ print(f"Duplicate rows: {dups['duplicate_rows']} ({dups['duplicate_rows_pct']:.1
 
 ```python
 # Based on NowEDA findings
-dups = df.noweda.summary()["duplicates"]
+dups = df.summary_eda()["duplicates"]
 
 if dups["duplicate_rows"] > 0:
     df_clean = df.drop_duplicates()
@@ -71,7 +77,7 @@ print(f"Partial duplicates: {partial_dups}")
 A constant column has only one unique value across the entire dataset (including NaN — a column of all NaN values is also constant). These columns carry zero information and are useless for analysis or modelling.
 
 ```python
-summary = df.noweda.summary()
+summary = df.summary_eda()
 const_cols = summary["duplicates"]["constant_columns"]
 
 print(f"Constant columns: {const_cols}")

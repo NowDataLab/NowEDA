@@ -16,6 +16,7 @@ Detect phone numbers in string columns and add them to the risk score.
 # my_plugins/phone.py
 
 import re
+import pandas as pd
 from noweda.plugins.base import BasePlugin
 
 
@@ -26,14 +27,14 @@ class PhoneNumberPlugin(BasePlugin):
 
     # Matches formats like: +1-800-555-1234, (800) 555 1234, 8005551234
     PHONE_REGEX = re.compile(
-        r"\b(\+?1[-.\s]?)?(\(?\d{3}\)?[-.\s]?)?\d{3}[-.\s]?\d{4}\b"
+        r"\b(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)?\d{3}[-.\s]?\d{4}\b"
     )
 
     def run(self, df):
         findings = {}
 
         for col in df.columns:
-            if df[col].dtype != "object":
+            if not pd.api.types.is_string_dtype(df[col].dtype):
                 continue
 
             matches = (
@@ -75,7 +76,6 @@ print(result)
 ## Step 3 — Add it to NowEDA's engine
 
 ```python
-import noweda as eda
 from noweda.core.engine import AutoEDAEngine
 from noweda.plugins import default_plugins
 from my_plugins.phone import PhoneNumberPlugin
@@ -84,7 +84,6 @@ from my_plugins.phone import PhoneNumberPlugin
 plugins = default_plugins() + [PhoneNumberPlugin()]
 engine = AutoEDAEngine(plugins)
 
-df = eda.read("contacts.csv")
 report = engine.run_df(df)
 
 print(report["results"]["phone"])
@@ -162,7 +161,6 @@ class SecureEngine(AutoEDAEngine):
 plugins = default_plugins() + [PhoneNumberPlugin()]
 engine = SecureEngine(plugins)
 
-df = eda.read("contacts.csv")
 report = engine.run_df(df)
 
 for insight in report["insights"]:
@@ -171,28 +169,15 @@ for insight in report["insights"]:
 
 ---
 
-## Step 7 — Integrate with `df.noweda.*`
+## Step 7 — Use the custom report
 
-To make your custom engine the default used by `df.noweda.*`, patch the accessor before any analysis runs:
+Call your engine wherever this project needs the custom check. Use the
+ordinary DataFrame methods for the standard NowEDA report.
 
 ```python
-import noweda.accessor as _accessor
-from noweda.accessor import NowEDAAccessor
+import noweda
 
-
-class SecureAccessor(NowEDAAccessor):
-    def _ensure_analyzed(self):
-        if self._report is None:
-            plugins = default_plugins() + [PhoneNumberPlugin()]
-            engine = SecureEngine(plugins)
-            self._report = engine.run_df(self._df)
-
-
-# Re-register the accessor
-import pandas as pd
-pd.api.extensions.register_dataframe_accessor("noweda")(SecureAccessor)
-
-# Now df.noweda.* uses your custom engine
-df = eda.read("contacts.csv")
-df.noweda.insights()   # includes phone number insights
+standard_report = df.report_eda()
+custom_report = engine.run_df(df)
+print(custom_report["results"]["phone"])
 ```

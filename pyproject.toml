@@ -1,13 +1,13 @@
 [project]
 name = "noweda"
 dynamic = ["version"]
-description = "Automated EDA with insights, scoring, and security-aware detection — built as a native pandas extension."
+description = "Automated exploratory data analysis for Python and pandas, with data profiling and guidance before modeling."
 readme = { file = "README.md", content-type = "text/markdown" }
 # Table syntax retains source-build compatibility with Python 3.8 setuptools.
 license = { text = "MIT" }
 requires-python = ">=3.8"
 authors = [{ name = "Daniel Peng", email = "danielpeng95@gmail.com" }]
-keywords = ["eda", "data-analysis", "pandas", "data-quality", "pii-detection", "automated-eda", "profiling"]
+keywords = ["exploratory-data-analysis", "automated-eda", "pandas", "data-profiling", "data-quality", "pii-detection"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -25,6 +25,9 @@ classifiers = [
 dependencies = [
     "pandas>=1.3",
     "numpy>=1.21",
+    "matplotlib>=3.5",
+    "scipy>=1.7",
+    "scikit-learn>=1.0",
     "pyspark>=3.4",
     "duckdb>=1.1",
     "pyarrow>=14",
@@ -34,15 +37,14 @@ dependencies = [
 
 [project.optional-dependencies]
 excel = ["xlrd>=2.0.1", "pyxlsb>=1.0.10", "odfpy>=1.4.1"]
-viz = ["matplotlib>=3.5", "scipy>=1.7", "scikit-learn>=1.0"]
-ml = ["statsmodels>=0.13", "scikit-learn>=1.0"]
-test = ["pytest>=7", "odfpy>=1.4.1", "matplotlib>=3.5", "scipy>=1.7", "scikit-learn>=1.0"]
+viz = []                     # Compatibility with existing noweda[viz] installs
+ml = ["statsmodels>=0.13"]
+test = ["pytest>=7", "odfpy>=1.4.1"]
 hdf    = ["tables>=3.7"]            # .h5, .hdf5
 spss   = ["pyreadstat>=1.1"]        # .sav, .zsav
 full   = [
     "xlrd>=2.0.1", "pyxlsb>=1.0.10", "odfpy>=1.4.1",
-    "matplotlib>=3.5", "scipy>=1.7",
-    "statsmodels>=0.13", "scikit-learn>=1.0",
+    "statsmodels>=0.13",
     "tables>=3.7",
     "pyreadstat>=1.1",
 ]

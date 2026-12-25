@@ -370,9 +370,8 @@ def _target_summary(df, target, problem_type, requested_subtype=None):
 
 
 def _fit_score(base, *adjustments):
-    """Clamp a transparent heuristic score to 1-5 in half-point steps."""
-    value = base + sum(adjustments)
-    return min(5.0, max(1.0, round(value * 2) / 2))
+    """Display the weighted fit estimate on a 0–10 scale."""
+    return round(min(10.0, max(0.0, 2 * (base + sum(adjustments)))), 1)
 
 
 def _recommendation(name, why, caution, score):
@@ -384,20 +383,36 @@ def _rank(recommendations):
     return sorted(recommendations, key=lambda item: item["score"], reverse=True)
 
 
-def _classification_recommendations(profile):
+def _shape_adjustments(patterns):
+    linear = patterns.get("linear", 0.0)
+    nonlinear = patterns.get("nonlinear", 0.0)
+    # Lower all ratings when the strongest detected pattern is weak.
+    evidence_penalty = -1.5 * (1 - max(linear, nonlinear))
+    return (
+        evidence_penalty + (0.75 * linear if linear else -nonlinear),
+        evidence_penalty + (0.75 * nonlinear if nonlinear else -linear),
+    )
+
+
+def _classification_recommendations(profile, patterns):
+    linear_adjustment, nonlinear_adjustment = _shape_adjustments(patterns)
+    baseline = _recommendation(
+        "Logistic Regression",
+        "Interpretable probability baseline for binary or multiclass outcomes.",
+        "Encode categoricals, scale numeric features, and use regularization for correlated features.",
+        _fit_score(
+            4.0,
+            0.5 if profile["small"] else 0,
+            -0.5 if profile["mostly_categorical"] else 0,
+            -0.5 if profile["high_missing"] else 0,
+            -0.5 if profile["has_high_corr"] else 0,
+            linear_adjustment,
+        ) if patterns else None,
+    )
+    if not patterns:
+        return [baseline]
     recs = [
-        _recommendation(
-            "Logistic Regression",
-            "Interpretable probability baseline for binary or multiclass outcomes.",
-            "Encode categoricals, scale numeric features, and use regularization for correlated features.",
-            _fit_score(
-                4.0,
-                0.5 if profile["small"] else 0,
-                -0.5 if profile["mostly_categorical"] else 0,
-                -0.5 if profile["high_missing"] else 0,
-                -0.5 if profile["has_high_corr"] else 0,
-            ),
-        ),
+        baseline,
         _recommendation(
             "Random Forest Classifier",
             "Captures nonlinear interactions and provides a robust tree-based baseline.",
@@ -407,6 +422,7 @@ def _classification_recommendations(profile):
                 -0.5 if profile["small"] else 0,
                 -0.5 if profile["high_missing"] else 0,
                 -0.5 if profile["large"] else 0,
+                nonlinear_adjustment,
             ),
         ),
         _recommendation(
@@ -418,12 +434,13 @@ def _classification_recommendations(profile):
                 -0.5 if profile["small"] else 0,
                 -0.5 if profile["high_missing"] else 0,
                 -0.5 if profile["mostly_categorical"] else 0,
+                nonlinear_adjustment,
             ),
         ),
     ]
     if not profile["large"]:
         recs.append(_recommendation(
-            "Support Vector Classifier",
+            "Support Vector Classifier (RBF kernel)",
             "Can model complex boundaries on small or medium numeric datasets.",
             "Requires scaling and can become expensive as row count grows.",
             _fit_score(
@@ -432,24 +449,30 @@ def _classification_recommendations(profile):
                 -0.5 if profile["mostly_categorical"] else 0,
                 -0.5 if profile["high_missing"] else 0,
                 -0.5 if profile["wide"] else 0,
+                nonlinear_adjustment,
             ),
         ))
     return _rank(recs)
 
 
-def _regression_recommendations(profile):
+def _regression_recommendations(profile, patterns):
+    linear_adjustment, nonlinear_adjustment = _shape_adjustments(patterns)
+    baseline = _recommendation(
+        "Ridge / Elastic Net Regression",
+        "Interpretable regularized baseline for a continuous outcome.",
+        "Encode categoricals, scale features, and inspect nonlinear residual patterns.",
+        _fit_score(
+            4.0,
+            0.5 if profile["small"] else 0,
+            -0.5 if profile["mostly_categorical"] else 0,
+            -0.5 if profile["high_missing"] else 0,
+            linear_adjustment,
+        ) if patterns else None,
+    )
+    if not patterns:
+        return [baseline]
     recs = [
-        _recommendation(
-            "Ridge / Elastic Net Regression",
-            "Interpretable regularized baseline for a continuous outcome.",
-            "Encode categoricals, scale features, and inspect nonlinear residual patterns.",
-            _fit_score(
-                4.0,
-                0.5 if profile["small"] else 0,
-                -0.5 if profile["mostly_categorical"] else 0,
-                -0.5 if profile["high_missing"] else 0,
-            ),
-        ),
+        baseline,
         _recommendation(
             "Random Forest Regressor",
             "Captures nonlinear effects and feature interactions with limited distribution assumptions.",
@@ -459,6 +482,7 @@ def _regression_recommendations(profile):
                 -0.5 if profile["small"] else 0,
                 -0.5 if profile["high_missing"] else 0,
                 -0.5 if profile["large"] else 0,
+                nonlinear_adjustment,
             ),
         ),
         _recommendation(
@@ -470,6 +494,7 @@ def _regression_recommendations(profile):
                 -0.5 if profile["small"] else 0,
                 -0.5 if profile["high_missing"] else 0,
                 -0.5 if profile["mostly_categorical"] else 0,
+                nonlinear_adjustment,
             ),
         ),
     ]
@@ -484,6 +509,7 @@ def _regression_recommendations(profile):
                 -0.5 if profile["mostly_categorical"] else 0,
                 -0.5 if profile["high_missing"] else 0,
                 -0.5 if profile["wide"] else 0,
+                nonlinear_adjustment,
             ),
         ))
     return _rank(recs)
@@ -830,7 +856,12 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
         )
 
     feature_df, selected_features = _feature_frame(df, target=target, features=features)
+    visual = None
+    patterns = {}
+    scoring_features = selected_features
     if target is not None:
+        from noweda.visualization import build_visual_diagnostics
+
         correlation = results.get("correlation", {})
         near_perfect = []
         for feature in selected_features:
@@ -858,7 +889,24 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
                 .format(temporal_features)
             )
 
-    selected_results = _selected_results(results, selected_features)
+        positions = [_column_position(df, column, "Feature")
+                     for column in selected_features + [target]]
+        visual = build_visual_diagnostics(
+            df.iloc[:, positions], report, target=target, problem_type=resolved,
+            leakage_review=near_perfect,
+        )
+        visual["target_summary"]["inference_reason"] = inference_reason or "user-selected prediction task"
+        visual.pop("numeric_scales")
+        excluded = set(near_perfect) | set(visual["excluded_features"]) | set(visual["leakage_candidates"])
+        scoring_features = [column for column in selected_features if column not in excluded]
+        feature_df = feature_df[scoring_features]
+        if target_summary["readiness"] != "limited":
+            for column, shape in visual["feature_shapes"].items():
+                if column not in excluded:
+                    strength = visual["supported_features"][column]["strength"]
+                    patterns[shape] = max(strength, patterns.get(shape, 0.0))
+
+    selected_results = _selected_results(results, scoring_features)
     profile = _profile(
         feature_df,
         selected_results.get("stats", {}),
@@ -881,8 +929,19 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
         "anomaly_detection": _anomaly_recommendations,
         "dimensionality_reduction": _reduction_recommendations,
     }
-    recommendations = factories[resolved](profile)
-    return {
+    if visual is None:
+        recommendations = factories[resolved](profile)
+    elif scoring_features:
+        recommendations = factories[resolved](profile, patterns)
+    else:
+        classification = resolved == "classification"
+        recommendations = [_recommendation(
+            "Class-frequency baseline" if classification else "Median target baseline",
+            "Use the training labels alone as a reference because no selected feature cleared the leakage and identifier checks.",
+            "Review the excluded fields and add inputs available at prediction time.",
+            None,
+        )]
+    plan = {
         "problem_type": resolved,
         "problem_subtype": target_summary.get("subtype") if target_summary else None,
         "target": target,
@@ -898,11 +957,9 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
         "supervised_unavailable": False,
         "supported_problem_types": list(PROBLEM_TYPES),
     }
-
-
-def _stars(score):
-    full = int(math.floor(score + 0.5))
-    return "★" * full + "☆" * (5 - full)
+    if visual is not None:
+        plan["visual_diagnostics"] = visual
+    return plan
 
 
 def _display_recommendation_name(value):
@@ -970,8 +1027,8 @@ def format_ml_plan(plan):
             print("  " + "-" * 62)
             for direction in assessment["directions"]:
                 print("\n  {}{}{}".format(bold, direction["problem_type"], reset))
-                print("    {}Estimated fit:{} {} ({:.1f}/5)".format(
-                    cyan, reset, _stars(direction["score"]), direction["score"]
+                print("    {}Estimated fit:{} {:.1f}/10".format(
+                    cyan, reset, direction["score"]
                 ))
                 print("    {}Why:{} {}".format(green, reset, direction["reason"]))
                 top = direction["recommendations"][0]
@@ -1013,22 +1070,32 @@ def format_ml_plan(plan):
         for warning in plan["warnings"]:
             print("    • {}".format(warning))
 
-    print("\n  {}Candidate methods (ranked by estimated fit){}".format(bold, reset))
+    visual = plan.get("visual_diagnostics")
+    if visual and visual["model_signals"]:
+        print("\n  {}What the selected features suggest{}".format(bold, reset))
+        for signal in visual["model_signals"]:
+            print("    • {}".format(signal))
+
+    if any(rec["score"] is not None for rec in plan["recommendations"]):
+        print("\n  {}Candidate methods (ranked by estimated fit){}".format(bold, reset))
+    else:
+        print("\n  {}Baseline to validate{}".format(bold, reset))
+        print("  The usable evidence is too limited to rank model families.")
     print("  " + "-" * 62)
     for rec in plan["recommendations"]:
         print("\n  {}{}{}".format(
             bold, _display_recommendation_name(rec["name"]), reset
         ))
-        print("    {}Estimated fit:{} {} ({:.1f}/5)".format(
-            cyan, reset, _stars(rec["score"]), rec["score"]
-        ))
+        if rec["score"] is not None:
+            print("    {}Estimated fit:{} {:.1f}/10".format(cyan, reset, rec["score"]))
         print("    {}Why:{} {}".format(green, reset, rec["why"]))
         print("    {}Caution:{} {}".format(yellow, reset, rec["caution"]))
 
-    print("\n  {}Preprocessing{}".format(bold, reset))
-    print("  " + "-" * 62)
-    for index, step in enumerate(plan["preprocessing"], 1):
-        print("    {}. {}".format(index, step))
+    if plan["preprocessing"]:
+        print("\n  {}Preprocessing{}".format(bold, reset))
+        print("  " + "-" * 62)
+        for index, step in enumerate(plan["preprocessing"], 1):
+            print("    {}. {}".format(index, step))
 
     print("\n  {}Validation and metrics{}".format(bold, reset))
     print("  " + "-" * 62)

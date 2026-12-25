@@ -5,13 +5,21 @@
 - Python 3.8 or higher
 - pip
 
+These docs follow the current source tree. The direct `_eda()` methods and
+loaders are
+listed under [Unreleased](changelog.md#unreleased). To follow the examples
+before that release is published, use the [source checkout](#install-from-source).
+
 NowEDA's core dependencies are installed automatically:
 
 | Package | Version | Purpose |
 |---|---|---|
 | `pandas` | ≥ 1.3 | DataFrame engine |
 | `numpy` | ≥ 1.21 | Numeric computation |
-| `pyspark` | ≥ 3.4 | Spark-backed ingestion for large files |
+| `matplotlib` | ≥ 3.5 | Charts |
+| `scipy` | ≥ 1.7 | Scientific routines for visual diagnostics |
+| `scikit-learn` | ≥ 1.0 | Fitted visual diagnostics |
+| `pyspark` | ≥ 3.4 | Spark execution path for large Parquet and ORC files in small mode |
 | `duckdb` | ≥ 1.1 | Disk-backed large-mode analytics |
 | `pyarrow` | ≥ 14 | Columnar file support and interchange |
 | `openpyxl` | ≥ 3.1 | Excel (.xlsx) reading |
@@ -25,10 +33,11 @@ NowEDA's core dependencies are installed automatically:
 pip install noweda
 ```
 
-This gives you full support for:
-CSV, TSV, XLSX/XLSM, JSON/JSONL, XML, HTML, Stata, SAS, Pickle, Parquet,
-Feather, and ORC. Explicit `mode="large"` keeps CSV, TSV, TXT, and Parquet
-sources on disk for the supported `.eda` workflow.
+This includes CSV, TSV, TAB, TXT, XLSX/XLSM, JSON/JSONL, XML, HTML, Stata,
+SAS, Pickle, Parquet, Feather, and ORC. Explicit `mode="large"` keeps CSV,
+TSV, TAB, TXT, and Parquet sources on disk for the supported analysis methods.
+The standard install also includes charts and fitted model visuals through
+`df.viz_eda()`.
 
 ---
 
@@ -38,10 +47,10 @@ Some formats and analysis features require additional libraries:
 
 ```bash
 pip install "noweda[excel]"  # XLS, XLSB, ODS/ODF/ODT
-pip install "noweda[viz]"    # Charts plus fitted regression, SVM, and clustering diagnostics
-pip install "noweda[ml]"     # Statsmodels and scikit-learn diagnostics
+pip install "noweda[ml]"     # Statsmodels-based diagnostics
 ```
 
+The old `noweda[viz]` install command still works for existing projects.
 Install other formats as extras:
 
 === "HDF5"
@@ -70,24 +79,22 @@ Install other formats as extras:
 
 ---
 
-## Install from Source (Development)
+## Install from Source
 
-If you want to contribute or run from the latest code:
+To run the current checkout, install it in the same environment as your
+Python session or notebook kernel.
 
 ```bash
 git clone https://github.com/codewithdaniel1/NowEDA.git
 cd NowEDA
+python -m pip install -e .
+```
 
-# Create a virtual environment (recommended)
-python -m venv .venv
-source .venv/bin/activate      # macOS/Linux
-.venv\Scripts\activate         # Windows
+To run the test suite, install the test dependencies as well.
 
-# Install in editable mode
-pip install -e .
-
-# Install dev tools
-pip install pytest mkdocs mkdocs-material
+```bash
+python -m pip install -e ".[test]"
+python -m pytest tests/
 ```
 
 ---
@@ -95,24 +102,27 @@ pip install pytest mkdocs mkdocs-material
 ## Verify Installation
 
 ```python
-import noweda as eda
-print(eda.__version__)
+import noweda
+print(noweda.__version__)
 
 import pandas as pd
 df = pd.DataFrame({"x": [1, 2, 3]})
-print(df.noweda.score())    # {'data_quality': 100, 'risk': 0, 'model_readiness': 100}
+df.stats_eda()
 ```
 
 ---
 
 ## What If an Optional Dependency Is Missing?
 
-NowEDA gives you a clear, actionable error instead of a confusing traceback:
+Install the extra for the format you need. For example, an HDF5 file
+requires PyTables.
 
 ```python
-eda.read("data.parquet")
-# ImportError: Reading .parquet files requires 'pyarrow'.
-# Reinstall or upgrade NowEDA to include its standard pyarrow dependency.
+from noweda import read_eda
+
+read_eda("data.h5")
+# ImportError: Reading .h5/.hdf5 files requires 'tables'.
+# Install it with:  pip install noweda[hdf]
 ```
 
 ---

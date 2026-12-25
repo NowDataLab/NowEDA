@@ -1,6 +1,6 @@
-# The NowEDA Accessor
+# NowEDA DataFrame Methods
 
-The `df.noweda` accessor is a [pandas extension accessor](https://pandas.pydata.org/docs/development/extending.html#registering-custom-accessors) registered on every DataFrame. It is the primary interface for all NowEDA functionality.
+Import NowEDA to use its methods on any pandas DataFrame.
 
 ---
 
@@ -10,68 +10,74 @@ Most analysts only need this small workflow:
 
 | Need | Method |
 |---|---|
-| Complete data assessment | `df.noweda.statsall()` |
-| Charts | `df.noweda.vizall()` |
-| ML guidance after choosing an outcome | `df.noweda.mlall(target="outcome")` |
-| Investigate one field | `df.noweda.profile_column("column")` |
-| Compare two dataset versions | `df.noweda.compare(other_df)` |
-| Use results in code or exports | `df.noweda.report()` |
+| Complete data assessment | `df.stats_eda()` |
+| Charts | `df.viz_eda()` |
+| ML guidance after choosing an outcome | `df.ml_eda(target="outcome")` |
+| Investigate one field | `df.profile_column_eda("column")` |
+| Compare two dataset versions | `df.compare_eda(other_df)` |
+| Use results in code or exports | `df.report_eda()` |
 
-The individual `*_df()` methods, raw results, cache controls, and custom engines
-remain available for dashboards, tests, and platform work. They are advanced
-tools, not required for ordinary EDA.
+The table methods, raw results, cache controls, and custom engines are also
+available for dashboards, tests, and platform work. See the
+[API reference](../api-reference.md#dataframe-methods) for all DataFrame
+methods, arguments, and return values.
 
 ---
 
 ## How It Works
 
-When you `import noweda as eda`, the accessor is registered globally on the `pandas.DataFrame` class. This means it's available on **any** DataFrame — not just ones loaded with `eda.read()`.
+After `import noweda`, the methods are available on all pandas DataFrames in
+the current session. The data can come from pandas or NowEDA.
 
 ```python
-import noweda as eda
+from noweda import read_eda
 import pandas as pd
 
 # Works on DataFrames from any source
 df = pd.read_csv("data.csv")     # regular pandas load
-df.noweda.insights()              # NowEDA is available
+df.insights_eda()              # NowEDA is available
 
-df2 = eda.read("data.xlsx")      # NowEDA load
-df2.noweda.insights()             # also works
+df2 = read_eda("data.xlsx")      # NowEDA load
+df2.insights_eda()             # also works
 ```
 
 ---
 
 ## Lazy Evaluation
 
-NowEDA does **not** run analysis when you load data. Analysis is deferred until you first call a `df.noweda.*` method. The result is then **cached** on the accessor instance, and reused after a fingerprint check of values and schema. This check scans the data; changes trigger fresh analysis.
+Analysis runs the first time you call a NowEDA method. NowEDA caches the result
+on the DataFrame and checks whether its values or schema changed before reusing it.
 
 ```python
-df = eda.read("data.csv")         # no analysis runs here
+from noweda import read_eda
 
-df.noweda.score()                  # analysis runs here (first call)
-df.noweda.insights()               # checks for changes, then reuses the cache
-df.noweda.summary()                # checks for changes, then reuses the cache
-df.noweda.report()                 # checks for changes, then reuses the cache
+df = read_eda("data.csv")         # no analysis runs here
+
+df.score_eda()                  # analysis runs here (first call)
+df.insights_eda()               # checks for changes, then reuses the cache
+df.summary_eda()                # checks for changes, then reuses the cache
+df.report_eda()                 # checks for changes, then reuses the cache
 ```
 
 !!! note "Cache lifetime"
-    The cache lives on the DataFrame object and is shared by its `eda` and `noweda` accessors. If you create a new DataFrame (e.g. by filtering or copying), the new object has no cache and will re-run analysis on first access.
+    A new DataFrame created by filtering or copying gets its own report the
+    first time you call a NowEDA method.
 
     ```python
     df_filtered = df[df["amount"] > 1000]
-    df_filtered.noweda.score()   # re-runs analysis on the filtered data
+    df_filtered.score_eda()   # re-runs analysis on the filtered data
     ```
 
 ---
 
 ## Methods
 
-### `df.noweda.insights()`
+### `df.insights_eda()`
 
 Returns a list of human-readable, actionable insight strings derived from all plugin results and scores.
 
 ```python
-insights = df.noweda.insights()
+insights = df.insights_eda()
 # Returns: List[str]
 
 for insight in insights:
@@ -99,12 +105,12 @@ Insights cover: schema roles, missing values, duplicate rows, high skewness, out
 
 ---
 
-### `df.noweda.score()`
+### `df.score_eda()`
 
 Returns a dictionary of three scores.
 
 ```python
-scores = df.noweda.score()
+scores = df.score_eda()
 # Returns: Dict[str, int | float]
 ```
 
@@ -124,12 +130,12 @@ scores = df.noweda.score()
 
 ---
 
-### `df.noweda.summary()`
+### `df.summary_eda()`
 
 Returns the raw output from every plugin as a nested dictionary. Use this when you need the numbers, not just the text.
 
 ```python
-summary = df.noweda.summary()
+summary = df.summary_eda()
 # Returns: Dict[str, Any]
 ```
 
@@ -149,7 +155,7 @@ summary = df.noweda.summary()
 **Example:**
 
 ```python
-summary = df.noweda.summary()
+summary = df.summary_eda()
 
 # Missing rates
 print(summary["missing"])
@@ -171,12 +177,12 @@ print(summary["correlation"]["salary"]["score"])
 
 ---
 
-### `df.noweda.report()`
+### `df.report_eda()`
 
 Returns everything in one structured dictionary. This is the canonical full output of NowEDA.
 
 ```python
-report = df.noweda.report()
+report = df.report_eda()
 # Returns: Dict[str, Any]
 ```
 
@@ -184,7 +190,8 @@ report = df.noweda.report()
 
 ```python
 {
-    "results": {          # raw plugin outputs (same as summary())
+    "dimensions": {"rows": 25, "columns": 10},
+    "results": {          # raw plugin outputs (same as summary_eda())
         "schema":     {...},
         "stats":      {...},
         "missing":    {...},
@@ -203,55 +210,59 @@ report = df.noweda.report()
         "Likely identifier...",
         "Column 'email' has high...",
         ...
-    ]
+    ],
+    "score_breakdown": [...],
+    "encoding_details": {...}
 }
 ```
 
-Use `report()` when passing data to the HTML generator, serializing to JSON, or integrating NowEDA into a pipeline.
+Use `report_eda()` when passing data to the HTML generator, serializing to JSON, or integrating NowEDA into a pipeline.
 
 ---
 
-### `df.noweda.mlall()`
+### `df.ml_eda()`
 
 Build guidance for a specific ML objective, or assess a dataset when no objective
-is supplied. `mlall()` prints heuristic stars and `/5` dataset-fit scores for a
-terminal or notebook. Set `plan=True` to return the structured result. No models are
-trained or evaluated.
+is supplied. `ml_eda()` prints feature evidence before candidate methods for
+supervised tasks. It displays estimated fit out of 10 when the evidence supports
+a ranking. If the evidence is limited, it suggests an unscored baseline.
+Set `plan=True` to return the structured result.
 
 ```python
 # Assess likely targets and unsupervised directions without selecting a target.
-df.noweda.mlall()
+df.ml_eda()
 
 # The named target lets NowEDA infer classification or regression.
-plan = df.noweda.mlall(target="churned", plan=True)
+plan = df.ml_eda(target="churned", plan=True)
 
 # Explicit tasks are authoritative.
-df.noweda.mlall(target="churned", problem_type="classification")
-df.noweda.mlall(
+df.ml_eda(target="churned", problem_type="classification")
+df.ml_eda(
     problem_type="anomaly_detection",
     features=["amount", "velocity", "account_age_days"],
 )
 ```
 
 Supervised tasks require a target and automatically exclude it from features.
-Unsupervised tasks do not accept a target. Calling `mlall()` without an objective
+Unsupervised tasks do not accept a target. Calling `ml_eda()` without an objective
 assesses possible targets and unsupervised directions without guessing the target.
 See [Task-Aware ML Guidance](../ml-guidance.md) for the full contract.
 
 ---
 
-### `df.noweda.statsall()`
+### `df.stats_eda()`
 
 Prints a rich, colour-coded full-analysis report to the terminal or Jupyter notebook. Combines everything in one call — no assembly required.
 
 ```python
-df.noweda.statsall()
+df.stats_eda()
 ```
 
 Output sections:
 
 | Section | What you see |
 |---|---|
+| **Findings to review** | Up to three findings to inspect first |
 | **Scores** | data_quality, model_readiness, risk — colour-coded green/yellow/red |
 | **Column overview** | dtype, inferred role, unique count, missing count |
 | **Numeric stats** | count, mean, std, min, 25%, median, 75%, max, skewness |
@@ -260,16 +271,19 @@ Output sections:
 | **Plugin summary** | raw results from outliers, duplicates, PII, encoding |
 | **Feature review** | role-aware guidance for identifiers, PII, dates, text, and high-cardinality categories |
 
+Pass `sample=10_000` to cap how many rows the report analyzes. By default
+an in-memory DataFrame uses every loaded row.
+
 ---
 
-### `df.noweda.vizall()`
+### `df.viz_eda()`
 
 Ranks and renders the most useful visual diagnostics within a panel budget.
 
 ```python
-df.noweda.vizall()
+df.viz_eda()
 
-visuals = df.noweda.vizall(
+visuals = df.viz_eda(
     target="fraud_flag",
     max_plots=15,
 )
@@ -297,8 +311,8 @@ visuals["scope"]
 Model signals describe visible linear, nonlinear, overlap, imbalance, and
 scaling evidence. Fitted overlays are bounded, disposable diagnostics whose
 scores apply only to the displayed projection. Final estimator choice still
-requires a complete leakage-safe validation design. Requires `matplotlib` and
-scikit-learn through `noweda[viz]`.
+requires a complete leakage-safe validation design. The standard installation
+includes the visualization dependencies.
 
 See [Visual ML Diagnostics](../visual-diagnostics.md) for the complete result
 schema, classification and regression behavior, sampling, and interpretation
@@ -306,12 +320,25 @@ limits.
 
 ---
 
-## Accessing Individual Plugin Results
-
-You can drill into any plugin's output directly via `summary()`:
+### Compare two versions with `compare_eda()`
 
 ```python
-summary = df.noweda.summary()
+df.compare_eda(df.drop_duplicates())
+```
+
+Start with the row count, then check which columns changed. The comparison
+shows repeated rows, dtype changes, missing counts and rates, and changes in
+numeric summaries. For small categorical columns, it shows the category
+with the largest change in share among nonmissing values. It also shows PII
+match count changes. These descriptive checks help decide which differences
+to investigate.
+
+## Accessing Individual Plugin Results
+
+You can drill into any plugin's output directly via `summary_eda()`:
+
+```python
+summary = df.summary_eda()
 
 # Schema
 for col, info in summary["schema"].items():
@@ -336,26 +363,26 @@ for col1 in corr:
 
 ---
 
-## Using NowEDA Without `noweda.read()`
+## Using NowEDA Without `read_eda()`
 
-The accessor works on any DataFrame. Just make sure noweda is imported so the accessor gets registered:
+The same methods work on DataFrames you load elsewhere.
 
 ```python
-import noweda as eda   # registers df.noweda on all DataFrames
+import noweda
 import pandas as pd
 
 df = pd.read_sql("SELECT * FROM transactions", conn)
-df.noweda.insights()   # works
+df.insights_eda()   # works
 
 df2 = pd.read_feather("cached_data.feather")
-df2.noweda.score()     # works
+df2.score_eda()     # works
 ```
 
 ---
 
 ## Running a Subset of Plugins
 
-By default `df.noweda.*` runs all 8 plugins. To run only specific ones:
+The standard report uses all eight plugins. You can also run a smaller set.
 
 ```python
 from noweda.core.engine import AutoEDAEngine
@@ -375,5 +402,5 @@ This is useful when you only care about specific checks (e.g. a quick PII scan b
 
 ### Force a fresh report
 
-`df.noweda.refresh()` reruns analysis explicitly. In-place DataFrame changes are
+`df.refresh_eda()` reruns analysis explicitly. In-place DataFrame changes are
 also detected automatically by subsequent analysis calls.

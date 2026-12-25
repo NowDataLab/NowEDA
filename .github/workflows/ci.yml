@@ -52,6 +52,16 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install build twine 'readme_renderer[md]' 'mkdocs<2' mkdocs-material mkdocs-autorefs
       - run: python -m mkdocs build --strict
+      - name: Use public README asset links in package metadata
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          readme = Path("README.md")
+          text = readme.read_text(encoding="utf-8")
+          assets_url = "https://raw.githubusercontent.com/codewithdaniel1/NowEDA/main/assets/"
+          readme.write_text(text.replace("](./assets/", f"]({assets_url}"), encoding="utf-8")
+          PY
       - run: python -m build
       - run: python -m twine check --strict dist/*
       - name: Verify README labels render as bold
@@ -62,19 +72,28 @@ jobs:
           from readme_renderer.markdown import render
           html = render(Path("README.md").read_text())
           assert html is not None
-          for label in ["Supported problem types", "Supervised tasks",
-                        "Unsupervised tasks", "Honest guidance"]:
+          for label in ["Findings to review", "Use your own CSV"]:
               assert f"<strong>{escape(label)}</strong>" in html, label
           PY
       - name: Install and smoke-test the built wheel outside the source tree
+        env:
+          MPLBACKEND: Agg
         run: |
           python -m pip install dist/*.whl
           cd "$RUNNER_TEMP"
           python - <<'PY'
           import pandas as pd
+          pandas_compare = pd.DataFrame.compare
           import noweda
+          assert pd.DataFrame.compare is pandas_compare
           df = pd.DataFrame({"email": ["example@example.org"]})
-          assert df.eda.summary()["pii"]["email"]["email"] == 1
+          assert df.summary_eda()["pii"]["email"]["email"] == 1
+          measurements = pd.DataFrame({
+              "input": [float(i) for i in range(80)],
+              "result": [2 * i + 13 * (i % 7) for i in range(80)],
+          })
+          charts = measurements.viz_eda(target="result", max_plots=3)
+          assert charts["figures"] and charts["diagnostic_models"]
           assert noweda.__version__
           PY
       - uses: actions/upload-artifact@v4

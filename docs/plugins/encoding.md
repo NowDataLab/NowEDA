@@ -1,5 +1,11 @@
 # Encoding Detection Plugin
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 **Class:** `EncodingDetectionPlugin`  
 **Result key:** `encoding`  
 **Import:** `from noweda.plugins.encoding import EncodingDetectionPlugin`
@@ -19,7 +25,7 @@ The existing result shape is unchanged:
 
 ## How Detection Works
 
-Starting in 0.1.4, the plugin examines the first 20 nonmissing values per text
+The plugin examines the first 20 nonmissing values per text
 column. A value must have at least eight characters, pass strict Base64 decoding,
 and round-trip to the same encoding. It must also contain padding or Base64
 symbols (`=`, `+`, `/`), or decode to printable UTF-8 text (line breaks and tabs
@@ -32,11 +38,11 @@ whether a string can be decoded.
 ## Confidence and Sample Evidence
 
 ```python
-report = df.eda.report()
+report = df.report_eda()
 print(report["encoding_details"])
 # {'payload': {'sample_size': 20, 'matches': 16, 'confidence': 0.8}}
 
-print(df.eda.encoding_df(include_confidence=True))
+print(df.encoding_eda(include_confidence=True))
 # Column, Encoding_Type, Sample_Size, Matches, Confidence
 ```
 
@@ -44,7 +50,7 @@ print(df.eda.encoding_df(include_confidence=True))
 fraction, **not a calibrated probability** that the column is encoded, sensitive,
 or malicious. No raw sample values are included in these details.
 
-The default `encoding_df()` still returns only `Column` and `Encoding_Type`.
+The default `encoding_eda()` still returns only `Column` and `Encoding_Type`.
 HTML reports show the match count and sample size.
 
 ## Scoring Impact

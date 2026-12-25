@@ -3,6 +3,8 @@ import hashlib
 import pandas as pd
 from functools import wraps
 from noweda.core.engine import AutoEDAEngine
+from noweda.comparison import comparison_sections
+from noweda.insights.findings import findings_to_review
 from noweda.plugins import default_plugins
 from noweda.ml_utils import (
     calculate_vif, cardinality_warning, rare_category_detection,
@@ -26,6 +28,7 @@ def _analysis_sample(df, sample, method_name):
         f"{len(df):,} rows. Estimates may differ from the full dataset."
     )
     return df.sample(n=sample, random_state=42)
+
 
 @pd.api.extensions.register_dataframe_accessor("noweda")
 @pd.api.extensions.register_dataframe_accessor("eda")
@@ -96,7 +99,7 @@ class NowEDAAccessor:
                 - risk (0+): Score incremented per PII column (+15) and encoded column (+10)
 
         Example:
-            scores = df.eda.scores_df()
+            scores = df.scores_table_eda()
             print(scores)
             #               Value
             # data_quality    87.5
@@ -119,10 +122,10 @@ class NowEDAAccessor:
 
         Example:
             # Full insights (default)
-            insights = df.eda.insights_df()
+            insights = df.insights_table_eda()
 
             # Compact insights (truncated for brief review)
-            insights_compact = df.eda.insights_df(full_line=False)
+            insights_compact = df.insights_table_eda(full_line=False)
         """
         self._ensure_analyzed()
         insights = self._report["insights"]
@@ -169,14 +172,14 @@ class NowEDAAccessor:
 
         Example:
             # Default: show missing data as percentage
-            missing = df.eda.missing_df()
+            missing = df.missing_eda()
             print(missing)
             #        Column Missing_Data
             # 0         age          2.5%
             # 1       salary         15.3%
 
             # Alternative: show absolute missing counts
-            missing = df.eda.missing_df(format='number')
+            missing = df.missing_eda(format='number')
             print(missing)
             #        Column Missing_Data
             # 0         age            50
@@ -187,8 +190,10 @@ class NowEDAAccessor:
         df_out = pd.DataFrame(list(missing.items()), columns=["Column", "Missing_Data"])
 
         if format == "number":
-            # Convert to counts (missing value count per column)
-            df_out["Missing_Data"] = (df_out["Missing_Data"] * len(self._df)).astype(int)
+            stats = self._report["results"]["stats"]
+            df_out["Missing_Data"] = pd.Series(
+                [stats[column]["missing"] for column in missing], dtype=int
+            )
         else:  # percentage
             df_out["Missing_Data"] = df_out["Missing_Data"].apply(lambda x: f"{x*100:.1f}%")
 
@@ -204,7 +209,7 @@ class NowEDAAccessor:
                 - Constant Columns: List of columns with only one unique value
 
         Example:
-            duplicates = df.eda.duplicates_df()
+            duplicates = df.duplicates_eda()
             print(duplicates)
             #                   Metric  Value
             # 0             Total Rows  2000
@@ -231,7 +236,7 @@ class NowEDAAccessor:
                 Values range from -1 to 1 (perfect negative to perfect positive correlation).
 
         Example:
-            corr = df.eda.correlation_df()
+            corr = df.correlation_eda()
             print(corr)
             #            age    salary    score
             # age       1.00     0.65     0.42
@@ -263,14 +268,14 @@ class NowEDAAccessor:
 
         Example:
             # Default: show outlier counts
-            outliers = df.eda.outliers_df()
+            outliers = df.outliers_eda()
             print(outliers)
             #      Column  Outliers
             # 0       age         12
             # 1    salary         25
 
             # Alternative: show outliers as percentage
-            outliers = df.eda.outliers_df(format='percentage')
+            outliers = df.outliers_eda(format='percentage')
             print(outliers)
             #      Column  Outliers
             # 0       age      0.6%
@@ -304,7 +309,7 @@ class NowEDAAccessor:
             Returns empty DataFrame if no PII detected.
 
         Example:
-            pii = df.eda.pii_df()
+            pii = df.pii_eda()
             print(pii)
             #        Column     PII_Type  Count
             # 0  customer_email       email    42
@@ -344,12 +349,12 @@ class NowEDAAccessor:
     def statsall(self, sample=None):
         """Print a rich full-analysis report to the terminal/notebook.
 
-        Combines: dtypes, describe-style stats per column, scores,
-        insights, and a structured summary — all in one call. By default it
+        Starts with findings to review, followed by column statistics, scores,
+        insights, and preparation suggestions. By default it
         analyzes every input row. Set ``sample`` to a positive integer to use
         a deterministic sample and announce that scope.
         """
-        analysis_df = _analysis_sample(self._df, sample, "statsall()")
+        analysis_df = _analysis_sample(self._df, sample, "stats_eda()")
         if analysis_df is not self._df:
             return analysis_df.eda.statsall(sample=sample)
         self._ensure_analyzed()
@@ -394,6 +399,13 @@ class NowEDAAccessor:
         if df.empty:
             print("  Empty DataFrame: no rows or no columns to analyze.")
             return
+
+        h2("Findings to review")
+        findings = findings_to_review(results, len(df))
+        for finding in findings:
+            print(f"  • {finding}")
+        if not findings:
+            print("  See the detailed checks below for column types, statistics, and insights.")
 
         # ── Scores ───────────────────────────────────────────────────────────
         h2("Scores")
@@ -729,7 +741,7 @@ class NowEDAAccessor:
     def vizall(self, sample=None, target=None, max_plots=15):
         """Render ranked, ML-aware visual diagnostics.
 
-        ``vizall()`` selects a bounded set of general diagnostics. Supplying a
+        ``viz_eda()`` selects a bounded set of general diagnostics. Supplying a
         target adds supervised feature-versus-target charts while preserving
         the existing workflow. The returned dictionary-like result contains
         the figures, ranked evidence, selected features, fitted diagnostic
@@ -748,7 +760,7 @@ class NowEDAAccessor:
         """
         from noweda.visualization import render_vizall
 
-        analysis_df = _analysis_sample(self._df, sample, "vizall()")
+        analysis_df = _analysis_sample(self._df, sample, "viz_eda()")
         if analysis_df is not self._df:
             result = analysis_df.eda.vizall(
                 sample=sample, target=target, max_plots=max_plots
@@ -774,7 +786,7 @@ class NowEDAAccessor:
         ``plan=True`` to return the same structured guidance after it is printed.
         No models are fitted or evaluated.
         """
-        analysis_df = _analysis_sample(self._df, sample, "mlall()")
+        analysis_df = _analysis_sample(self._df, sample, "ml_eda()")
         if analysis_df is not self._df:
             return analysis_df.eda.mlall(
                 target=target, problem_type=problem_type, features=features,
@@ -785,27 +797,7 @@ class NowEDAAccessor:
             self._df, self._report, target=target,
             problem_type=problem_type, features=features,
         )
-        if target is not None:
-            from noweda.visualization import build_visual_diagnostics
-
-            target_values = self._df.iloc[:, self._df.columns.get_loc(target)]
-            if target_values.notna().any():
-                positions = [self._df.columns.get_loc(column) for column in result["features"] + [target]]
-                visual = build_visual_diagnostics(
-                    self._df.iloc[:, positions], self._report,
-                    target=target, problem_type=result["problem_type"],
-                )
-                visual["target_summary"]["inference_reason"] = result["inference_reason"] or "user-selected prediction task"
-                result["visual_diagnostics"] = {
-                    key: value for key, value in visual.items()
-                    if key not in {"numeric_scales"}
-                }
         format_ml_plan(result)
-        visual = result.get("visual_diagnostics")
-        if visual and visual.get("model_signals"):
-            print("\n  What the selected features suggest:")
-            for signal in visual["model_signals"]:
-                print("    - {}".format(signal))
         if plan:
             return result
 
@@ -921,11 +913,8 @@ class NowEDAAccessor:
     def compare(self, other_df):
         """Compare this dataset with another dataset.
 
-        Shows:
-          - Schema differences (new/removed/changed columns)
-          - Statistic changes (mean, std, range shifts)
-          - Data quality regression
-          - New risks or PII patterns
+        Prints changes in shape, schema, duplicates, missingness, value
+        summaries, and risk signals. These are descriptive comparisons.
         """
         self._ensure_analyzed()
 
@@ -969,18 +958,6 @@ class NowEDAAccessor:
             color = _GREEN if change >= 0 else _RED
             print(f"  Change    : {color}{change:+,} ({change_pct:+.1f}%){_RESET}")
 
-        # Score comparison
-        print(f"\n{_BOLD}Score Changes:{_RESET}")
-        scores1 = report1.get("scores", {})
-        scores2 = report2.get("scores", {})
-
-        for score_name in ["data_quality", "model_readiness", "risk"]:
-            s1 = scores1.get(score_name, 0)
-            s2 = scores2.get(score_name, 0)
-            change = s2 - s1
-            color = _GREEN if (score_name != "risk" and change > 0) or (score_name == "risk" and change < 0) else _RED
-            print(f"  {score_name:<15} : {s1:>3} → {s2:>3}  {color}{change:+}  {_RESET}")
-
         # Schema changes
         schema1 = report1.get("results", {}).get("schema", {})
         schema2 = report2.get("results", {}).get("schema", {})
@@ -999,7 +976,9 @@ class NowEDAAccessor:
 
         # Role changes for common columns
         role_changes = {}
-        for col in cols1 & cols2:
+        for col in df1.columns:
+            if col not in cols2:
+                continue
             role1 = schema1.get(col, {}).get("role")
             role2 = schema2.get(col, {}).get("role")
             if role1 != role2:
@@ -1010,17 +989,45 @@ class NowEDAAccessor:
             for col, (r1, r2) in role_changes.items():
                 print(f"  {str(col):<20} : {r1} → {r2}")
 
-        # PII comparison
-        pii1 = report1.get("results", {}).get("pii", {})
-        pii2 = report2.get("results", {}).get("pii", {})
+        left, right = report1["results"], report2["results"]
+        sections = comparison_sections(df1, df2, left, right)
+        for title, lines in sections:
+            if lines:
+                print(f"\n{_BOLD}{title}:{_RESET}")
+                for line in lines:
+                    print(f"  {line}")
+        if df1.empty or df2.empty:
+            print("\nOne table is empty. Value and score comparisons need observations on both sides.")
+        elif not any(lines for _, lines in sections):
+            print("\nNo changes in the displayed duplicate, missing, or value summaries.")
+
+        # Counts are useful even when a column was already flagged.
+        pii1 = left.get("pii", {})
+        pii2 = right.get("pii", {})
         if pii1 != pii2:
             print(f"\n{_BOLD}PII Detection Changes:{_RESET}")
-            new_pii = set(pii2.keys()) - set(pii1.keys())
-            if new_pii:
-                print(f"  {_RED}New PII detected in:{_RESET} {', '.join(sorted(map(str, new_pii)))}")
-            removed_pii = set(pii1.keys()) - set(pii2.keys())
-            if removed_pii:
-                print(f"  {_GREEN}PII removed from:{_RESET} {', '.join(sorted(map(str, removed_pii)))}")
+            for column in dict.fromkeys((*pii1, *pii2)):
+                old, new = pii1.get(column, {}), pii2.get(column, {})
+                for kind in sorted(old.keys() | new.keys()):
+                    first, second = old.get(kind, 0), new.get(kind, 0)
+                    if first != second:
+                        print(f"  {column} ({kind} matches): {first:,} → {second:,}")
+
+        if not (df1.empty or df2.empty):
+            # Score comparison
+            print(f"\n{_BOLD}Score Changes:{_RESET}")
+            scores1 = report1.get("scores", {})
+            scores2 = report2.get("scores", {})
+
+            for score_name in ["data_quality", "model_readiness", "risk"]:
+                s1 = scores1.get(score_name, 0)
+                s2 = scores2.get(score_name, 0)
+                change = s2 - s1
+                color = _RESET if change == 0 else (
+                    _GREEN if (score_name != "risk" and change > 0)
+                    or (score_name == "risk" and change < 0) else _RED
+                )
+                print(f"  {score_name:<15} : {s1:>3} → {s2:>3}  {color}{change:+}  {_RESET}")
 
         print(f"\n{_CYAN}{'='*70}{_RESET}\n")
 

@@ -1,38 +1,38 @@
 # Example: Working with Multiple Formats
 
-NowEDA supports 28 file extensions. Some formats need an optional dependency
-extra; this example shows how to load and analyse several formats in one workflow.
+NowEDA supports 29 file extensions. Some formats need an optional dependency
+extra. See the [format reference](../user-guide/reading-data.md#complete-format-reference).
 
 ---
 
 ## Loading Different Formats
 
-```python
-import noweda as eda
+Install `noweda[excel]` if you want to try the OpenDocument example.
 
-# Delimited text
-csv_df   = eda.read("sales.csv")
-tsv_df   = eda.read("events.tsv")
+```python
+from noweda import read_eda
+csv_df   = read_eda("sales.csv")
+tsv_df   = read_eda("events.tsv")
 
 # Spreadsheets
-xlsx_df  = eda.read("report.xlsx", sheet_name="Summary")
-ods_df   = eda.read("budget.ods")
+xlsx_df  = read_eda("report.xlsx", sheet_name="Summary")
+ods_df   = read_eda("budget.ods")
 
 # Structured data
-json_df  = eda.read("api_response.json")
-xml_df   = eda.read("records.xml")
-html_df  = eda.read("web_table.html")
+json_df  = read_eda("api_response.json")
+xml_df   = read_eda("records.xml")
+html_df  = read_eda("web_table.html")
 
 # Columnar formats are included with pip install noweda
-parquet_df = eda.read("transactions.parquet")
-feather_df = eda.read("cache.feather")
+parquet_df = read_eda("transactions.parquet")
+feather_df = read_eda("cache.feather")
 
 # Statistical software
-stata_df  = eda.read("survey.dta")
-sas_df    = eda.read("results.sas7bdat")
+stata_df  = read_eda("survey.dta")
+sas_df    = read_eda("results.sas7bdat")
 
 # Python
-pickle_df = eda.read("model_data.pkl")
+pickle_df = read_eda("model_data.pkl")
 ```
 
 ---
@@ -41,14 +41,13 @@ pickle_df = eda.read("model_data.pkl")
 
 ```python
 import os
-import pandas as pd
-import noweda as eda
+from noweda import read_eda
 
 def scan_directory(folder):
-    """Run NowEDA on every supported file in a folder."""
+    """Run NowEDA on the selected formats in a folder."""
     supported = {
-        ".csv", ".tsv", ".xlsx", ".xls", ".json",
-        ".xml", ".html", ".parquet", ".pkl", ".dta"
+        ".csv", ".tsv", ".xlsx", ".json",
+        ".xml", ".html", ".parquet", ".dta"
     }
 
     results = {}
@@ -60,12 +59,12 @@ def scan_directory(folder):
 
         path = os.path.join(folder, fname)
         try:
-            df = eda.read(path)
+            df = read_eda(path)
             results[fname] = {
                 "rows":         len(df),
                 "columns":      len(df.columns),
-                "scores":       df.noweda.score(),
-                "top_insights": df.noweda.insights()[:3],
+                "scores":       df.score_eda(),
+                "top_insights": df.insights_eda()[:3],
             }
         except Exception as e:
             results[fname] = {"error": str(e)}
@@ -91,13 +90,13 @@ for filename, info in findings.items():
 A common use case: compare a new data export against last month's version.
 
 ```python
-import noweda as eda
+from noweda import read_eda
 
-old = eda.read("customers_march.csv")
-new = eda.read("customers_april.csv")
+old = read_eda("customers_march.csv")
+new = read_eda("customers_april.csv")
 
-old_scores = old.noweda.score()
-new_scores = new.noweda.score()
+old_scores = old.score_eda()
+new_scores = new.score_eda()
 
 print("Score comparison:")
 for metric in ["data_quality", "risk", "model_readiness"]:
@@ -120,15 +119,13 @@ Score comparison:
 Load one format, transform, export another:
 
 ```python
-import noweda as eda
+from noweda import read_eda
+df = read_eda("large_report.xlsx")
 
-# Load Excel, inspect, save as Parquet (much faster for big data)
-df = eda.read("large_report.xlsx")
+print(df.score_eda())
 
-print(df.noweda.score())
-
-# Check it's clean before converting
-if df.noweda.score()["data_quality"] >= 70:
+# Example team policy for when to review an export
+if df.score_eda()["data_quality"] >= 70:
     df.to_parquet("large_report.parquet", index=False)
     print("Saved as Parquet.")
 else:
@@ -142,23 +139,27 @@ else:
 ### Excel: multiple sheets
 
 ```python
+from noweda import read_eda
+
 import pandas as pd
 
 # Read all sheets and scan each one
 xl = pd.ExcelFile("workbook.xlsx")
 
 for sheet in xl.sheet_names:
-    df = eda.read("workbook.xlsx", sheet_name=sheet)
-    score = df.noweda.score()
+    df = read_eda("workbook.xlsx", sheet_name=sheet)
+    score = df.score_eda()
     print(f"Sheet '{sheet}': quality={score['data_quality']}, rows={len(df)}")
 ```
 
 ### Parquet: column selection for large files
 
 ```python
+from noweda import read_eda
+
 # Only load the columns you need — much faster for wide Parquet files
-df = eda.read("big_data.parquet", columns=["user_id", "amount", "date"])
-df.noweda.score()
+df = read_eda("big_data.parquet", columns=["user_id", "amount", "date"])
+df.score_eda()
 ```
 
 ### JSON: nested data
@@ -172,13 +173,14 @@ with open("nested.json") as f:
     data = json.load(f)
 
 df = pd.json_normalize(data["records"])   # flatten nested structure
-df.noweda.insights()
+df.insights_eda()
 ```
 
 ### HTML: multiple tables on a page
 
 ```python
 import pandas as pd
+import noweda
 
 # pd.read_html returns ALL tables on the page
 tables = pd.read_html("webpage.html")
@@ -186,6 +188,6 @@ print(f"Found {len(tables)} tables")
 
 # Scan each one
 for i, table in enumerate(tables):
-    score = table.noweda.score()
+    score = table.score_eda()
     print(f"Table {i}: {len(table)} rows, quality={score['data_quality']}")
 ```

@@ -4,6 +4,56 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## [Unreleased]
+
+- `ml_eda()` displays numeric fit estimates out of 10. Supervised guidance
+  shows feature evidence before scoring candidates and offers an unscored
+  baseline when that evidence is limited. With `plan=True`, `score` is on
+  the new scale or `None` for an unscored baseline.
+- The standard installation includes charts and fitted visual diagnostics.
+  Existing `noweda[viz]` requirements still install successfully.
+- NowEDA methods such as `df.stats_eda()`, `df.viz_eda()`, and `df.ml_eda()`
+  are available directly after `import noweda`. Use
+  `df.compare_eda()` for NowEDA comparisons. Existing accessor calls
+  continue to work.
+- Import `read_eda()` and `read_chunked_eda()` from `noweda` to load files.
+  The direct loader names match the DataFrame methods.
+- Direct table methods use names such as `df.missing_eda()` and
+  `df.schema_eda()`. Table versions of stats, insights, and scores use
+  `_table_eda()` to distinguish their output.
+- Missing-value tables use exact row counts when you pass `format="number"`.
+- `compare_eda()` explains changes in duplicates, missing values, data types,
+  numeric summaries, category shares, and personal information match counts.
+- HTML and terminal reports put priority findings first. HTML adds section
+  links and numeric distribution summaries.
+- Documented every public DataFrame method and the large-mode, export,
+  CLI, and extension interfaces in the API reference. Updated both
+  playgrounds and refreshed their saved outputs.
+- Start with a plain pandas example in the README and quick start, with tutorials
+  for making an HTML report from a CSV and checking a dataset before modeling.
+- Show up to three findings to review at the top of `stats_eda()`, ahead of
+  the detailed report.
+- Split the playground into a beginner notebook for the core workflow and an
+  advanced notebook for model diagnostics, structured reports, and larger files.
+- Share a 5,000-row synthetic customer sample between the README and the
+  beginner notebook.
+
+### Compatibility with earlier releases
+
+`noweda.read()` and `noweda.read_chunked()` remain aliases for the new loader
+names. Existing `df.eda` and `df.noweda` calls continue to work. If another
+library owns the direct `stats_eda()` name, `df.eda.statsall()` still
+runs NowEDA's review.
+
+| Legacy accessor methods | Direct methods in the same order |
+|---|---|
+| `statsall()`, `vizall()`, `mlall()`, `profile_column()`, `compare()` | `stats_eda()`, `viz_eda()`, `ml_eda()`, `profile_column_eda()`, `compare_eda()` |
+| `report()`, `summary()`, `insights()`, `score()`, `refresh()` | `report_eda()`, `summary_eda()`, `insights_eda()`, `score_eda()`, `refresh_eda()` |
+| `schema_df()`, `stats_df()`, `missing_df()`, `duplicates_df()`, `correlation_df()` | `schema_eda()`, `stats_table_eda()`, `missing_eda()`, `duplicates_eda()`, `correlation_eda()` |
+| `outliers_df()`, `pii_df()`, `encoding_df()`, `scores_df()`, `insights_df()` | `outliers_eda()`, `pii_eda()`, `encoding_eda()`, `scores_table_eda()`, `insights_table_eda()` |
+
+---
+
 ## [0.2.5]
 
 - Added a beginner-friendly graph lesson to the playground with deterministic

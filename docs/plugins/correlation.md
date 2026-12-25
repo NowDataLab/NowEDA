@@ -1,5 +1,11 @@
 # Correlation Plugin
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 **Class:** `CorrelationPlugin`  
 **Result key:** `correlation`  
 **Import:** `from noweda.plugins.correlation import CorrelationPlugin`
@@ -69,7 +75,7 @@ Each pair is reported only once (A↔B, not both A↔B and B↔A).
 ## How to Use the Results
 
 ```python
-summary = df.noweda.summary()
+summary = df.summary_eda()
 corr = summary["correlation"]
 
 # Find all strong correlations (above 0.7, excluding self-correlation)

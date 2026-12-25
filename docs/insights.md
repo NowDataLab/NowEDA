@@ -1,5 +1,11 @@
 # Insights Engine
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 The Insights Engine translates raw plugin output and scores into plain-English, actionable statements. Instead of reading tables of numbers, you get a direct list of what matters and what to do about it.
 
 ---
@@ -7,7 +13,7 @@ The Insights Engine translates raw plugin output and scores into plain-English, 
 ## Getting Insights
 
 ```python
-insights = df.noweda.insights()
+insights = df.insights_eda()
 # Returns: List[str]
 
 for insight in insights:
@@ -39,8 +45,8 @@ Generated per column, based on missing rate.
 | Missing rate | Insight |
 |---|---|
 | > 50% | `"Column '[col]' is X% missing — consider dropping it."` |
-| 30–50% | `"Column '[col]' has high missing rate (X%) — imputation recommended."` |
-| 0–30% | `"Minor missing values in: '[col1]', '[col2]', ..."` (grouped) |
+| >30% and ≤50% | `"Column '[col]' has high missing rate (X%) — imputation recommended."` |
+| >0% and ≤30% | `"Minor missing values in: '[col1]', '[col2]', ..."` (grouped) |
 
 ---
 
@@ -81,7 +87,7 @@ Generated for each unique pair of numeric columns.
 | Absolute correlation | Insight |
 |---|---|
 | > 0.9 | `"Very strong correlation (X.XX) between '[col1]' and '[col2]'. One may be redundant."` |
-| 0.7 – 0.9 | `"Strong correlation (X.XX) between '[col1]' and '[col2]'."` |
+| >0.7 and ≤0.9 | `"Strong correlation (X.XX) between '[col1]' and '[col2]'."` |
 
 Each pair is reported only once.
 
@@ -115,7 +121,7 @@ Generated from the scores.
 
 | Score | Insight |
 |---|---|
-| ≥ 90 | `"Data quality score is excellent (≥90). Dataset looks clean."` |
+| ≥ 90 | `"Data quality score is excellent (>=90). Dataset looks clean."` |
 | 70 – 89 | `"Data quality score is acceptable (X). Minor issues present."` |
 | < 70 | `"Data quality score is low (X). Significant cleaning required."` |
 
@@ -135,7 +141,7 @@ Generated from the scores.
 You can filter insights by keyword to focus on what matters for your use case:
 
 ```python
-insights = df.noweda.insights()
+insights = df.insights_eda()
 
 # PII-related only
 pii_insights = [i for i in insights if "PII" in i or "email" in i.lower()]

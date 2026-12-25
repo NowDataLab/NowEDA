@@ -15,7 +15,7 @@ def _names(result):
 def _plan(df, *args, **kwargs):
     """Use the public structured-result option without duplicating test noise."""
     kwargs["plan"] = True
-    return df.eda.mlall(*args, **kwargs)
+    return df.ml_eda(*args, **kwargs)
 
 
 def test_mlall_is_the_only_public_ml_guidance_method():
@@ -44,7 +44,7 @@ def test_mlall_without_objective_assesses_dataset_and_returns_plan_on_request(ca
     assert "Dataset ML assessment" in output
     assert "Recommended analytical directions" in output
     assert "Estimated fit:" in output
-    assert "★" in output
+    assert "/10" in output
 
 
 def test_mlall_default_prints_without_returning_a_plan(capsys):
@@ -94,22 +94,73 @@ def test_binary_classification_is_inferred_and_target_is_excluded():
     assert any("precision-recall AUC" in item for item in result["evaluation"])
     assert "Logistic Regression" in _names(result)
     assert not any("Regressor" in name for name in _names(result))
-    scores = [candidate["score"] for candidate in result["recommendations"]]
-    assert scores == sorted(scores, reverse=True)
-    assert all(1 <= score <= 5 for score in scores)
 
 
-def test_mlall_prints_heuristic_stars_and_five_point_score(capsys):
-    df = pd.DataFrame({"x": range(40), "label": [0, 1] * 20})
+def test_ml_eda_prints_evidence_before_numeric_scores(capsys):
+    rng = np.random.default_rng(42)
+    x = rng.normal(size=600)
+    df = pd.DataFrame({"x": x, "label": (x + rng.normal(size=len(x)) > 0).astype(int)})
 
-    df.eda.mlall(target="label")
+    result = _plan(df, target="label")
     output = capsys.readouterr().out
 
-    assert "ranked by estimated fit" in output
-    assert "Estimated fit:" in output
-    assert "★" in output
-    assert "/5)" in output
+    score = result["recommendations"][0]["score"]
+    assert f"{score:.1f}/10" in output
+    assert "★" not in output and "☆" not in output
+    assert output.index("What the selected features suggest") < output.index("Candidate methods")
     assert "no models were trained or measured" in output
+
+
+def test_ml_eda_ranking_responds_to_boundary_shape_and_shuffled_labels(capsys):
+    rng = np.random.default_rng(17)
+    x, y = rng.normal(size=(2, 1000))
+    linear = (1.2 * x - y + rng.normal(scale=0.4, size=len(x)) > 0).astype(int)
+    curved = (x ** 2 + y ** 2 + rng.normal(scale=0.2, size=len(x)) > 2).astype(int)
+
+    def analyze(labels):
+        return _plan(pd.DataFrame({"x": x, "y": y, "label": labels}), target="label")
+
+    straight_plan = analyze(linear)
+    curved_plan = analyze(curved)
+    assert _names(straight_plan)[0] == "Logistic Regression"
+    assert _names(curved_plan)[0] == "Gradient-Boosted Trees"
+    for plan in (straight_plan, curved_plan):
+        scores = [candidate["score"] for candidate in plan["recommendations"]]
+        assert all(0 <= score <= 10 for score in scores)
+        assert scores == sorted(scores, reverse=True)
+
+    capsys.readouterr()
+    shuffled = analyze(rng.permutation(linear))
+    assert _names(shuffled) == ["Logistic Regression"]
+    assert shuffled["recommendations"][0]["score"] is None
+    assert shuffled["visual_diagnostics"]["supported_features"] == {}
+    output = capsys.readouterr().out
+    assert "too limited to rank model families" in output
+    assert "Estimated fit:" not in output
+
+
+def test_ml_eda_regression_scores_strong_curvature_differently_from_a_straight_trend():
+    rng = np.random.default_rng(25)
+    x = rng.uniform(-3, 3, size=800)
+    noise = rng.normal(scale=1.1, size=len(x))
+    straight = _plan(pd.DataFrame({"x": x, "label": 2 * x + noise}),
+                     target="label", problem_type="regression")
+    curved = _plan(pd.DataFrame({"x": x, "label": x ** 2 + noise}),
+                   target="label", problem_type="regression")
+    assert _names(straight)[0] == "Ridge / Elastic Net Regression"
+    assert _names(curved)[0] == "Gradient-Boosted Tree Regressor"
+    assert straight["visual_diagnostics"]["feature_shapes"] == {"x": "linear"}
+    assert curved["visual_diagnostics"]["feature_shapes"] == {"x": "nonlinear"}
+
+
+def test_ml_eda_leaves_single_leakage_proxy_unscored():
+    rng = np.random.default_rng(23)
+    y = rng.normal(size=200)
+    result = _plan(pd.DataFrame({"future_total": y, "amount": y}), target="amount")
+    assert result["visual_diagnostics"]["leakage_candidates"] == ["future_total"]
+    assert result["visual_diagnostics"]["feature_shapes"] == {}
+    assert _names(result) == ["Median target baseline"]
+    assert result["recommendations"][0]["score"] is None
 
 
 def test_low_cardinality_integer_target_is_inferred_as_multiclass():
@@ -160,7 +211,7 @@ def test_unsupervised_tasks_return_task_specific_guidance(
     assert any(expected_evaluation in item for item in result["evaluation"])
     scores = [candidate["score"] for candidate in result["recommendations"]]
     assert scores == sorted(scores, reverse=True)
-    assert all(1 <= score <= 5 for score in scores)
+    assert all(0 <= score <= 10 for score in scores)
 
 
 def test_categorical_clustering_prioritizes_a_mixed_type_method(capsys):
@@ -171,7 +222,7 @@ def test_categorical_clustering_prioritizes_a_mixed_type_method(capsys):
     result = _plan(df, problem_type="clustering")
     output = capsys.readouterr().out
     assert result["recommendations"][0]["name"] == "K-Modes / K-Prototypes"
-    assert result["recommendations"][0]["score"] == 4.5
+    assert result["recommendations"][0]["score"] == 9.0
     assert "K-Modes or K-Prototypes" in output
     assert "K-Modes / K-Prototypes" not in output
 
@@ -341,7 +392,7 @@ def test_large_supervised_guidance_omits_quadratic_kernel_candidates():
     }
 
     result = build_ml_guidance(df, report, target="label", problem_type="classification")
-    assert "Support Vector Classifier" not in _names(result)
+    assert not any("Support Vector Classifier" in name for name in _names(result))
 
 
 def test_mlall_does_not_mutate_the_dataframe():

@@ -29,6 +29,7 @@ __pycache__/
 # Generated reports
 examples/report.html
 examples/report.json
+playground_outputs/
 
 # MkDocs build output
 site/

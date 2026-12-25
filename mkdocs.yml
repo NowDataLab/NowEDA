@@ -1,5 +1,5 @@
 site_name: NowEDA
-site_description: Automated EDA with insights, scoring, and security-aware detection — built as a native pandas extension.
+site_description: Automated exploratory data analysis for Python and pandas. Find missing values, duplicate rows, and unusual columns with NowEDA.
 site_author: Daniel Peng
 site_url: https://codewithdaniel1.github.io/NowEDA/
 
@@ -62,11 +62,13 @@ nav:
     - Quick Start: quickstart.md
   - Core Workflow:
     - Reading Data: user-guide/reading-data.md
-    - The NowEDA Accessor: user-guide/accessor.md
+    - DataFrame Methods: user-guide/accessor.md
     - Visual ML Diagnostics: visual-diagnostics.md
     - Task-Aware ML Guidance: ml-guidance.md
     - Understanding Reports: user-guide/reports.md
   - Examples:
+    - Generate an EDA Report from a CSV: examples/csv-report.md
+    - Check a Dataset Before Training: examples/before-modeling.md
     - Basic EDA Workflow: examples/basic-eda.md
     - Security & PII Audit: examples/security-audit.md
     - Multiple Formats: examples/multi-format.md

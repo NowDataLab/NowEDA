@@ -1,17 +1,26 @@
 # Understanding Reports
 
-A NowEDA report is a structured dictionary with three top-level keys: `results`, `scores`, and `insights`. This page explains how to read and work with every part of it.
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
+A NowEDA report is a structured dictionary with the plugin results, scores,
+insights, and the dimensions of the table analyzed.
+See the [API reference](../api-reference.md#report-exports) for export signatures.
 
 ---
 
 ## Report Structure
 
 ```python
-report = df.noweda.report()
+report = df.report_eda()
 ```
 
 ```
 report
+├── dimensions        ← rows and columns analyzed
 ├── results           ← raw plugin outputs
 │   ├── schema        ← column roles
 │   ├── stats         ← descriptive statistics
@@ -21,9 +30,14 @@ report
 │   ├── outliers      ← IQR-based outlier counts
 │   ├── pii           ← PII findings
 │   └── encoding      ← encoding signals
-├── scores            ← quality, risk, model_readiness
-└── insights          ← human-readable text list
+├── scores            ← data_quality, risk, model_readiness
+├── insights          ← human-readable text list
+├── score_breakdown   ← scoring rules and contributions
+└── encoding_details  ← sample size and match evidence
 ```
+
+In large mode, `dimensions` describes the analyzed sample and `large_mode`
+also records the source file dimensions and the scope of the findings.
 
 ---
 
@@ -31,31 +45,36 @@ report
 
 ### `results["schema"]`
 
-Column role inference. Each column gets a `role` and uniqueness metrics.
+Column role inference. Each column gets a `role`, a heuristic `confidence`
+value, and uniqueness metrics.
 
 ```python
 {
     "id": {
         "dtype": "int64",
         "role": "id_candidate",      # likely a primary key
+        "confidence": 0.95,
         "unique": 25,
         "uniqueness_ratio": 1.0
     },
     "department": {
         "dtype": "object",
         "role": "categorical",       # low-cardinality string
-        "unique": 4,
-        "uniqueness_ratio": 0.16
+        "confidence": 0.90,
+        "unique": 1,
+        "uniqueness_ratio": 0.04
     },
     "salary": {
         "dtype": "float64",
         "role": "numeric",
+        "confidence": 0.98,
         "unique": 23,
         "uniqueness_ratio": 0.92
     },
     "join_date": {
         "dtype": "object",
         "role": "datetime",          # detected via parsing
+        "confidence": 0.85,
         "unique": 24,
         "uniqueness_ratio": 0.96
     }
@@ -78,7 +97,9 @@ Column role inference. Each column gets a `role` and uniqueness metrics.
 
 ### `results["stats"]`
 
-Descriptive statistics per column. Numeric columns get full stats including skewness.
+Descriptive statistics per column. Numeric summaries include skewness and
+kurtosis. The engine retains counts for columns with PII signals and omits
+statistics that could reveal their values.
 
 ```python
 {
@@ -94,15 +115,16 @@ Descriptive statistics per column. Numeric columns get full stats including skew
         "max": 200000.0,
         "q25": 62000.0,
         "q75": 130000.0,
-        "skewness": 0.52       # positive = right-skewed
+        "skewness": 0.52,      # positive = right-skewed
+        "kurtosis": 0.14
     },
     "department": {
         "dtype": "object",
         "count": 25,
         "missing": 0,
-        "unique": 4,
+        "unique": 1,
         "top_value": "Marketing",  # most frequent value
-        "top_freq": 8              # how many times it appears
+        "top_freq": 25             # how many times it appears
     }
 }
 ```
@@ -153,7 +175,11 @@ Pearson correlation matrix for numeric columns only. Stored as a nested dict.
         "salary": 1.0,
         "score":  0.71      # strong
     },
-    ...
+    "score": {
+        "age": 0.63,
+        "salary": 0.71,
+        "score": 1.0
+    }
 }
 ```
 
@@ -242,7 +268,7 @@ A flat list of human-readable strings, ordered by category:
     "PII detected in column 'email': 17 email address(es) found. Mask before sharing.",
 
     # Encoding
-    "Column 'encoded_field' may contain encoded data (possible_base64). Inspect for obfuscation.",
+    "Column 'encoded_field' may contain encoded data (possible_base64). Inspect for hidden payloads or obfuscation.",
 
     # Overall
     "Data quality score is acceptable (77). Minor issues present.",
@@ -261,7 +287,7 @@ Built-in reports keep counts and hide example values for columns flagged by the 
 ```python
 from noweda.report.json import generate_json_report
 
-report = df.noweda.report()
+report = df.report_eda()
 generate_json_report(report, "report.json")
 ```
 
@@ -275,7 +301,7 @@ Unsupported custom plugin values also raise before writing.
 ```python
 from noweda.report.html import generate_html_report
 
-report = df.noweda.report()
+report = df.report_eda()
 generate_html_report(report, "report.html")
 ```
 

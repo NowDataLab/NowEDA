@@ -7,6 +7,49 @@ import noweda
 from noweda.ml_recommendations import _profile
 from noweda.ml_utils import cardinality_warning, cramers_v, rare_category_detection
 from noweda.plugins import PIIDetectorPlugin, SchemaPlugin, EncodingDetectionPlugin
+from noweda.report.html import generate_html_report
+
+
+def test_compare_explains_changes_without_revealing_contact_values(capsys):
+    before = pd.DataFrame({
+        "transactions": [10.0, 20.0, 30.0, 40.0] * 2,
+        "satisfaction": [3.0, 5.0, 3.0, 5.0] * 2,
+        "subscribed": [True, False] * 4,
+        "email": ["private@example.com"] * 8,
+    })
+    after = before.copy()
+    after["transactions"] += 20
+    after.loc[:1, "satisfaction"] = np.nan
+    after.loc[0, "subscribed"] = False
+    after.loc[0, "email"] = None
+
+    assert before.eda.compare(after) is None
+    output = capsys.readouterr().out
+    assert "satisfaction: 0.0% (0 rows) → 25.0% (2 rows)" in output
+    assert "transactions: mean 25 → 45" in output
+    assert "Largest Category Share Changes" in output
+    assert "email (email matches): 8 → 7" in output
+    assert "private@example.com" not in output
+
+
+def test_html_shows_priority_findings_dimensions_and_aggregate_distributions(tmp_path):
+    df = pd.DataFrame({
+        "amount <USD>": [1.0, 2.0, 3.0, None],
+        "constant": [42.0] * 4,
+        "home_phone": [2025550124, 2025550125, 2025550126, 2025550127],
+    })
+    report = df.eda.report()
+    assert report["dimensions"] == {"rows": 4, "columns": 3}
+    path = tmp_path / "review.html"
+    generate_html_report(report, path)
+    html = path.read_text()
+    assert "4 rows and 3 columns analyzed" in html
+    assert html.index("<h2>Findings to review</h2>") < html.index('class="score-card"')
+    assert "missing in 1 of 4 rows (25.0%)" in html
+    assert "Numeric Distributions" in html and 'href="#numeric"' in html
+    assert "amount &lt;USD&gt;" in html
+    assert "Constant value 42" in html
+    assert "2025550124" not in html
 
 
 @pytest.mark.parametrize("dtype", ["object", "string", "category"])

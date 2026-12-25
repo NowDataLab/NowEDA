@@ -1,5 +1,11 @@
 # HTML Reports
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 NowEDA can export a self-contained, dark-themed HTML report — no server required, no internet connection needed. Open it in any browser and share it with anyone.
 
 ---
@@ -11,7 +17,7 @@ NowEDA can export a self-contained, dark-themed HTML report — no server requir
 ```python
 from noweda.report.html import generate_html_report
 
-report = df.noweda.report()
+report = df.report_eda()
 generate_html_report(report, "report.html")
 ```
 
@@ -26,6 +32,12 @@ noweda data.csv --html report.html
 Large-mode HTML reports show how many rows were analyzed and the full file dimensions. Empty columns in a zero-row table show “No observations” for missingness.
 
 ## Report Sections
+
+### Findings to review
+
+The report opens with the number of analyzed rows and columns, then shows the
+same priority findings as `stats_eda()`. Follow the links at the top to jump
+straight to missing values, numeric distributions, or duplicate rows.
 
 ### Score Cards
 
@@ -64,6 +76,13 @@ A table showing the missing rate for each column, with an inline colour-coded ba
 - Red bar — >30% missing
 - Yellow bar — >0% missing
 - Green bar — 0% missing
+
+### Numeric Distributions
+
+Each numeric column shows its observed count, quartiles, median, and range.
+The shaded part of the chart spans the middle half of the observations.
+Columns flagged as possible personal information, encoded data, or identifiers
+are excluded from these value summaries.
 
 ---
 
@@ -104,31 +123,27 @@ Reports the NowEDA branding and the generation timestamp.
 
 The HTML generator lives in [noweda/report/html.py](https://github.com/codewithdaniel1/NowEDA/blob/main/noweda/report/html.py). All styling is inline CSS — no external assets, making the file fully self-contained and portable.
 
-To customise colours, add sections, or change the layout, modify `html.py` or subclass/replace `generate_html_report`.
+Wrap `generate_html_report()` to append your own content to the exported file.
 
 ### Example: add a custom section
 
 ```python
-from noweda.report.html import generate_html_report as _base
+from html import escape
+from pathlib import Path
+from noweda.report.html import generate_html_report
 
 def my_generate_html_report(report, output_path, custom_notes=""):
-    # Generate the base report first (writes the file)
-    _base(report, output_path)
-
-    # Inject a custom section before </body>
-    with open(output_path, "r") as f:
-        html = f.read()
+    generate_html_report(report, output_path)
+    path = Path(output_path)
+    before, closing_tag, after = path.read_text(encoding="utf-8").rpartition("</body>")
 
     custom_section = f"""
     <div class="section">
         <h2>Custom Notes</h2>
-        <p>{custom_notes}</p>
+        <p>{escape(custom_notes)}</p>
     </div>
     """
-    html = html.replace("</div>\n</body>", f"{custom_section}</div>\n</body>")
-
-    with open(output_path, "w") as f:
-        f.write(html)
+    path.write_text(before + custom_section + closing_tag + after, encoding="utf-8")
 ```
 
 ---

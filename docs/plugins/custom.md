@@ -148,9 +148,9 @@ engine = AutoEDAEngine([NegativeValuePlugin()])
 report = engine.run_df(df)
 ```
 
-### Custom plugins and the accessor
+### Custom plugins and the built-in methods
 
-The accessor uses the built-in plugin set. For a custom set, use
+The DataFrame methods use the built-in plugin set. For a custom set, use
 `AutoEDAEngine([...]).run_df(df)` as shown above. This avoids changing global
 plugin state and gives you an explicit report for the selected plugins.
 
@@ -196,14 +196,15 @@ Then wire it into the engine:
 
 ```python
 from noweda.core.engine import AutoEDAEngine
-from noweda.scoring.scorer import Scorer
 
 class CustomEngine(AutoEDAEngine):
     def run_df(self, df):
-        results = {plugin.name: plugin.run(df) for plugin in self.plugins}
-        scores = Scorer().compute(results)
-        insights = ExtendedInsightGenerator().generate(results, scores)
-        return {"results": results, "scores": scores, "insights": insights}
+        report = super().run_df(df)
+        if not df.empty:
+            report["insights"] = ExtendedInsightGenerator().generate(
+                report["results"], report["scores"]
+            )
+        return report
 ```
 
 ---

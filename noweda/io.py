@@ -16,7 +16,7 @@ from noweda.ui import loading
 # Public API
 # ---------------------------------------------------------------------------
 
-def read(file_path, mode="small", chunksize=100_000, **kwargs):
+def read_eda(file_path, mode="small", chunksize=100_000, **kwargs):
     """
     Load a supported file into a pandas DataFrame, or create a disk-backed
     large-mode dataset.
@@ -53,7 +53,7 @@ def read(file_path, mode="small", chunksize=100_000, **kwargs):
     mode : {"small", "large"}, default "small"
         ``small`` loads the full file into a pandas DataFrame. ``large`` keeps
         CSV, TSV, TXT, and Parquet sources on disk and returns a ``LargeDataset``
-        with the same ``.eda`` workflow for its supported methods. Large-mode
+        with the same calling style for its supported methods. Large-mode
         exploratory results are explicitly labelled sample-based.
     chunksize : int, default 100_000
         Maximum rows used for each large-mode exploratory sample.
@@ -99,7 +99,7 @@ def read(file_path, mode="small", chunksize=100_000, **kwargs):
         return loader(file_path, **kwargs)
 
 
-def read_chunked(file_path, chunksize=10_000, concat=True, **kwargs):
+def read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs):
     """
     Read a CSV or line-delimited JSON file in chunks.
 
@@ -115,7 +115,7 @@ def read_chunked(file_path, chunksize=10_000, concat=True, **kwargs):
     .json  .jsonl           — JSON and newline-delimited JSON
 
     Other formats (Excel, Parquet, XML, etc.) do not support chunked iteration
-    and must be read with the standard `read()` function.
+    and must be read with `read_eda()`.
 
     Parameters
     ----------
@@ -146,14 +146,14 @@ def read_chunked(file_path, chunksize=10_000, concat=True, **kwargs):
 
     Example
     -------
-    >>> import noweda as eda
+    >>> from noweda import read_chunked_eda
     >>> # Read a large CSV in chunks and concatenate into one DataFrame
-    >>> df = eda.read_chunked('huge_file.csv', chunksize=50_000)
+    >>> df = read_chunked_eda('huge_file.csv', chunksize=50_000)
     >>> len(df)  # Total rows
     5000000
 
     >>> # Process chunks one at a time without loading all into memory
-    >>> for chunk in eda.read_chunked('huge_file.csv', chunksize=50_000, concat=False):
+    >>> for chunk in read_chunked_eda('huge_file.csv', chunksize=50_000, concat=False):
     ...     print(chunk.shape)  # Process each chunk
     ...     # (50000, 10)
     ...     # (50000, 10)
@@ -165,7 +165,7 @@ def read_chunked(file_path, chunksize=10_000, concat=True, **kwargs):
         supported = ", ".join(sorted(_CHUNKED_FORMATS))
         raise ValueError(
             f"Chunked reading is only supported for: {supported}\n"
-            f"Got: '{ext}'. Use eda.read() for other formats (Excel, XML, etc.)."
+            f"Got: '{ext}'. Use read_eda() for other formats (Excel, XML, etc.)."
         )
 
     if not os.path.exists(file_path):
@@ -193,6 +193,11 @@ def read_chunked(file_path, chunksize=10_000, concat=True, **kwargs):
                 yield from iterator
 
     return _chunk_generator()
+
+
+# Keep existing imports working at both the package and module level.
+read = read_eda
+read_chunked = read_chunked_eda
 
 
 # ---------------------------------------------------------------------------

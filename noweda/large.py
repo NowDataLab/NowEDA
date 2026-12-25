@@ -1,6 +1,6 @@
 """Out-of-core dataset support for NowEDA.
 
-LargeDataset deliberately exposes the familiar ``data.eda`` workflow while
+LargeDataset exposes the familiar NowEDA methods directly while
 keeping the source data on disk.  DuckDB supplies exact file-level metadata;
 the existing pandas EDA engine runs against a bounded, deterministic sample.
 Every method that uses that sample announces it before returning a result.
@@ -26,7 +26,7 @@ def _analysis_rows(sample):
 
 
 class LargeDataset:
-    """A disk-backed NowEDA dataset returned by ``eda.read(mode='large')``.
+    """A disk-backed NowEDA dataset returned by ``read_eda(mode='large')``.
 
     The source is never loaded in full.  Exact metadata such as the row count
     and columns comes from DuckDB; exploratory results use a bounded sample.
@@ -139,6 +139,32 @@ class LargeDataset:
 
     noweda = eda
 
+    def stats_eda(self, sample=10_000):
+        """Print statistical findings for a bounded sample of the file."""
+        return self.eda.statsall(sample=sample)
+
+    def report_eda(self):
+        """Return structured findings and their sample scope."""
+        return self.eda.report()
+
+    def viz_eda(self, sample=10_000, target=None, max_plots=15):
+        """Draw visual diagnostics from a bounded sample."""
+        return self.eda.vizall(sample=sample, target=target, max_plots=max_plots)
+
+    def ml_eda(self, target=None, problem_type=None, features=None, plan=False, sample=10_000):
+        """Get modeling guidance based on a bounded sample."""
+        return self.eda.mlall(
+            target=target, problem_type=problem_type, features=features, plan=plan, sample=sample
+        )
+
+    def profile_column_eda(self, column_name):
+        """Profile one column using the file's analysis sample."""
+        return self.eda.profile_column(column_name)
+
+    def compare_eda(self, other):
+        """Compare sampled findings with another file or a pandas DataFrame."""
+        return self.eda.compare(other)
+
 
 class LargeEDAAccessor:
     """Large-mode facade for the supported NowEDA methods."""
@@ -169,13 +195,13 @@ class LargeEDAAccessor:
     def statsall(self, sample=10_000):
         """Print exploratory analysis from a bounded sample; row count is exact."""
         sample = _analysis_rows(sample)
-        self._announce_sample("statsall()", rows=sample)
+        self._announce_sample("stats_eda()", rows=sample)
         print(f"Exact dataset size: {self._dataset.row_count:,} rows × {len(self._dataset.columns)} columns")
         return self._pandas_accessor(sample).statsall(sample=sample)
 
     def report(self):
         """Return a sampled report with large-mode metadata describing its scope."""
-        self._announce_sample("report()")
+        self._announce_sample("report_eda()")
         report = self._pandas_accessor().report()
         report = dict(report)
         sampled = self._dataset.row_count > self._dataset.chunksize
@@ -193,7 +219,7 @@ class LargeEDAAccessor:
     def vizall(self, sample=10_000, target=None, max_plots=15):
         """Render ranked charts from the large-mode sample."""
         sample = _analysis_rows(sample)
-        self._announce_sample("vizall()", rows=sample)
+        self._announce_sample("viz_eda()", rows=sample)
         # Do not let the pandas accessor take a second, hidden sample of the
         # already bounded large-mode sample. An explicit ``sample=`` remains
         # available for callers who want smaller charts.
@@ -210,7 +236,7 @@ class LargeEDAAccessor:
     def mlall(self, target=None, problem_type=None, features=None, plan=False, sample=10_000):
         """Create ML guidance from the sample and identify it as estimated."""
         sample = _analysis_rows(sample)
-        self._announce_sample("mlall()", rows=sample)
+        self._announce_sample("ml_eda()", rows=sample)
         return self._pandas_accessor(sample).mlall(
             target=target, problem_type=problem_type, features=features, plan=plan,
             sample=sample,
@@ -218,12 +244,12 @@ class LargeEDAAccessor:
 
     def profile_column(self, column_name):
         """Profile a column from the sample."""
-        self._announce_sample("profile_column()")
+        self._announce_sample("profile_column_eda()")
         return self._pandas_accessor().profile_column(column_name)
 
     def compare(self, other):
         """Compare two sampled large datasets, or a large dataset and pandas frame."""
-        self._announce_sample("compare()")
+        self._announce_sample("compare_eda()")
         if isinstance(other, LargeDataset):
             other = other._sample()
             print(

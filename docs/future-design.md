@@ -1,17 +1,23 @@
 # Future Design
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 This page records planned directions. It is not a promise that these features
 are available in the current release.
 
-## Graph-driven model exploration with `vizall()`
+## Graph-driven model exploration with `viz_eda()`
 
 The proposed direction is to help users inspect plots and judge which model
 families deserve further testing. The priority is graph generation: make the
 data's structure, each model's behavior, and its errors visible. Extend the
-existing `vizall()` method without adding new public methods:
+existing `viz_eda()` method without adding new public methods:
 
 ```python
-df.eda.vizall(target="fraud_flag", max_plots=15)
+df.viz_eda(target="fraud_flag", max_plots=15)
 ```
 
 Without a target, retain general EDA and applicable unsupervised views. With a
@@ -110,9 +116,9 @@ because of the budget. Do not fill unused space with uninformative plots.
 - Keep sample sizes visible. Check how often small samples miss rare classes.
 - Treat repeated entities and time dependence as validation concerns; do not
   imply that an ordinary random split establishes forecasting performance.
-- Keep `mlall()` model-free and its estimated-fit stars separate from measured
+- Keep `ml_eda()` model-free and its estimated-fit ratings separate from measured
   diagnostic scores. Shared descriptive evidence should keep its explanations
-  consistent with the plots, without hidden behavior changes after `vizall()`.
+  consistent with the plots, without hidden behavior changes after `viz_eda()`.
 
 ### Proposed delivery order and acceptance criteria
 

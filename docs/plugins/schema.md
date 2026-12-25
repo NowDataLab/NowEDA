@@ -1,5 +1,11 @@
 # Schema Inference Plugin
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 **Class:** `SchemaPlugin`  
 **Result key:** `schema`  
 **Import:** `from noweda.plugins.schema import SchemaPlugin`
@@ -16,13 +22,14 @@ The Schema plugin inspects every column and assigns it a **semantic role** — w
 
 ```python
 {
-    "column_name": {
+    "customer_id": {
         "dtype":             "object",       # pandas dtype string
-        "role":              "categorical",  # inferred semantic role
-        "unique":            4,              # number of distinct values
-        "uniqueness_ratio":  0.16            # unique / total rows
-    },
-    ...
+        "role":              "id_candidate", # inferred semantic role
+        "confidence":        0.92,           # heuristic role confidence
+        "unique":            25,             # number of distinct values
+        "uniqueness_ratio":  1.0             # unique / total rows
+    }
+    # Additional columns use the same keys.
 }
 ```
 
@@ -32,8 +39,8 @@ The Schema plugin inspects every column and assigns it a **semantic role** — w
 
 | Role | Criteria | Example columns |
 |---|---|---|
-| `id_candidate` | Integer column with 100% unique values and >5 rows | `id`, `user_id`, `order_id` |
-| `id_candidate` | String column with ≥98% unique values and >5 rows | `uuid`, `transaction_ref` |
+| `id_candidate` | Integer column with 100% uniqueness and more than five distinct values | `id`, `user_id`, `order_id` |
+| `id_candidate` | Text column with at least 98% uniqueness and more than five distinct values | `uuid`, `transaction_ref` |
 | `numeric` | Float or int column, not ID-like, not low-cardinality | `salary`, `score`, `age` |
 | `categorical_numeric` | Numeric column with ≤5% uniqueness and ≤20 distinct values | `flag` (0/1), `rating` (1-5) |
 | `categorical` | String column with ≤5% uniqueness and ≤50 distinct values | `department`, `status`, `country` |
@@ -49,14 +56,16 @@ The plugin detects datetimes in two ways:
 
 1. **Native datetime dtype** — if pandas already parsed the column as `datetime64`, it's classified immediately.
 
-2. **String parsing** — for `object` dtype columns, the plugin takes a sample of up to 20 non-null values and attempts `pd.to_datetime()`. If it succeeds, the column is classified as `datetime`. This catches columns like `"2024-01-15"` or `"Jan 15, 2024"` stored as strings.
+2. **String parsing.** For text columns, the plugin tries `pd.to_datetime()`
+   on the first 20 nonmissing values. If the sample parses, the column is
+   classified as `datetime`.
 
 ---
 
 ## How to Use the Results
 
 ```python
-summary = df.noweda.summary()
+summary = df.summary_eda()
 schema = summary["schema"]
 
 # Find all ID-like columns
@@ -85,10 +94,10 @@ import pandas as pd
 from noweda.plugins.schema import SchemaPlugin
 
 df = pd.DataFrame({
-    "user_id":    [1, 2, 3, 4, 5],
-    "status":     ["active", "inactive", "active", "active", "inactive"],
-    "revenue":    [100.5, 250.0, 75.0, 310.0, 88.5],
-    "signup_date":["2024-01-01", "2024-02-15", "2024-03-10", "2024-04-01", "2024-05-20"],
+    "user_id": range(1, 51),
+    "status": ["active", "inactive"] * 25,
+    "revenue": [100.5, 250.0, 75.0, 310.0, 88.5] * 10,
+    "signup_date": pd.date_range("2024-01-01", periods=50),
 })
 
 plugin = SchemaPlugin()
@@ -111,7 +120,7 @@ signup_date     → datetime
 
 Knowing the role of each column upfront prevents common data prep mistakes:
 
-- **ID columns** should never be used as features in a model
+- **Likely ID columns** are worth reviewing before selecting model features
 - **Categorical** columns need encoding (one-hot, label encoding) before ML
 - **Datetime** columns can be expanded into useful features (day of week, month, etc.)
 - **Text** columns may need NLP preprocessing

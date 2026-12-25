@@ -1,380 +1,294 @@
 # API Reference
 
-Complete reference for all public functions and classes in NowEDA.
+This reference lists the NowEDA loaders, all 20 pandas DataFrame methods,
+the six analysis methods available in large mode, report exporters, the
+command-line interface, and the plugin extension API. For a first run, see
+the [Quick Start](quickstart.md).
 
----
+## Loading data
 
-## `eda.read()` / `noweda.read()`
+Import either loader directly from `noweda`. This also enables the DataFrame methods.
 
-```python
-import noweda as eda
-
-eda.read(file_path, mode="small", chunksize=100_000, **kwargs) → pandas.DataFrame | LargeDataset
-```
-
-Load a supported file into a pandas DataFrame, or explicitly create a
-disk-backed `LargeDataset`.
-
-**Parameters:**
-
-| Parameter | Type | Description |
-|---|---|---|
-| `file_path` | `str` | Path to the data file |
-| `mode` | `"small"` or `"large"` | `small` loads pandas; `large` keeps CSV, TSV, TXT, and Parquet data on disk |
-| `chunksize` | `int` | Bounded sample size used by large-mode exploratory methods |
-| `**kwargs` | any | Forwarded to the underlying pandas reader |
-
-**Returns:** `pandas.DataFrame` in small mode, or `LargeDataset` in large mode.
-
-**Raises:**
-- `ValueError` — Unsupported file extension
-- `FileNotFoundError` — File does not exist
-- `ImportError` — Optional dependency not installed (Parquet, HDF5, SPSS)
-
-**Examples:**
-
-```python
-df = eda.read("data.csv")
-df = eda.read("data.xlsx", sheet_name="Q1")
-df = eda.read("data.csv", nrows=500, encoding="latin-1")
-```
-
-Large mode supports `statsall()`, `report()`, `vizall()`, `mlall()`,
-`profile_column()`, and `compare()` through `data.eda`. It calculates source
-dimensions exactly, and prints a sample-size notice before every exploratory,
-sample-based result.
-
-```python
-data = eda.read("data.csv", mode="large", chunksize=100_000)
-data.eda.statsall()
-```
-
----
-
-## `NowEDAAccessor`
-
-Registered as `df.noweda` on every `pandas.DataFrame` after `import noweda as eda`.
-
-```python
-import noweda as eda
-import pandas as pd
-
-df = pd.DataFrame({"x": [1, 2, 3]})
-df.noweda    # → NowEDAAccessor instance
-```
-
----
-
-### `df.noweda.insights()`
-
-```python
-df.noweda.insights() → List[str]
-```
-
-Returns a list of human-readable, actionable insight strings.
-
-Analysis runs on first call and is cached. Subsequent calls scan a fingerprint of the data and schema, reusing the report only if they have not changed.
-
----
-
-### `df.noweda.score()`
-
-```python
-df.noweda.score() → Dict[str, int | float]
-```
-
-Returns:
-
-```python
-{
-    "data_quality":    int,   # 0–100
-    "risk":            int,   # 0+
-    "model_readiness": int,   # 0–100
-}
-```
-
----
-
-### `df.noweda.summary()`
-
-```python
-df.noweda.summary() → Dict[str, Any]
-```
-
-Returns raw plugin results:
-
-```python
-{
-    "schema":     Dict,
-    "stats":      Dict,
-    "missing":    Dict,
-    "duplicates": Dict,
-    "correlation":Dict,
-    "outliers":   Dict,
-    "pii":        Dict,
-    "encoding":   Dict,
-}
-```
-
----
-
-### `df.noweda.report()`
-
-```python
-df.noweda.report() → Dict[str, Any]
-```
-
-Returns the complete report:
-
-```python
-{
-    "results":  Dict,   # same as summary()
-    "scores":   Dict,   # same as score()
-    "insights": List,   # same as insights()
-}
-```
-
----
-
-### `df.noweda.statsall()`
-
-```python
-df.noweda.statsall() → None
-```
-
-Prints a rich, fully-formatted analysis report to the terminal or notebook. Combines everything in one call:
-
-- **Scores** — data_quality, model_readiness, risk (colour-coded)
-- **Column overview** — dtype, inferred role, unique count, missing count per column
-- **Numeric statistics** — count, mean, std, min, 25%, median, 75%, max, skewness (highlighted when |skew| > 1)
-- **Categorical statistics** — count, unique values, top value, top frequency
-- **Insights** — full human-readable list
-- **Plugin summary** — raw output from outliers, duplicates, PII, encoding plugins
-
-Returns `None`; output is printed directly (suitable for notebooks and terminals).
-
----
-
-### `df.noweda.vizall()`
-
-```python
-df.noweda.vizall(sample=None, target=None, max_plots=15) → VizResult
-```
-
-Ranks and renders a bounded set of visual diagnostics. With `target=None`, the
-selection covers general and unsupervised structure. A user-selected target
-adds classification or regression diagnostics.
-
-| Parameter | Meaning |
+| Package export | Returns |
 |---|---|
-| `sample` | Optional deterministic row sample; small mode uses all rows by default |
-| `target` | Explicit prediction-target column; NowEDA never selects it silently |
-| `max_plots` | Positive panel budget, including subplots; default `15` |
+| `read_eda(file_path, mode="small", chunksize=100_000, **kwargs)` | A pandas DataFrame in small mode or a disk-backed `LargeDataset` in large mode |
+| `read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs)` | One pandas DataFrame with `concat=True`, or an iterator yielding one DataFrame per chunk with `concat=False` |
+| `noweda.LargeDataset` | The class returned by `read_eda(mode="large")` |
+| `noweda.__version__` | The installed NowEDA version as a string |
 
-Possible output includes target balance or distribution, ranked feature-target
-relationships, selected distributions, missingness, correlations, outlier
-prevalence, feature-scale comparison, categorical associations, numeric
-relationships, temporal structure, logistic curves, linear-regression residuals,
-two-feature SVM boundaries alongside the observed classes, and PCA-projected
-K-Means diagnostics. Crosses on the SVM charts mark mistakes on held-out rows.
+### `read_eda()`
 
-Returns a concise dictionary-like `VizResult` containing `figures`,
-`plot_titles`, `selected_features`, `associations`, `model_signals`,
-`diagnostic_models`, and `scope`.
-The figures render inline in Jupyter or open in a window from a terminal.
-See [Visual ML Diagnostics](visual-diagnostics.md) for the full returned schema,
-sampling behavior, and interpretation guidance.
+Pass a file path as a string or path-like object. Small mode loads the input
+into memory and forwards reader options such as `nrows`, `sep`, or
+`sheet_name` to the underlying format reader. Its `chunksize` argument
+controls large-mode analysis. For streaming delimited text or line-delimited
+JSON in batches, use `read_chunked_eda()`. The [Reading Data
+guide](user-guide/reading-data.md) lists every supported extension and its
+dependencies.
 
----
-
-### `df.noweda.refresh()`
-
-Forces fresh analysis and returns the complete report dictionary.
-
-### `df.noweda.mlall(target=None, problem_type=None, features=None, plan=False)`
-
-Prints task-aware ML guidance with heuristic stars and `/5` estimated dataset-fit
-scores, cautions, preprocessing, validation, and metrics. No models are trained or
-evaluated. Set `plan=True` to return the structured result after printing it.
-
-With no objective, `mlall()` assesses likely supervised and unsupervised directions:
-it reports possible targets for review, label readiness, likely identifiers, usable
-features, and ranked unsupervised directions. It never silently selects a target.
-
-Classification and regression require `target`. When a target is supplied without
-`problem_type`, NowEDA infers classification or regression from target dtype and
-cardinality and includes the reason in the result. Unsupervised tasks reject a
-target. `features` optionally limits which input columns are profiled; it cannot
-contain the target.
+Large mode supports CSV, TSV, TAB, TXT, and Parquet. Pass a positive integer
+for `chunksize`. Large mode accepts the file path, mode, and chunk size.
+Extra reader options raise `ValueError`. Missing files raise
+`FileNotFoundError`, and unsupported extensions or modes raise `ValueError`.
 
 ```python
-df.noweda.mlall()
+from noweda import read_eda
 
-plan = df.noweda.mlall(target="segment", plan=True)
-df.noweda.mlall(
-    problem_type="clustering",
-    features=["age", "income"],
-)
+df = read_eda("customers.csv")
+df.stats_eda()
 ```
 
-When `plan=True`, the result includes `problem_type`, `problem_subtype`, `target`,
-`target_summary`, `features`, `inferred`, `inference_reason`, `recommendations`,
-`assessment`, `preprocessing`, `evaluation`, and `warnings`. When a target is
-supplied, it also includes `visual_diagnostics`, using the same associations and
-model-family signals as `vizall(target=...)`. Each recommendation contains
-`name`, `score`, `why`, and `caution`; `score` is a 1–5 estimated dataset-fit
-value rather than measured model performance.
+### `read_chunked_eda()`
 
-See [Task-Aware ML Guidance](ml-guidance.md) for inference rules, validation, and
-complete examples.
-
-### Table schemas
-
-`schema_df()` returns `Column`, `dtype`, `role`, `confidence`, `unique`, and
-`uniqueness_ratio`. `stats_df()` includes all columns, with numeric fields
-`mean`, `median`, `std`, `min`, `max`, `q25`, `q75`, `skewness`, and `kurtosis`,
-and categorical fields `top_value` and `top_freq` where applicable.
-`encoding_df()` returns `Column` and `Encoding_Type` with possible Base64 signals.
-Use `encoding_df(include_confidence=True)` to add `Sample_Size`, `Matches` and
-`Confidence` (the sample match fraction, not a probability).
-
----
-
-## `AutoEDAEngine`
+Specify the number of rows per chunk as a positive integer. This loader
+supports delimited text (`.csv`, `.tsv`, `.tab`, `.txt`) and line-delimited
+JSON (`.json`, `.jsonl`). Additional reader options go to pandas. With
+`concat=True`, the combined DataFrame must fit in memory. Wrap a
+`concat=False` iterator in `contextlib.closing()` if the loop may stop early.
 
 ```python
-from noweda.core.engine import AutoEDAEngine
+from contextlib import closing
+from noweda import read_chunked_eda
 
-engine = AutoEDAEngine(plugins: List[BasePlugin])
+with closing(read_chunked_eda("customers.csv", concat=False)) as chunks:
+    for chunk in chunks:
+        print(len(chunk))
 ```
 
-Orchestrates plugins → scorer → insight generator.
+## DataFrame methods
 
-### `engine.run_df(df)`
+Import NowEDA once to make these methods available on pandas DataFrames
+from any source, including frames already loaded in that session. If a method
+name is already registered, NowEDA preserves it and warns at import. Access
+a column with the same name using brackets, for example `df["score_eda"]`.
 
-```python
-engine.run_df(df: pandas.DataFrame) → Dict[str, Any]
-```
+### Explore and compare
 
-Runs all plugins on `df` and returns a full report dict.
-
----
-
-## `BasePlugin`
-
-```python
-from noweda.plugins.base import BasePlugin
-```
-
-Base class for all plugins.
-
-| Attribute/Method | Description |
+| Signature | Result |
 |---|---|
-| `name: str` | Key used in `results` dict — must be unique |
-| `run(df) → dict` | Run analysis on DataFrame, return JSON-serialisable dict |
+| `df.stats_eda(sample=None)` | Prints the dataset review and returns `None` |
+| `df.viz_eda(sample=None, target=None, max_plots=15)` | Renders charts and returns a dictionary-like `VizResult` |
+| `df.ml_eda(target=None, problem_type=None, features=None, plan=False, sample=None)` | Prints guidance and returns `None` by default or a dictionary with `plan=True` |
+| `df.profile_column_eda(column_name)` | Prints a profile of one column and returns `None` |
+| `df.compare_eda(other_df)` | Prints how two DataFrames differ and returns `None` |
 
----
+For `stats_eda()`, `viz_eda()`, and `ml_eda()`, `sample=None` uses all
+loaded rows. A positive integer caps the number of rows analyzed. When
+sampling is needed, NowEDA selects rows reproducibly and prints the sample
+size and total.
 
-## Built-in Plugin Classes
+#### `df.stats_eda()`
 
-| Class | Import | Result key |
+Shows findings to review, quality and readiness scores, column roles,
+descriptive statistics, temporal signals, plugin findings, and preprocessing
+suggestions.
+
+#### `df.viz_eda()`
+
+With `target=None`, NowEDA chooses general plots such as distributions,
+missingness, correlations, and unsupervised diagnostics. Choose a target
+column to add supervised diagnostic plots. `max_plots` is a positive limit
+on individual panels, including subplots. The normal NowEDA installation
+includes the plotting dependencies.
+
+The result provides `figures`, `plot_titles`, `plots_generated`,
+`selected_features`, `associations`, `model_signals`, `diagnostic_models`,
+and `scope`. See [Visual ML Diagnostics](visual-diagnostics.md) for the
+complete result schema and guidance on reading the plots and diagnostic fits.
+
+#### `df.ml_eda()`
+
+With no objective, NowEDA suggests targets for review and summarizes
+unsupervised options. Choose `target` explicitly for supervised guidance.
+If you leave `problem_type` unset with a target, NowEDA infers classification
+or regression from the target values.
+
+| `problem_type` | Target |
+|---|---|
+| `"classification"` | Required. `"binary_classification"` and `"multiclass_classification"` also request a particular subtype. |
+| `"regression"` | Required |
+| `"clustering"` | Omit |
+| `"anomaly_detection"` | Omit |
+| `"dimensionality_reduction"` | Omit |
+
+Use `features` to pass a sequence of input column labels excluding the
+target. For example, `df.ml_eda(target="churned", features=["tenure", "plan"], plan=True)`
+prints the guidance and returns it for reuse. The plan contains
+`problem_type`, `problem_subtype`, `target`, `target_summary`, `features`,
+`inferred`, `inference_reason`, `recommendations`, `preprocessing`,
+`evaluation`, `warnings`, `assessment`, `supervised_unavailable`, and
+`supported_problem_types`. `visual_diagnostics` is included when diagnostics
+can be built for the supplied target. Each recommendation has `name`,
+`score`, `why`, and `caution`. A numeric `score` is an estimate from 0 to 10.
+Limited supervised evidence produces an unscored baseline with `score=None`.
+See [Task-Aware ML Guidance](ml-guidance.md) for inference rules, accepted
+aliases, and examples.
+
+#### `df.profile_column_eda(column_name)`
+
+Shows the inferred role, missingness, distribution, and any applicable
+transformation or outlier suggestions. Values are hidden for columns with
+personal data signals. An unknown column prints a message.
+
+#### `df.compare_eda(other_df)`
+
+Pass the second pandas DataFrame as `other_df`. The comparison covers changes
+in dimensions, schema, duplicates, missingness, scores, numeric summaries,
+category shares, and possible personal data. Pandas' built-in `df.compare()`
+is also available for comparing aligned cells.
+
+### Get structured results
+
+| Signature | Result |
+|---|---|
+| `df.report_eda()` | Complete report dictionary |
+| `df.summary_eda()` | Raw plugin results dictionary, equivalent to the report's `results` |
+| `df.insights_eda()` | List of readable finding strings, equivalent to `insights` |
+| `df.score_eda()` | Score dictionary with `data_quality`, `model_readiness`, and `risk` |
+| `df.refresh_eda()` | Reruns analysis and returns the new complete report dictionary |
+
+The report contains `dimensions`, `results`, `scores`, `insights`,
+`score_breakdown`, and `encoding_details`. NowEDA calculates a data and
+schema fingerprint to detect changes before reusing cached results.
+[Understanding Reports](user-guide/reports.md) describes each field, and
+[Scoring](scoring.md) explains the score ranges and rules.
+
+### Get pandas tables
+
+Each method below returns a pandas DataFrame. Use the table methods when you
+want to filter findings, display them in a notebook, or export them to CSV.
+
+| Signature | Returned table |
+|---|---|
+| `df.schema_eda()` | One row per column with `Column`, `dtype`, `role`, `confidence`, `unique`, and `uniqueness_ratio` |
+| `df.stats_table_eda()` | One row per column with `Column`, `dtype`, `count`, `missing`, `unique`, and type-specific statistics |
+| `df.missing_eda(format="percentage")` | `Column` and `Missing_Data`. Use `format="number"` for counts. |
+| `df.duplicates_eda()` | `Metric` and `Value` rows for total rows, duplicate rows, and the names of constant columns |
+| `df.correlation_eda()` | Pearson correlation matrix with numeric column names as its index and columns |
+| `df.outliers_eda(format="number")` | `Column` and `Outliers` for numeric columns. Use `format="percentage"` for percentages of all rows. |
+| `df.pii_eda()` | `Column`, `PII_Type`, and `Count` for matching [personal data patterns](plugins/pii.md) |
+| `df.encoding_eda(include_confidence=False)` | `Column` and `Encoding_Type`. Set `include_confidence=True` to add `Sample_Size`, `Matches`, and `Confidence`. |
+| `df.scores_table_eda()` | One `Value` column with score names as the index |
+| `df.insights_table_eda(full_line=True)` | One `Insight` column. Set `full_line=False` to shorten entries longer than 50 characters. |
+
+Numeric summary fields include `mean`, `median`, `std`, `min`, `max`,
+`q25`, `q75`, `skewness`, and `kurtosis`. Text summaries can include
+`top_value` and `top_freq`. Fields depend on the available data and any
+personal data signals.
+
+Missingness and outlier percentages are returned as formatted text.
+Encoding confidence is the fraction of sampled values that matched a
+[Base64 signal](plugins/encoding.md). An empty PII or encoding table means
+the corresponding check produced no findings.
+
+## Large-mode datasets
+
+Use `data = read_eda("customers.csv", mode="large")` to create a disk-backed
+dataset. The exported class also accepts
+`noweda.LargeDataset(file_path, *, chunksize=100_000, **read_kwargs)` directly.
+Extra reader options raise `ValueError` here as well.
+
+| Preview or metadata | Result |
+|---|---|
+| `data.head(n=5)` | The first `n` source rows as a pandas DataFrame. A negative `n` omits the last `abs(n)` rows. |
+| `data.columns` | List of source column names |
+| `data.row_count` or `len(data)` | Exact source row count |
+| `data.shape` | Exact `(rows, columns)` tuple |
+
+| Supported analysis method | Maximum rows analyzed per large input |
+|---|---|
+| `data.stats_eda(sample=10_000)` | `sample` |
+| `data.viz_eda(sample=10_000, target=None, max_plots=15)` | `sample` |
+| `data.ml_eda(target=None, problem_type=None, features=None, plan=False, sample=10_000)` | `sample` |
+| `data.profile_column_eda(column_name)` | The loader's `chunksize` |
+| `data.compare_eda(other)` | Each large input's `chunksize`. `other` can also be a pandas DataFrame. |
+| `data.report_eda()` | The loader's `chunksize` |
+
+A positive integer overrides the analysis sample limit in the first three
+methods. Passing `None` uses 10,000 rows. NowEDA uses all source rows when
+they fit within the limit, and announces the scope whenever it runs an
+analysis. The returned report's `dimensions` describe the analyzed rows.
+Its `large_mode` dictionary contains the source path, exact source
+`rows` and `columns`, `sample_rows`, and `result_scope`. In a comparison,
+the displayed dimensions describe the data analyzed for each input.
+Use the pandas DataFrame returned by `data.head()` to run a table method on
+a preview.
+
+## Report exports
+
+Both functions accept a report dictionary and an output path. They write
+the file and return `None`.
+
+| Import location | Signature | File written |
 |---|---|---|
-| `SchemaPlugin` | `noweda.plugins.schema` | `schema` |
-| `StatsPlugin` | `noweda.plugins.stats` | `stats` |
-| `MissingDataPlugin` | `noweda.plugins.missing` | `missing` |
-| `DuplicatesPlugin` | `noweda.plugins.duplicates` | `duplicates` |
-| `CorrelationPlugin` | `noweda.plugins.correlation` | `correlation` |
-| `OutlierPlugin` | `noweda.plugins.outliers` | `outliers` |
-| `PIIDetectorPlugin` | `noweda.plugins.pii` | `pii` |
-| `EncodingDetectionPlugin` | `noweda.plugins.encoding` | `encoding` |
-
-### `default_plugins()`
-
-```python
-from noweda.plugins import default_plugins
-
-plugins = default_plugins()   # → List[BasePlugin] (all 8 plugins)
-```
-
----
-
-## `Scorer`
-
-```python
-from noweda.scoring.scorer import Scorer
-
-scorer = Scorer()
-scores = scorer.compute(results: dict) → dict
-```
-
-Computes `data_quality`, `risk`, and `model_readiness` from plugin results.
-
----
-
-## `InsightGenerator`
-
-```python
-from noweda.insights.generator import InsightGenerator
-
-generator = InsightGenerator()
-insights = generator.generate(results: dict, scores: dict) → List[str]
-```
-
-Generates human-readable insights from plugin results and scores.
-
----
-
-## `generate_html_report()`
+| `noweda.report.html` | `generate_html_report(report, output_path)` | Self-contained HTML |
+| `noweda.report.json` | `generate_json_report(report, output_path)` | UTF-8 JSON |
 
 ```python
 from noweda.report.html import generate_html_report
-
-generate_html_report(report: dict, output_path: str) → None
-```
-
-Writes a self-contained HTML report to `output_path`.
-
-**Parameters:**
-
-| Parameter | Type | Description |
-|---|---|---|
-| `report` | `dict` | Full report dict from `df.noweda.report()` |
-| `output_path` | `str` | Path to write the `.html` file |
-
----
-
-## CLI Entry Point
-
-```python
-from noweda.cli import main
-
-main()   # reads sys.argv
-```
-
-Or from the command line:
-
-```bash
-noweda data.csv [--html output.html] [--json output.json]
-```
-
-
-## Release 0.1.4 report additions
-
-`report()` adds `score_breakdown` and `encoding_details` while retaining the
-existing `results`, `scores` and `insights`. See [scoring](scoring.md) and
-[encoding detection](plugins/encoding.md) for field definitions.
-
-```python
 from noweda.report.json import generate_json_report
-generate_json_report(df.eda.report(), "report.json")
+
+report = df.report_eda()
+generate_html_report(report, "customers.html")
+generate_json_report(report, "customers.json")
 ```
 
-This UTF-8 JSON exporter converts nonfinite numbers to `null` and column labels
-to strings. Colliding labels and unsupported custom values raise before writing.
+JSON exports convert nonfinite numeric values to `null` and column labels to
+strings. Colliding labels or unsupported custom values raise before any
+file is written. See [Understanding Reports](user-guide/reports.md) for
+export examples and the report structure.
 
-`calculate_vif(df, numeric_cols=None)` in `noweda.ml_utils` uses NumPy least
-squares with an intercept and all other numeric features as predictors. Rows
-with missing or infinite values in any selected feature are excluded. Constant
-responses and fits without residual degrees of freedom return NaN; exact
-collinearity with sufficient observations returns infinity. Fewer than two
-selected columns returns an empty dictionary. No optional ML install is needed.
+## CLI entry point
+
+```text
+noweda FILE [--html PATH] [--json PATH]
+noweda --help
+```
+
+| Argument | Behavior |
+|---|---|
+| `FILE` | Loads the dataset in small mode and prints its analysis |
+| `--html PATH` | Also writes an HTML report |
+| `--json PATH` | Also writes a JSON report |
+| `-h`, `--help` | Shows usage and exits |
+
+For Python entry-point integrations, `noweda.cli.main()` reads arguments
+from `sys.argv`.
+
+## Plugins and extension API
+
+| Import location | Public interface | Result or contract |
+|---|---|---|
+| `noweda.core.engine` | `AutoEDAEngine(plugins)`, `engine.run_df(df)` | Runs the supplied plugins on a pandas DataFrame and returns a report dictionary |
+| `noweda.plugins.base` | `BasePlugin`, `plugin.run(df)` | Implement `run(df)` to return a dictionary and give the plugin a unique `name` key |
+| `noweda.plugins` | `default_plugins()` | Returns a fresh list of the eight built-in plugin instances |
+| `noweda.scoring.scorer` | `Scorer()`, `scorer.compute(results, explain=False)` | Returns scores by default, or a `(scores, breakdown)` tuple with `explain=True` |
+| `noweda.insights.generator` | `InsightGenerator()`, `generator.generate(results, scores)` | Returns a list of readable findings |
+| `noweda.ml_utils` | `calculate_vif(df, numeric_cols=None)` | Returns variance inflation factors keyed by numeric column |
+
+See [Writing Custom Plugins](plugins/custom.md) for a complete example.
+Use JSON-compatible values in custom results you plan to export.
+
+### Built-in plugin classes
+
+Import any of these classes from `noweda.plugins` or from its module
+below. Construct it without arguments and call `plugin.run(df)` for its
+result, or let `AutoEDAEngine` store the result under its key.
+
+| Class | Module | Result key |
+|---|---|---|
+| `SchemaPlugin` | `noweda.plugins.schema` | [`schema`](plugins/schema.md) |
+| `StatsPlugin` | `noweda.plugins.stats` | [`stats`](plugins/stats.md) |
+| `MissingDataPlugin` | `noweda.plugins.missing` | [`missing`](plugins/missing.md) |
+| `DuplicatesPlugin` | `noweda.plugins.duplicates` | [`duplicates`](plugins/duplicates.md) |
+| `CorrelationPlugin` | `noweda.plugins.correlation` | [`correlation`](plugins/correlation.md) |
+| `OutlierPlugin` | `noweda.plugins.outliers` | [`outliers`](plugins/outliers.md) |
+| `PIIDetectorPlugin` | `noweda.plugins.pii` | [`pii`](plugins/pii.md) |
+| `EncodingDetectionPlugin` | `noweda.plugins.encoding` | [`encoding`](plugins/encoding.md) |
+
+### `calculate_vif()`
+
+Pass `numeric_cols` to restrict the calculation to specific columns. Rows
+with missing or infinite values in selected columns are excluded. The
+function returns an empty dictionary for fewer than two columns, `NaN` for
+undefined fits, and infinity for exact collinearity with sufficient observations.

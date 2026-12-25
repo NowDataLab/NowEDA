@@ -1,5 +1,11 @@
 # PII Detection Plugin
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 **Class:** `PIIDetectorPlugin`  
 **Result key:** `pii`  
 **Import:** `from noweda.plugins.pii import PIIDetectorPlugin`
@@ -60,7 +66,7 @@ print(PIIDetectorPlugin().run(df))
 ## Scoring Impact
 
 Each column with any PII signal adds 15 risk points, regardless of how many types
-or cells match. `df.eda.pii_df()` returns `Column`, `PII_Type` and `Count`.
+or cells match. `df.pii_eda()` returns `Column`, `PII_Type` and `Count`.
 
 ## Limitations
 

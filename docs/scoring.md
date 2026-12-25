@@ -1,5 +1,11 @@
 # Scoring System
 
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
 NowEDA produces three scores for every dataset. Scores give you a fast, quantified summary of data quality, risk exposure, and machine learning readiness.
 
 ---
@@ -7,7 +13,7 @@ NowEDA produces three scores for every dataset. Scores give you a fast, quantifi
 ## The Three Scores
 
 ```python
-scores = df.noweda.score()
+scores = df.score_eda()
 # {'data_quality': 77, 'risk': 25, 'model_readiness': 53}
 ```
 
@@ -26,10 +32,10 @@ Starts at **100** and is penalised by data quality issues.
 | Issue | Condition | Penalty |
 |---|---|---|
 | Missing values (critical) | >50% missing per column | −10 per column |
-| Missing values (high) | 30–50% missing per column | −5 per column |
-| Missing values (low) | >0–30% missing per column | −2 per column |
+| Missing values (high) | >30% and ≤50% missing per column | −5 per column |
+| Missing values (low) | >0% and ≤30% missing per column | −2 per column |
 | Duplicate rows (many) | >10% of rows are duplicates | −10 |
-| Duplicate rows (some) | >0% of rows are duplicates | −3 |
+| Duplicate rows (some) | >0% and ≤10% of rows are duplicates | −3 |
 | Constant columns | Each zero-variance column | −3 per column |
 | Outliers (many) | >5% of observed numeric values flagged | −10 |
 | Outliers (some) | >1% and ≤5% of observed numeric values flagged | −5 |
@@ -79,8 +85,8 @@ Starts at **100** and is penalised by anything that would require preprocessing 
 | Issue | Condition | Penalty |
 |---|---|---|
 | Missing values (critical) | >50% missing per column | −15 per column |
-| Missing values (high) | 30–50% missing per column | −8 per column |
-| Missing values (low) | >0–30% missing per column | −3 per column |
+| Missing values (high) | >30% and ≤50% missing per column | −8 per column |
+| Missing values (low) | >0% and ≤30% missing per column | −3 per column |
 | Constant columns | Each zero-variance column | −5 per column |
 | Heavy skew | Each column with `|skewness| > 2` | −5 per column |
 | Outliers (many) | >5% of observed numeric values flagged | −10 |
@@ -97,7 +103,7 @@ The insight generator adds human-readable score summaries:
 
 | data_quality | Insight |
 |---|---|
-| ≥ 90 | "Data quality score is excellent (≥90). Dataset looks clean." |
+| ≥ 90 | "Data quality score is excellent (>=90). Dataset looks clean." |
 | 70 – 89 | "Data quality score is acceptable (X). Minor issues present." |
 | < 70 | "Data quality score is low (X). Significant cleaning required." |
 
@@ -113,7 +119,7 @@ The insight generator adds human-readable score summaries:
 ## Accessing Scores in Code
 
 ```python
-scores = df.noweda.score()
+scores = df.score_eda()
 
 # Gate on quality
 if scores["data_quality"] < 70:
@@ -121,11 +127,11 @@ if scores["data_quality"] < 70:
 
 # Gate on risk
 if scores["risk"] > 0:
-    print("Sensitive data detected — review before sharing.")
+    print("Review the detected privacy or encoding signals before sharing.")
 
 # Gate on model readiness
 if scores["model_readiness"] >= 80:
-    print("Dataset is ML-ready.")
+    print("Read the remaining preprocessing findings before modeling.")
 else:
     print(f"Model readiness: {scores['model_readiness']} — preprocessing needed.")
 ```
@@ -151,7 +157,7 @@ plugin results), the rate is unavailable and no outlier penalty is applied.
 Empty DataFrame reports explicitly say their scores are not informative.
 
 ```python
-report = df.eda.report()
+report = df.report_eda()
 for entry in report["score_breakdown"]:
     print(entry["rule"], entry["contributions"])
     if "evidence" in entry:

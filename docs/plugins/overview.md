@@ -6,7 +6,7 @@ NowEDA's analysis is entirely plugin-based. Every check — missing values, corr
 
 ## Default Plugin Stack
 
-When you call `df.noweda.*`, these 8 plugins run in order:
+When NowEDA builds a report, these eight plugins run in order.
 
 | # | Plugin | Key in results | What it checks |
 |---|---|---|---|

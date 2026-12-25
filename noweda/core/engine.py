@@ -30,6 +30,7 @@ class AutoEDAEngine:
                     if df.empty else InsightGenerator().generate(results, scores))
 
         return {
+            "dimensions": {"rows": len(df), "columns": len(df.columns)},
             "results": results,
             "scores": scores,
             "insights": insights,

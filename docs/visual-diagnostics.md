@@ -1,30 +1,33 @@
 # Visual ML Diagnostics
 
-`vizall()` is NowEDA's single visualization entry point. It ranks useful
+Import NowEDA before running the examples.
+
+```python
+import noweda
+```
+
+`viz_eda()` is NowEDA's single visualization entry point. It ranks useful
 charts within a fixed panel budget, so wide datasets do not produce an
 unbounded wall of plots.
 
 ```python
 # Explore general structure.
-visuals = df.eda.vizall(max_plots=15)
+visuals = df.viz_eda(max_plots=15)
 
 # Add diagnostics for a prediction objective chosen by you.
-visuals = df.eda.vizall(
+visuals = df.viz_eda(
     target="fraud_flag",
     max_plots=15,
 )
 ```
 
-Install the visualization dependencies first:
-
-```bash
-pip install "noweda[viz]"
-```
+The standard NowEDA install includes the chart dependencies and the fitted
+visual diagnostics.
 
 ## Parameters
 
 ```python
-df.eda.vizall(sample=None, target=None, max_plots=15)
+df.viz_eda(sample=None, target=None, max_plots=15)
 ```
 
 | Parameter | Behavior |
@@ -39,7 +42,7 @@ numeric, categorical, missing, outlier, or temporal signals.
 
 ## General diagnostics
 
-Without a target, `vizall()` selects applicable views of the dataset's
+Without a target, `viz_eda()` selects applicable views of the dataset's
 structure. These can include:
 
 - ranked numeric and categorical distributions;
@@ -58,7 +61,7 @@ values, but it does not replace a privacy review.
 ## Classification diagnostics
 
 When the target is categorical, boolean, or a low-cardinality integer,
-`vizall()` adds classification-focused panels such as:
+`viz_eda()` adds classification-focused panels such as:
 
 - target class counts;
 - numeric distributions split by class; and
@@ -88,7 +91,7 @@ includes valid held-out rows outside that view.
 
 ## Regression diagnostics
 
-When the target is continuous numeric data, `vizall()` adds:
+When the target is continuous numeric data, `viz_eda()` adds:
 
 - the target distribution;
 - feature-versus-target scatter plots;
@@ -122,11 +125,11 @@ estimators are discarded after rendering.
 
 ## Returned result
 
-`vizall()` renders the charts and returns a concise dictionary-like
+`viz_eda()` renders the charts and returns a concise dictionary-like
 `VizResult`. Keep it when you want to inspect the evidence or reuse the figures.
 
 ```python
-visuals = df.eda.vizall(target="fraud_flag", max_plots=15)
+visuals = df.viz_eda(target="fraud_flag", max_plots=15)
 
 print(visuals["problem_type"])
 print(visuals["target_summary"])
@@ -142,11 +145,16 @@ Useful fields include:
 
 | Field | Meaning |
 |---|---|
+| `target` | Selected target column label, or `None` |
 | `problem_type` | Inferred `classification` or `regression` for a selected target; otherwise `None` |
 | `target_summary` | Observed labels, missingness, inferred type reason, and class or numeric summary |
 | `associations` | Ranked univariate feature-target evidence, or general feature rankings without a target |
+| `numeric_features` / `categorical_features` / `datetime_features` | Candidate features by type |
 | `selected_features` | Fields used in rendered panels |
 | `excluded_features` | Likely identifiers, detected PII, and unsupported fields omitted from feature diagnostics |
+| `leakage_candidates` | Feature labels to review for possible leakage |
+| `feature_shapes` / `numeric_scales` | Supported linear or nonlinear target relationships and standard deviations of numeric features |
+| `supported_features` | Screened single-feature relationships with a `pattern` and a descriptive effect `strength` from 0 to 1 |
 | `plot_titles` / `figures` | Generated panel groups and Matplotlib figures |
 | `model_signals` | Cautious, data-specific interpretations for model families to validate |
 | `diagnostic_models` | Disposable fitted baseline, selected features, fitted rows, validation metric, score, and projection scope |
@@ -159,8 +167,10 @@ Useful fields include:
 Small mode uses all loaded rows unless `sample=` is supplied:
 
 ```python
-df = eda.read("data.csv")
-visuals = df.eda.vizall(target="churned", sample=25_000)
+from noweda import read_eda
+
+df = read_eda("data.csv")
+visuals = df.viz_eda(target="churned", sample=25_000)
 ```
 
 Large mode keeps the source on disk and uses 10,000 rows by default. Change the
@@ -168,8 +178,10 @@ sample explicitly when the analysis needs a different speed-versus-coverage
 tradeoff:
 
 ```python
-data = eda.read("large.csv", mode="large", chunksize=100_000)
-visuals = data.eda.vizall(
+from noweda import read_eda
+
+data = read_eda("large.csv", mode="large", chunksize=100_000)
+visuals = data.viz_eda(
     target="churned",
     sample=50_000,
     max_plots=15,
@@ -182,18 +194,18 @@ Large-mode output announces the sample size, and `scope["sample_based"]`
 identifies whether the result represents a sample. Large mode draws rows from across the file with a fixed seed. A small sample can
 still miss a rare class. Increase `sample` to explore it in more detail.
 
-## How this relates to `mlall()`
+## How this relates to `ml_eda()`
 
-`mlall(target=...)` reuses the same association and model-shape evidence in its
+`ml_eda(target=...)` reuses the same association and model-shape evidence in its
 structured plan. Its evidence follows the `features` and `problem_type` you
-choose for `mlall()`.
+choose for `ml_eda()`.
 
 ```python
-plan = df.eda.mlall(target="fraud_flag", plan=True)
+plan = df.ml_eda(target="fraud_flag", plan=True)
 print(plan["visual_diagnostics"]["model_signals"])
 ```
 
-`mlall()` remains model-free. `vizall()` may fit the disposable visual baselines
+`ml_eda()` remains model-free. `viz_eda()` may fit the disposable visual baselines
 described above, but does not return a production estimator or claim expected
 accuracy. Use their output to choose sensible candidates and preprocessing,
 then compare those candidates with validation that matches the real prediction

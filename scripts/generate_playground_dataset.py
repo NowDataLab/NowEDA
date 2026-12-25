@@ -1,4 +1,4 @@
-"""Generate the deterministic synthetic dataset used by ``playground.ipynb``.
+"""Generate the deterministic synthetic datasets used in the playground notebooks.
 
 The data deliberately contains signals for NowEDA demonstrations: identifiers,
 PII-like values, Base64 text, missing values, duplicate rows, rare categories,
@@ -12,13 +12,20 @@ import csv
 import math
 import random
 from datetime import datetime, timedelta
+from itertools import islice
 from pathlib import Path
 
 
 ROWS = 100_000
 DUPLICATE_ROWS = 300
 PREVIEW_DUPLICATE_ROWS = 25
+PREVIEW_ROWS = 5_000
 OUTPUT = Path(__file__).resolve().parents[1] / "test_data_large_with_pii.csv"
+PREVIEW_OUTPUT = OUTPUT.parent / "examples" / "customers.csv"
+PREVIEW_COLUMNS = (
+    "record_id", "transaction_count", "satisfaction_score",
+    "last_login_timestamp", "churned",
+)
 RANDOM_SEED = 20_260_912
 
 FIRST_NAMES = ("Alex", "Blair", "Casey", "Devon", "Emery", "Jordan", "Morgan", "Riley")
@@ -224,6 +231,16 @@ def _row(index, rng):
     )
 
 
+def write_preview():
+    """Export the columns used in the beginner examples without contact fields."""
+    with OUTPUT.open(newline="", encoding="utf-8") as source:
+        with PREVIEW_OUTPUT.open("w", newline="", encoding="utf-8") as destination:
+            writer = csv.writer(destination, lineterminator="\n")
+            writer.writerow(PREVIEW_COLUMNS)
+            for row in islice(csv.DictReader(source), PREVIEW_ROWS):
+                writer.writerow([row[column] for column in PREVIEW_COLUMNS])
+
+
 def main():
     rng = random.Random(RANDOM_SEED)
     seeds = []
@@ -237,10 +254,12 @@ def main():
             if len(seeds) < DUPLICATE_ROWS:
                 seeds.append(row)
             # Keep a modest duplicate sample inside the notebook's 5,000-row preview.
-            if index == 4_974:
+            if index == PREVIEW_ROWS - PREVIEW_DUPLICATE_ROWS - 1:
                 writer.writerows(seeds[:PREVIEW_DUPLICATE_ROWS])
         writer.writerows(seeds[PREVIEW_DUPLICATE_ROWS:])
     print("Wrote {:,} rows × {} columns to {}".format(ROWS, len(COLUMNS), OUTPUT))
+    write_preview()
+    print("Wrote the {}-row beginner preview to {}".format(PREVIEW_ROWS, PREVIEW_OUTPUT))
 
 
 if __name__ == "__main__":
