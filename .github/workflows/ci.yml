@@ -67,16 +67,24 @@ jobs:
           PY
       - run: python -m build
       - run: python -m twine check --strict dist/*
-      - name: Verify README logo and bold labels render
+      - name: Verify README images, tutorials link, and bold labels
         run: |
           python - <<'PY'
           from pathlib import Path
           from html import escape
+          from urllib.parse import urljoin
+          from mkdocs.config import load_config
           from readme_renderer.markdown import render
           html = render(Path("README.md").read_text())
           assert html is not None
           logo_url = "https://raw.githubusercontent.com/NowDataLab/NowEDA/main/docs/assets/noweda-wordmark-fallback.svg"
           assert f'src="{logo_url}"' in html
+          chart_url = "https://raw.githubusercontent.com/NowDataLab/NowEDA/main/docs/assets/churn-chart-light.png"
+          assert f'src="{chart_url}"' in html
+          config = load_config()
+          tutorials_url = urljoin(config.site_url, "tutorials/")
+          assert f'href="{tutorials_url}"' in html
+          assert (Path(config.site_dir) / "tutorials" / "index.html").is_file()
           for label in ["Findings to review", "Use your own CSV"]:
               assert f"<strong>{escape(label)}</strong>" in html, label
           PY

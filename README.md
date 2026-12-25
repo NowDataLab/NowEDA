@@ -14,6 +14,7 @@ findings need a closer look. Use it when you receive a new export, want to
 verify a cleanup, or need to understand a dataset before building a model.
 
 [Documentation](https://nowdatalab.github.io/NowEDA/) ·
+[Tutorials](https://nowdatalab.github.io/NowEDA/tutorials/) ·
 [Beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) ·
 [Advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb) ·
 [API reference](https://nowdatalab.github.io/NowEDA/api-reference/) ·
@@ -82,13 +83,17 @@ The standard NowEDA install includes charts and fitted visual diagnostics.
 ```python
 cleaned_df = df.drop_duplicates()
 model_data = cleaned_df[["transaction_count", "satisfaction_score", "churned"]]
-model_data.viz_eda(target="churned", max_plots=2)
+chart_data = model_data[["transaction_count", "churned"]]
+chart_data.viz_eda(target="churned", max_plots=2)
 ```
 
 The charts show how many customers stayed or left and how the estimated
 probability of leaving falls as transaction count increases.
 
-![NowEDA logistic chart showing estimated churn probability falling as transaction count increases](./assets/example-churn-chart.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/churn-chart-dark.png" />
+  <img src="./docs/assets/churn-chart-light.png" alt="NowEDA logistic chart showing estimated churn probability falling as transaction count increases" />
+</picture>
 
 ### 3. `ml_eda()` — Get model guidance
 

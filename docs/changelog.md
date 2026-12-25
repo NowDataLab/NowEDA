@@ -4,6 +4,18 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## [0.3.1]
+
+- Added three browser-based tutorials for checking a CSV, exploring customer
+  churn, and sharing an HTML report. The docs homepage and README link to them.
+- Added light and dark versions of the churn chart. The tutorial and README
+  examples explicitly chart transaction count so the example matches the figure.
+- Standalone HTML reports follow the device’s light or dark appearance.
+- CI verifies that the README’s Tutorials link points to a page in the docs
+  build.
+
+---
+
 ## [0.3.0]
 
 - Call `df.stats_eda()`, `df.viz_eda()`, and `df.ml_eda()` directly on pandas

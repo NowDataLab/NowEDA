@@ -6,7 +6,8 @@ Import NowEDA before running the examples.
 import noweda
 ```
 
-NowEDA can export a self-contained, dark-themed HTML report — no server required, no internet connection needed. Open it in any browser and share it with anyone.
+NowEDA exports a self-contained HTML report you can open offline. The report
+follows your device’s light or dark appearance.
 
 ---
 
