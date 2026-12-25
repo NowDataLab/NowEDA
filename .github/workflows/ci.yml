@@ -128,3 +128,29 @@ jobs:
         with:
           name: distributions
           path: dist/*
+
+  dependency-review:
+    name: PR dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  pr-check:
+    name: PR CI
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    needs: [test, build, dependency-review]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify required jobs passed
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          DEPENDENCY_RESULT: ${{ needs.dependency-review.result }}
+        run: |
+          if [ "$TEST_RESULT" != success ] || [ "$BUILD_RESULT" != success ] || [ "$DEPENDENCY_RESULT" != success ]; then
+            echo "::error::Tests, package build, and dependency review must all pass."
+            exit 1
+          fi
