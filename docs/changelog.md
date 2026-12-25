@@ -4,6 +4,15 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## [0.3.2]
+
+- Updated the NowEDA logo with a folded-ribbon N and yellow and pink corner
+  brackets. The docs, README, and favicon use the new mark.
+- Simplified the full wordmark in light and dark mode by removing the underline
+  and dot below the lettering.
+
+---
+
 ## [0.3.1]
 
 - Added three browser-based tutorials for checking a CSV, exploring customer
