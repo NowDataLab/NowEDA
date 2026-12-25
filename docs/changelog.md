@@ -4,6 +4,16 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## Unreleased
+
+- Reports highlight strong correlations only when both columns have at least
+  10 usable paired observations and neither looks like an identifier.
+- The README quick start runs without a data download. The tutorials walk
+  through opening an export, checking repeated records, comparing a cleanup,
+  and saving an HTML report.
+
+---
+
 ## [0.3.2]
 
 - Updated the NowEDA logo with a folded-ribbon N and yellow and pink corner

@@ -1,6 +1,6 @@
 ---
 title: Tutorials
-description: Learn to check a CSV, explore customer churn, and export an HTML report with NowEDA.
+description: Learn to check a CSV, verify a cleanup, share an HTML report, and explore customer churn with NowEDA.
 hide:
   - toc
 ---
@@ -19,8 +19,10 @@ hide:
 
 # NowEDA tutorials
 
-Go from a raw CSV to findings you can share. Run the Python examples in a
-notebook or script, and use the terminal to export your first report.
+Start with four rows, then try the same workflow on a CSV or Excel export of
+your own. Run the Python examples in a notebook or script.
+
+[Run the Quick Start](../quickstart.md){ .md-button .md-button--primary }
 
 </div>
 
@@ -30,13 +32,17 @@ notebook or script, and use the terminal to export your first report.
 
     Find repeated rows and missing values, then confirm what changed after cleaning.
 
--   [Explore customer churn](explore-customer-churn.md){ .ndl-card-title }
+-   [Review and clean your own file](../examples/basic-eda.md){ .ndl-card-title }
 
-    Choose an outcome, read a fitted chart, and pick a model to test.
+    Check which records repeat, compare the original and cleaned tables, and save the findings.
 
 -   [Share an HTML report](share-an-html-report.md){ .ndl-card-title }
 
     Export from the terminal and open a sample report in your browser.
+
+-   [Explore customer churn](explore-customer-churn.md){ .ndl-card-title }
+
+    Choose an outcome, read a fitted chart, and pick a model to test.
 
 </div>
 

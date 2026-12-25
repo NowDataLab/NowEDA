@@ -6,7 +6,7 @@ from functools import wraps
 from math import isfinite
 from noweda.core.engine import AutoEDAEngine, _check_nested_columns
 from noweda.comparison import comparison_sections
-from noweda.insights.findings import findings_to_review
+from noweda.insights.findings import _strong_correlation_pairs, findings_to_review
 from noweda.plugins import default_plugins
 from noweda.plugins.missing import missing_counts
 from noweda.ml_utils import (
@@ -571,20 +571,7 @@ class NowEDAAccessor:
                 duplicate_summary += f" and {len(constants) - 3} more"
         print(f"  Duplicates      : {duplicate_summary}")
 
-        correlation = results.get("correlation", {})
-        strong_pairs = []
-        seen_pairs = set()
-        if isinstance(correlation, dict):
-            for left, values in correlation.items():
-                if not isinstance(values, dict):
-                    continue
-                for right, value in values.items():
-                    pair = tuple(sorted((str(left), str(right))))
-                    if left == right or pair in seen_pairs or not isinstance(value, (int, float)):
-                        continue
-                    seen_pairs.add(pair)
-                    if abs(value) >= 0.7:
-                        strong_pairs.append((left, right, value))
+        strong_pairs = list(_strong_correlation_pairs(results.get("correlation", {}), schema, df))
         if strong_pairs:
             strong_pairs.sort(key=lambda item: -abs(item[2]))
             examples = ", ".join(
@@ -593,7 +580,7 @@ class NowEDAAccessor:
             suffix = f" and {len(strong_pairs) - 2} more" if len(strong_pairs) > 2 else ""
             print(f"  Correlations    : {len(strong_pairs)} strong pair(s): {examples}{suffix}")
         else:
-            print("  Correlations    : no strong pairs (|r| ≥ 0.70)")
+            print("  Correlations    : no strong pairs among non-identifier columns with enough paired values")
 
         outliers = results.get("outliers", {})
         outlier_columns = {col: count for col, count in outliers.items() if count > 0}

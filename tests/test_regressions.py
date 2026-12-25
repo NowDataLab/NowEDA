@@ -52,6 +52,40 @@ def test_html_shows_priority_findings_dimensions_and_aggregate_distributions(tmp
     assert "2025550124" not in html
 
 
+def test_quick_start_keeps_small_sample_correlation_out_of_findings(capsys):
+    orders = pd.DataFrame({
+        "order_id": [101, 102, 102, 103],
+        "total": [18.0, 25.0, 25.0, None],
+        "channel": ["web", "store", "store", "web"],
+    })
+
+    assert orders.correlation_eda().loc["order_id", "total"] == pytest.approx(1.0)
+    assert all("correlation" not in insight.lower() for insight in orders.insights_eda())
+    orders.stats_eda()
+    output = capsys.readouterr().out
+    assert "1 repeated row" in output
+    assert "'total' is missing in 1 of 4 rows" in output
+    assert "order_id ↔ total" not in output and "One may be redundant" not in output
+
+
+def test_correlation_findings_check_column_roles_and_finite_paired_rows(capsys):
+    values = np.repeat(np.arange(10, dtype=float), 2)
+    df = pd.DataFrame({
+        "order_id": values.astype(int) + 100,
+        "row_number": np.arange(20),
+        "amount": values * 10,
+        "balance": values * -2,
+        "sparse_amount": pd.array([*values[:9], np.inf, *([None] * 10)], dtype="Float64"),
+    })
+
+    report = df.report_eda()
+    assert report["results"]["correlation"]["sparse_amount"]["amount"] == pytest.approx(1.0)
+    correlations = [insight for insight in report["insights"] if "correlation" in insight]
+    assert correlations == ["Very strong correlation (-1.00) between 'amount' and 'balance'."]
+    df.stats_eda()
+    assert "1 strong pair(s): amount ↔ balance (-1.00)" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("dtype", ["object", "string", "category"])
 def test_text_dtypes_detect_pii_and_profile_categories(dtype):
     df = pd.DataFrame({"email": pd.Series(["a@example.com", "b@example.org", None], dtype=dtype)})

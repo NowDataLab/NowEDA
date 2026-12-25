@@ -67,6 +67,6 @@ cleaned_orders.stats_eda()
 You should now see three rows and one missing total. The missing value still
 needs a decision.
 
-[Next tutorial · Explore customer churn](explore-customer-churn.md){ .ndl-next }
+[Next tutorial · Review and clean your own file](../examples/basic-eda.md){ .ndl-next }
 
 </div>

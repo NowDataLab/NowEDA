@@ -1,5 +1,40 @@
 from math import isfinite
 
+import numpy as np
+
+
+_MIN_CORRELATION_PAIRS = 10
+
+
+def _strong_correlation_pairs(correlation, schema, df=None):
+    """Yield strong correlations worth highlighting in a report."""
+    if df is not None and len(df) < _MIN_CORRELATION_PAIRS:
+        return
+
+    identifiers = set()
+    for column in correlation:
+        name = str(column).strip().lower()
+        if (schema.get(column, {}).get("role") == "id_candidate"
+                or name in {"id", "index", "idx", "uuid", "guid"}
+                or name.endswith("_id") or name.startswith("id_")):
+            identifiers.add(column)
+
+    seen = set()
+    for left, values in correlation.items():
+        if left in identifiers:
+            continue
+        for right, value in values.items():
+            pair = frozenset((left, right))
+            if (left == right or right in identifiers or pair in seen
+                    or not isfinite(value) or abs(value) <= 0.7):
+                continue
+            seen.add(pair)
+            if df is not None:
+                paired = np.isfinite(df[left]) & np.isfinite(df[right])
+                if paired.sum() < _MIN_CORRELATION_PAIRS:
+                    continue
+            yield left, right, value
+
 
 def findings_to_review(results, rows=None):
     """Summarize the first checks to make using the existing plugin results."""

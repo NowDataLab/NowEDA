@@ -86,7 +86,10 @@ jobs:
           config = load_config()
           tutorials_url = urljoin(config.site_url, "tutorials/")
           assert f'href="{tutorials_url}"' in html
-          assert (Path(config.site_dir) / "tutorials" / "index.html").is_file()
+          file_review_url = urljoin(config.site_url, "examples/basic-eda/")
+          assert f'href="{file_review_url}"' in html
+          for page in ("tutorials", "examples/basic-eda"):
+              assert (Path(config.site_dir) / page / "index.html").is_file()
           for label in ["Findings to review", "Use your own CSV"]:
               assert f"<strong>{escape(label)}</strong>" in html, label
           PY
@@ -130,6 +133,15 @@ jobs:
           guide = (repository / "docs/quickstart.md").read_text(encoding="utf-8")
           example, = re.findall(r"^```python\n(.*?)^```", guide, re.MULTILINE | re.DOTALL)
           exec(compile(example, "docs/quickstart.md", "exec"), {})
+
+          tutorial_path = "docs/examples/basic-eda.md"
+          tutorial = (repository / tutorial_path).read_text(encoding="utf-8")
+          lesson = {}
+          for example in re.findall(r"^```python\n(.*?)^```", tutorial, re.MULTILINE | re.DOTALL):
+              exec(compile(example, tutorial_path, "exec"), lesson)
+          assert lesson["cleaned"].shape == (4975, 5)
+          assert lesson["cleaned"]["last_login_timestamp"].isna().sum() == 262
+          assert "<html" in Path("customer-review.html").read_text(encoding="utf-8")
 
           subprocess.run(["noweda", "customers.csv", "--html", "report.html"], check=True)
           assert "<html" in Path("report.html").read_text(encoding="utf-8")

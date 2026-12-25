@@ -42,45 +42,47 @@ Requires Python 3.8 or later.
 pip install noweda
 ```
 
-Download [customers.csv](https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv)
-and save it beside your notebook or script. It contains the same 5,000
-synthetic customer records as the beginner playground. If you're using an
-earlier release, run `pip install --upgrade noweda` to use the direct methods.
-
-| Record ID | Transactions | Satisfaction | Last login | Churned |
-| --- | ---: | ---: | --- | --- |
-| REC-1000000 | 40 | 2.7 | Missing | yes |
-| REC-1000001 | 43 | 3.4 | 2025-12-17 01:11 | yes |
-| REC-1000002 | 109 | 4.1 | 2025-12-30 04:22 | no |
-
 ### 1. `stats_eda()` — Check the data
+
+Paste this four-row order example into a notebook cell or Python script.
+
+```python
+import pandas as pd
+import noweda
+
+df = pd.DataFrame({
+    "order_id": [101, 102, 102, 103],
+    "total": [18.0, 25.0, 25.0, None],
+    "channel": ["web", "store", "store", "web"],
+})
+df.stats_eda()
+```
+
+Start with **Findings to review** near the top of the report.
+
+```text
+• 1 repeated row (25.0% of rows). Confirm they are duplicate records before removing them.
+• 'total' is missing in 1 of 4 rows (25.0%). Check why the values are missing before filling or dropping them.
+```
+
+If you were calculating revenue, first check whether order 102 was included
+twice. Then look up order 103's missing total in the source.
+
+**Use your own CSV** by following the tutorial on loading a file, verifying a
+cleanup, and exporting the findings.
+[Review and clean your own file](https://nowdatalab.github.io/NowEDA/examples/basic-eda/).
+
+### 2. `viz_eda()` — Explore the data visually
+
+To explore why customers leave, download
+[customers.csv](https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv)
+and save it beside your notebook or script. It contains 5,000 synthetic
+customer records from the beginner playground. Charts are included with NowEDA.
 
 ```python
 from noweda import read_eda
 
 df = read_eda("customers.csv")
-df.stats_eda()
-```
-
-**Findings to review** appears near the top of the report.
-
-```text
-• 25 repeated rows (0.5% of rows). Confirm they are duplicate records before removing them.
-• 'last_login_timestamp' is missing in 264 of 5,000 rows (5.3%). Check why the values are missing before filling or dropping them.
-```
-
-In this synthetic export, the repeated rows are known copies. On your own data,
-check for duplicate imports before deleting rows and investigate missing
-timestamps before filling them in.
-
-**Use your own CSV** by passing its path to `read_eda()`. If you already have
-a pandas DataFrame, run `import noweda` and call `df.stats_eda()` directly.
-
-### 2. `viz_eda()` — Explore the data visually
-
-The standard NowEDA install includes charts and fitted visual diagnostics.
-
-```python
 cleaned_df = df.drop_duplicates()
 model_data = cleaned_df[["transaction_count", "satisfaction_score", "churned"]]
 chart_data = model_data[["transaction_count", "churned"]]

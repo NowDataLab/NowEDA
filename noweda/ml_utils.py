@@ -133,7 +133,7 @@ def get_transformation_suggestion(col):
     skewness = col_clean.skew()
 
     # Only suggest if right-skewed (positive) and all positive values
-    if skewness > 1 and col_clean.min() > 0:
+    if pd.notna(skewness) and skewness > 1 and col_clean.min() > 0:
         if abs(skewness) > 2:
             return "log transform (highly skewed)"
         else:
@@ -226,9 +226,9 @@ def assess_column_quality(col, role="unknown"):
     # Check for skewness in numeric
     if col.dtype.kind in ('i', 'u', 'f') and len(col_clean) > 2:
         skewness = col_clean.skew()
-        if abs(skewness) > 2:
+        if pd.notna(skewness) and abs(skewness) > 2:
             issues.append(f"Highly skewed ({skewness:.2f})")
-        elif abs(skewness) > 1:
+        elif pd.notna(skewness) and abs(skewness) > 1:
             issues.append(f"Moderately skewed ({skewness:.2f})")
 
     # Check for outliers

@@ -1,61 +1,91 @@
 ---
-title: Review and Compare a Customer Export with pandas
-description: Use NowEDA to find duplicate customer records, inspect missing timestamps, and compare the export before and after cleaning.
+title: Review and Clean Your Own File with NowEDA
+description: Open a CSV or Excel export, investigate repeated rows, compare the cleanup, and save an HTML report.
 ---
 
-# Review and compare a customer export
+<div class="ndl-tutorial" markdown>
 
-Download [`customers.csv`](https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv)
-and save it beside your notebook or script. The file contains 5,000 synthetic
-customer records from the beginner playground.
+<div class="ndl-hero ndl-lesson-hero" markdown>
 
-```bash
-pip install noweda
-```
+[All tutorials](../tutorials/index.md){ .ndl-back }
 
-## Find what needs review
+# Review and clean your own file
 
-```python
-import pandas as pd
-import noweda
+You’ve received an export and want to use it for analysis. Check whether any
+records were copied twice, decide what to remove, and save a summary of what
+still needs attention.
 
-customers = pd.read_csv("customers.csv")
-customers.stats_eda()
-```
+</div>
 
-**Findings to review** reports 25 repeated rows and 264 missing last-login
-timestamps. Check the repeated rows before choosing what to remove.
+## 1. Open the file and run the first check
+
+Use your own CSV or download
+[`customers.csv`](https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv),
+which has 5,000 synthetic customer records. If you’re new to NowEDA, start with
+the [installation and first example](../quickstart.md).
 
 ```python
-repeated = customers.duplicated(keep=False)
-print(customers.loc[repeated].sort_values("record_id").head(4))
+from noweda import read_eda
+
+data = read_eda("customers.csv")
+data.stats_eda()
 ```
 
-Each of the first two record IDs appears twice with the same values. These
-repeats were added to the synthetic file to simulate duplicate imports. Check
-the source when you see repeated records in your own data.
+Replace `customers.csv` with the path to your file. If Python reports that the
+file is missing, use its full path. For an Excel workbook, pass the `.xlsx`
+file to `read_eda()`. If the table is on another sheet, pass its name, as in
+`read_eda("customers.xlsx", sheet_name="Export")`.
 
-## Compare the cleaned export
+## 2. Check why the same rows appear twice
+
+In the sample, **Findings to review** reports 25 repeated rows and 264 missing
+last-login timestamps. Start with the repeated rows. `keep=False` marks every
+copy. Sorting by record ID puts matches next to each other.
 
 ```python
-cleaned = customers.drop_duplicates()
-customers.compare_eda(cleaned)
+repeated = data[data.duplicated(keep=False)]
+print(repeated.sort_values("record_id").head(4))
 ```
 
-**Dataset Dimensions** shows a change from 5,000 to 4,975 rows. Both tables
-have five columns. The 25 removed rows account for 0.5% of the original table.
+The first two record IDs each appear twice with identical values in the
+sample. These rows were copied to simulate a duplicate import. On your own
+data, replace `record_id` with the relevant column name, or use
+`print(repeated.head())` to see the rows in their original order. Check what one
+row represents and compare repeats against the source. A customer ID can
+appear on several transactions, for example. If you can’t confirm that the
+rows are copies, keep them and document the finding.
+
+## 3. Verify what changed
+
+Once you’ve confirmed that the exact repeats are copies, create a cleaned
+table. The original file stays on disk so you can review it again.
 
 ```python
-print(cleaned["last_login_timestamp"].isna().sum())
+cleaned = data.drop_duplicates()
+data.compare_eda(cleaned)
 ```
 
-```text
-262
+In the sample, **Dataset Dimensions** goes from 5,000 to 4,975 rows. The
+duplicate count goes from 25 to zero. There are still 262 missing last-login
+timestamps. Check the source for missing events or ask whether those customers
+ever logged in before deciding how to handle the blanks.
+
+## 4. Save the findings
+
+Save an HTML report from the cleaned table. If you kept the original rows,
+use `data.report_eda()` in place of `cleaned.report_eda()`.
+
+```python
+from noweda.report.html import generate_html_report
+
+generate_html_report(cleaned.report_eda(), "customer-review.html")
 ```
 
-Most missing timestamps remain after cleaning. Look for missing events in the
-source or ask whether those customers ever logged in before deciding how to
-handle the gaps.
+Open `customer-review.html` in your browser and review it for sensitive
+information before sharing. For the sample, you can tell a teammate that you
+removed 25 confirmed copies and that the missing login timestamps still need
+investigation.
 
-[Open the beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) ·
-[Check a dataset before modeling](before-modeling.md)
+[Next tutorial · Share an HTML report from the terminal](../tutorials/share-an-html-report.md){ .ndl-next }
+
+</div>

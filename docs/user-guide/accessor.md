@@ -92,7 +92,7 @@ Datetime column(s) detected: join_date. Temporal features may be valuable.
 Column 'encoded_field' is 72% missing — consider dropping it.
 Column 'email' has high missing rate (32%) — imputation recommended.
 Minor missing values in: 'name', 'salary', 'join_date', 'score'.
-Very strong correlation (0.99) between 'age' and 'salary'. One may be redundant.
+Very strong correlation (0.99) between 'age' and 'salary'.
 PII detected in column 'email': 17 email address(es) found. Mask before sharing.
 Column 'encoded_field' may contain encoded data (possible_base64).
 Data quality score is acceptable (77). Minor issues present.

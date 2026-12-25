@@ -49,14 +49,10 @@ prints findings for you to review. Your rows and values stay as they were.
 
 ## Use your own data
 
-Replace the example DataFrame with `pd.read_csv("orders.csv")` and call
-`df.stats_eda()` again. You can also load a file with
-[`read_eda()`](user-guide/reading-data.md).
+Load a CSV or Excel file with `read_eda()` and run `stats_eda()` again. The next
+lesson shows how to check a repeated row, verify a cleanup, and save the findings.
 
-- [Generate an HTML report from a CSV](examples/csv-report.md)
-- [Check a DataFrame before training a model](examples/before-modeling.md)
-- [Explore the DataFrame methods and advanced options](user-guide/accessor.md)
-- [Look up any NowEDA method in the API reference](api-reference.md)
+[Next tutorial · Review and clean your own file](examples/basic-eda.md){ .md-button .md-button--primary }
 
 ## Practice in a notebook
 
