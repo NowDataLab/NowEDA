@@ -68,9 +68,10 @@ nav:
     - Quick Start: quickstart.md
   - Tutorials:
     - Overview: tutorials/index.md
+    - From raw data to a report: examples/basic-eda.md
     - Check a CSV: tutorials/check-a-csv.md
-    - Explore customer churn: tutorials/explore-customer-churn.md
     - Share an HTML report: tutorials/share-an-html-report.md
+    - Explore customer churn: tutorials/explore-customer-churn.md
   - Core Workflow:
     - Reading Data: user-guide/reading-data.md
     - DataFrame Methods: user-guide/accessor.md
@@ -80,7 +81,6 @@ nav:
   - Examples:
     - Generate an EDA Report from a CSV: examples/csv-report.md
     - Check a Dataset Before Training: examples/before-modeling.md
-    - Basic EDA Workflow: examples/basic-eda.md
     - Security & PII Audit: examples/security-audit.md
     - Multiple Formats: examples/multi-format.md
   - Advanced:

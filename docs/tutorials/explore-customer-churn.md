@@ -69,6 +69,6 @@ The fitted relationship suggests trying logistic regression first. For a
 random train and validation split, use stratification to preserve the share
 of both groups. Evaluate your baseline on held-out data.
 
-[Next tutorial · Share an HTML report](share-an-html-report.md){ .ndl-next }
+[Return to the tutorials](index.md){ .ndl-next }
 
 </div>

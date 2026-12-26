@@ -266,7 +266,7 @@ A flat list of human-readable strings, ordered by category:
     "Minor missing values in: 'name', 'salary', 'join_date', 'score'.",
 
     # Correlation
-    "Very strong correlation (0.99) between 'age' and 'salary'. One may be redundant.",
+    "Very strong correlation (0.99) between 'age' and 'salary'.",
     "Strong correlation (0.71) between 'salary' and 'score'.",
 
     # PII

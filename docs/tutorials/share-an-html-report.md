@@ -42,7 +42,7 @@ whether order 102 was imported twice and to look up order 103’s total. When
 using real data, open and review the report for sensitive information before
 sending it.
 
-[Return to the tutorials](index.md){ .ndl-next }
+[Next tutorial · Explore customer churn](explore-customer-churn.md){ .ndl-next }
 
 [Read the HTML report guide](../html-reports.md)
 

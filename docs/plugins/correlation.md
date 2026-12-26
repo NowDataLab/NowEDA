@@ -50,14 +50,14 @@ If there are no numeric columns: returns `{}`.
 
 | Value | Interpretation |
 |---|---|
-| `1.0` | Perfect positive correlation (same column) |
-| `0.7 – 0.99` | Strong positive — NowEDA flags this in insights |
-| `0.9 – 0.99` | Very strong positive — likely redundant, flagged with higher urgency |
+| `1.0` | Perfect positive linear relationship |
+| `> 0.7` through `0.9` | Strong positive linear relationship |
+| `> 0.9` | Very strong positive linear relationship |
 | `0.3 – 0.7` | Moderate positive |
 | `0.0 – 0.3` | Weak or no linear relationship |
 | `-0.3 – 0.0` | Weak negative |
 | `-0.7 – -0.3` | Moderate negative |
-| `< -0.7` | Strong negative — also flagged in insights |
+| `< -0.7` | Strong negative linear relationship |
 
 ---
 
@@ -65,10 +65,12 @@ If there are no numeric columns: returns `{}`.
 
 | Absolute correlation | Insight |
 |---|---|
-| `> 0.9` | "Very strong correlation (X.XX) between 'A' and 'B'. One may be redundant." |
-| `> 0.7` | "Strong correlation (X.XX) between 'A' and 'B'." |
+| `> 0.9` | "Very strong correlation (X.XX) between 'A' and 'B'." |
+| `> 0.7` and `≤ 0.9` | "Strong correlation (X.XX) between 'A' and 'B'." |
 
-Each pair is reported only once (A↔B, not both A↔B and B↔A).
+NowEDA reports each pair once. The findings skip likely identifiers and pairs
+with fewer than 10 rows that have finite values in both columns. The full
+matrix is available for inspection, including pairs that have few observations.
 
 ---
 

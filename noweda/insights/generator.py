@@ -1,7 +1,10 @@
+from noweda.insights.findings import _strong_correlation_pairs
+
+
 class InsightGenerator:
     """Translate raw plugin results into human-readable, actionable insights."""
 
-    def generate(self, results, scores):
+    def generate(self, results, scores, df=None):
         insights = []
 
         self._schema_insights(results.get("schema", {}), insights)
@@ -9,7 +12,7 @@ class InsightGenerator:
         self._duplicates_insights(results.get("duplicates", {}), insights)
         self._stats_insights(results.get("stats", {}), insights)
         self._outlier_insights(results.get("outliers", {}), insights)
-        self._correlation_insights(results.get("correlation", {}), insights)
+        self._correlation_insights(results, insights, df)
         self._pii_insights(results.get("pii", {}), insights)
         self._encoding_insights(results.get("encoding", {}), insights)
         self._score_insights(scores, insights)
@@ -65,7 +68,7 @@ class InsightGenerator:
         if dup_rows > 0:
             insights.append(
                 f"{dup_rows} duplicate row(s) detected ({dup_pct:.1%} of data). "
-                "De-duplication is recommended."
+                "Confirm they are duplicate records before removing them."
             )
         if const_cols:
             insights.append(
@@ -91,23 +94,12 @@ class InsightGenerator:
                     "Review before modelling."
                 )
 
-    def _correlation_insights(self, correlation, insights):
-        seen = set()
-        for col1, corrs in correlation.items():
-            for col2, val in corrs.items():
-                pair = frozenset((col1, col2))
-                if col1 == col2 or pair in seen:
-                    continue
-                seen.add(pair)
-                if abs(val) > 0.9:
-                    insights.append(
-                        f"Very strong correlation ({val:.2f}) between '{col1}' and '{col2}'. "
-                        "One may be redundant."
-                    )
-                elif abs(val) > 0.7:
-                    insights.append(
-                        f"Strong correlation ({val:.2f}) between '{col1}' and '{col2}'."
-                    )
+    def _correlation_insights(self, results, insights, df):
+        correlation = results.get("correlation", {})
+        schema = results.get("schema", {})
+        for left, right, value in _strong_correlation_pairs(correlation, schema, df):
+            strength = "Very strong" if abs(value) > 0.9 else "Strong"
+            insights.append(f"{strength} correlation ({value:.2f}) between '{left}' and '{right}'.")
 
     def _pii_insights(self, pii, insights):
         for col, pii_types in pii.items():

@@ -1,4 +1,7 @@
 """Regression coverage for the 0.1.3 release."""
+import subprocess
+import sys
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -50,6 +53,40 @@ def test_html_shows_priority_findings_dimensions_and_aggregate_distributions(tmp
     assert "amount &lt;USD&gt;" in html
     assert "Constant value 42" in html
     assert "2025550124" not in html
+
+
+def test_quick_start_keeps_small_sample_correlation_out_of_findings(capsys):
+    orders = pd.DataFrame({
+        "order_id": [101, 102, 102, 103],
+        "total": [18.0, 25.0, 25.0, None],
+        "channel": ["web", "store", "store", "web"],
+    })
+
+    assert orders.correlation_eda().loc["order_id", "total"] == pytest.approx(1.0)
+    assert all("correlation" not in insight.lower() for insight in orders.insights_eda())
+    orders.stats_eda()
+    output = capsys.readouterr().out
+    assert "1 repeated row" in output
+    assert "'total' is missing in 1 of 4 rows" in output
+    assert "order_id ↔ total" not in output and "One may be redundant" not in output
+
+
+def test_correlation_findings_check_column_roles_and_finite_paired_rows(capsys):
+    values = np.repeat(np.arange(10, dtype=float), 2)
+    df = pd.DataFrame({
+        "order_id": values.astype(int) + 100,
+        "row_number": np.arange(20),
+        "amount": values * 10,
+        "balance": values * -2,
+        "sparse_amount": pd.array([*values[:9], np.inf, *([None] * 10)], dtype="Float64"),
+    })
+
+    report = df.report_eda()
+    assert report["results"]["correlation"]["sparse_amount"]["amount"] == pytest.approx(1.0)
+    correlations = [insight for insight in report["insights"] if "correlation" in insight]
+    assert correlations == ["Very strong correlation (-1.00) between 'amount' and 'balance'."]
+    df.stats_eda()
+    assert "1 strong pair(s): amount ↔ balance (-1.00)" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("dtype", ["object", "string", "category"])
@@ -253,6 +290,40 @@ def test_statsall_excludes_binary_indicators_from_generic_preprocessing(capsys):
     assert "amount" in scaling
     assert "balance" in scaling
     assert "Excluding binary indicators" in output
+
+
+def test_statsall_excludes_repeated_numeric_ids_from_vif_and_scaling(capsys):
+    numbers = np.repeat(np.arange(12), 2)
+    orders = pd.DataFrame({
+        "order_id": numbers * 1_000 + 100,
+        "amount": numbers * 35.0 + 20,
+        "channel": ["web", "store"] * 12,
+    })
+
+    orders.stats_eda()
+    guide = capsys.readouterr().out.split("ML Preprocessing Recommendations", 1)[1]
+    assert "preprocessing: order_id" in guide
+    assert "need at least two eligible numeric columns" in guide
+    assert "Multicollinearity Detected" not in guide
+    assert "order_id" not in guide.split("Scaling Recommended", 1)[1]
+
+
+def test_cli_exports_reports_with_legacy_stdout_encoding(tmp_path, monkeypatch):
+    source = tmp_path / "客戶.csv"
+    source.write_text("customer,total\n李,20\n陈,30\n", encoding="utf-8")
+    html, json = tmp_path / "review.html", tmp_path / "review.json"
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+
+    result = subprocess.run(
+        [sys.executable, "-c", "from noweda.cli import main; main()", str(source),
+         "--html", str(html), "--json", str(json)],
+        check=True, capture_output=True, encoding="cp1252",
+    )
+
+    assert "HTML report saved to" in result.stdout
+    assert "JSON report saved to" in result.stdout
+    assert "2 rows and 2 columns analyzed" in html.read_text(encoding="utf-8")
+    assert "李" in json.read_text(encoding="utf-8")
 
 
 def test_feature_review_uses_schema_and_pii_roles(capsys):

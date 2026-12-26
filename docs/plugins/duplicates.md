@@ -98,8 +98,8 @@ df_clean = df.drop(columns=const_cols)
 
 | Condition | Quality penalty | Readiness penalty | Insight |
 |---|---|---|---|
-| Duplicate rows >10% | −10 | — | "X duplicate row(s) detected (Y%). De-duplication recommended." |
-| Duplicate rows >0 | −3 | — | "X duplicate row(s) detected." |
+| Duplicate rows >10% | −10 | — | Confirm that the repeated rows are duplicate records before removing them. |
+| Duplicate rows >0 | −3 | — | Confirm that the repeated rows are duplicate records before removing them. |
 | Each constant column | −3 | −5 | "Constant columns detected: [list]." |
 
 ---

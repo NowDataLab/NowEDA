@@ -54,7 +54,7 @@ class AutoEDAEngine:
 
         scores, breakdown = Scorer().compute(results, explain=True)
         insights = (["Empty DataFrame: no rows or no columns to analyze. Scores are not informative."]
-                    if df.empty else InsightGenerator().generate(results, scores))
+                    if df.empty else InsightGenerator().generate(results, scores, df=df))
 
         return {
             "dimensions": {"rows": len(df), "columns": len(df.columns)},

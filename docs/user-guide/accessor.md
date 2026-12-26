@@ -72,6 +72,14 @@ df.report_eda()                 # checks for changes, then reuses the cache
 
 ## Methods
 
+### `df.stats_eda()`
+
+Start with **Findings to review**, then look at the column details for any
+issue you want to investigate. The preprocessing section checks numeric
+features for overlap and suggests when scaling or transformations might be
+useful. It skips likely identifiers, such as `order_id`, for those checks.
+The report still shows the column type and statistics for those fields.
+
 ### `df.insights_eda()`
 
 Returns a list of human-readable, actionable insight strings derived from all plugin results and scores.
@@ -92,7 +100,7 @@ Datetime column(s) detected: join_date. Temporal features may be valuable.
 Column 'encoded_field' is 72% missing — consider dropping it.
 Column 'email' has high missing rate (32%) — imputation recommended.
 Minor missing values in: 'name', 'salary', 'join_date', 'score'.
-Very strong correlation (0.99) between 'age' and 'salary'. One may be redundant.
+Very strong correlation (0.99) between 'age' and 'salary'.
 PII detected in column 'email': 17 email address(es) found. Mask before sharing.
 Column 'encoded_field' may contain encoded data (possible_base64).
 Data quality score is acceptable (77). Minor issues present.

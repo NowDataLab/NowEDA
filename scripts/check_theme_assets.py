@@ -17,6 +17,11 @@ DOCS_PAIRS = (
         "tutorials/assets/nowdatalab-avatar.png",
     ),
     (
+        "examples/basic-eda/index.html",
+        "assets/churn-chart-light.png",
+        "assets/churn-chart-dark.png",
+    ),
+    (
         "tutorials/explore-customer-churn/index.html",
         "assets/churn-chart-light.png",
         "assets/churn-chart-dark.png",

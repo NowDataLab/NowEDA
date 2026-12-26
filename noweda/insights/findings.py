@@ -1,5 +1,41 @@
 from math import isfinite
 
+import numpy as np
+
+from noweda.dtypes import _is_likely_identifier
+
+
+_MIN_CORRELATION_PAIRS = 10
+
+
+def _strong_correlation_pairs(correlation, schema, df=None):
+    """Yield strong correlations worth highlighting in a report."""
+    if df is not None and len(df) < _MIN_CORRELATION_PAIRS:
+        return
+
+    identifiers = {
+        column for column in correlation
+        if _is_likely_identifier(column, schema.get(column, {}).get("role"))
+    }
+
+    seen = set()
+    for left, values in correlation.items():
+        if left in identifiers:
+            continue
+        for right, value in values.items():
+            pair = frozenset((left, right))
+            if (left == right or right in identifiers or pair in seen
+                    or not isfinite(value) or abs(value) <= 0.7):
+                continue
+            seen.add(pair)
+            if df is not None:
+                left_values = df[left].to_numpy(dtype=float, na_value=np.nan)
+                right_values = df[right].to_numpy(dtype=float, na_value=np.nan)
+                paired = np.isfinite(left_values) & np.isfinite(right_values)
+                if paired.sum() < _MIN_CORRELATION_PAIRS:
+                    continue
+            yield left, right, value
+
 
 def findings_to_review(results, rows=None):
     """Summarize the first checks to make using the existing plugin results."""

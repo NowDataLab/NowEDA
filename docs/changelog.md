@@ -4,6 +4,25 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## Unreleased
+
+- Reports highlight strong correlations only when both columns have at least
+  10 usable paired observations and neither looks like an identifier.
+- Statistical reports exclude likely identifiers from multicollinearity,
+  scaling, and transformation recommendations.
+- The CLI can generate reports when redirected output uses a legacy encoding.
+- The README quick start runs without a data download. A full beginner tutorial
+  follows one customer export through the first check, cleanup, charts, model
+  guidance, and an HTML report.
+- Pull request CI checks the installed wheel on Windows, including the CLI,
+  the beginner notebook workflow, and the exported HTML in Chrome.
+- Pull request CI checks the description, changelog, and AI disclosure, and
+  reruns when the PR changes. Windows and macOS CI also run the beginner
+  playground using the installed wheel.
+- The GitHub bug report form guides users through sharing a reproducible example.
+
+---
+
 ## [0.3.2]
 
 - Updated the NowEDA logo with a folded-ribbon N and yellow and pink corner

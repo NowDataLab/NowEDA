@@ -54,7 +54,7 @@ Generated per column, based on missing rate.
 
 | Trigger | Insight |
 |---|---|
-| Any duplicate rows | `"X duplicate row(s) detected (Y% of data). De-duplication is recommended."` |
+| Any duplicate rows | `"X duplicate row(s) detected (Y% of data). Confirm they are duplicate records before removing them."` |
 | Any constant columns | `"Constant (zero-variance) column(s) detected: [cols]. These carry no information and can be dropped."` |
 
 ---
@@ -82,14 +82,17 @@ Generated per numeric column with at least one outlier.
 
 ### 6. Correlation Insights
 
-Generated for each unique pair of numeric columns.
+NowEDA highlights strong relationships between numeric columns when neither
+looks like an identifier and at least 10 rows have finite values in both
+columns. Ten pairs is a minimum for surfacing a finding. Use the sample size
+and the meaning of the columns to decide how much weight to give it.
 
 | Absolute correlation | Insight |
 |---|---|
-| > 0.9 | `"Very strong correlation (X.XX) between '[col1]' and '[col2]'. One may be redundant."` |
+| > 0.9 | `"Very strong correlation (X.XX) between '[col1]' and '[col2]'."` |
 | >0.7 and ≤0.9 | `"Strong correlation (X.XX) between '[col1]' and '[col2]'."` |
 
-Each pair is reported only once.
+Each pair is reported once. Use `df.correlation_eda()` to inspect the full matrix.
 
 ---
 

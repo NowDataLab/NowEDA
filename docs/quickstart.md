@@ -13,6 +13,8 @@ pip install noweda
 
 If you installed an earlier release, run `pip install --upgrade noweda`
 to use the direct DataFrame methods.
+See [installation](installation.md#standard-install) for PowerShell and
+Jupyter commands.
 
 ## Run your first data check
 
@@ -47,16 +49,13 @@ Look for **Findings to review** near the top of the output.
 Look below the findings for column types, statistics, and details. NowEDA
 prints findings for you to review. Your rows and values stay as they were.
 
-## Use your own data
+## Follow the full workflow
 
-Replace the example DataFrame with `pd.read_csv("orders.csv")` and call
-`df.stats_eda()` again. You can also load a file with
-[`read_eda()`](user-guide/reading-data.md).
+Use one customer export to review the data, check a cleanup, read the charts,
+pick a model to test, and share a report. Then try the workflow on your own CSV
+or Excel file.
 
-- [Generate an HTML report from a CSV](examples/csv-report.md)
-- [Check a DataFrame before training a model](examples/before-modeling.md)
-- [Explore the DataFrame methods and advanced options](user-guide/accessor.md)
-- [Look up any NowEDA method in the API reference](api-reference.md)
+[Next tutorial · From raw data to a report](examples/basic-eda.md){ .md-button .md-button--primary }
 
 ## Practice in a notebook
 

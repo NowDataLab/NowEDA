@@ -1,4 +1,5 @@
 import argparse
+import sys
 
 from noweda import read_eda
 from noweda.dtypes import is_textual
@@ -26,6 +27,10 @@ def _score_color(val, low=40, mid=70):
 
 
 def main():
+    # Keep the console usable when a redirected stream uses a legacy code page.
+    if getattr(sys.stdout, "errors", None) == "strict" and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
+
     parser = argparse.ArgumentParser(
         description="NowEDA — Automated Exploratory Data Analysis",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -176,10 +181,10 @@ def main():
     try:
         if args.json:
             generate_json_report(report, args.json)
-            print(f"JSON report saved → {args.json}")
+            print(f"JSON report saved to {args.json}")
 
         if args.html:
             generate_html_report(report, args.html)
-            print(f"HTML report saved → {args.html}")
+            print(f"HTML report saved to {args.html}")
     except (OSError, ValueError) as error:
         parser.exit(2, f"noweda: Could not write the report. {error}\n")
