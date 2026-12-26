@@ -1,4 +1,4 @@
-from noweda.dtypes import is_textual
+from noweda.dtypes import _is_likely_identifier, is_textual
 import hashlib
 import pandas as pd
 from copy import deepcopy
@@ -609,14 +609,10 @@ class NowEDAAccessor:
 
         # Multicollinearity
         preprocessing_cols = []
-        vif_cols = []
         excluded_preprocessing_cols = []
         for col in num_cols:
-            observed = df[col].dropna()
             role = schema.get(col, {}).get("role", "unknown")
-            if observed.nunique() > 2:
-                vif_cols.append(col)
-            if role == "id_candidate" or observed.nunique() <= 2:
+            if _is_likely_identifier(col, role) or df[col].nunique() <= 2:
                 excluded_preprocessing_cols.append(col)
             else:
                 preprocessing_cols.append(col)
@@ -627,8 +623,8 @@ class NowEDAAccessor:
                 "preprocessing: {}".format(", ".join(map(str, excluded_preprocessing_cols)))
             )
 
-        if len(vif_cols) >= 2:
-            vif_data = calculate_vif(df, vif_cols)
+        if len(preprocessing_cols) >= 2:
+            vif_data = calculate_vif(df, preprocessing_cols)
             if vif_data:
                 high_vif = {col: vif for col, vif in vif_data.items() if isinstance(vif, (int, float)) and vif > 5}
                 if high_vif:
@@ -642,7 +638,7 @@ class NowEDAAccessor:
             else:
                 print(f"\n  {_YELLOW}Multicollinearity Assessment: unavailable for the selected numeric columns{_RESET}")
         else:
-            print(f"\n  {_GREEN}Multicollinearity Assessment: need at least two numeric columns{_RESET}")
+            print(f"\n  {_GREEN}Multicollinearity Assessment: need at least two eligible numeric columns{_RESET}")
 
         # Scaling recommendations
         scaling_needed = []

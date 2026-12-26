@@ -2,6 +2,8 @@ from math import isfinite
 
 import numpy as np
 
+from noweda.dtypes import _is_likely_identifier
+
 
 _MIN_CORRELATION_PAIRS = 10
 
@@ -11,13 +13,10 @@ def _strong_correlation_pairs(correlation, schema, df=None):
     if df is not None and len(df) < _MIN_CORRELATION_PAIRS:
         return
 
-    identifiers = set()
-    for column in correlation:
-        name = str(column).strip().lower()
-        if (schema.get(column, {}).get("role") == "id_candidate"
-                or name in {"id", "index", "idx", "uuid", "guid"}
-                or name.endswith("_id") or name.startswith("id_")):
-            identifiers.add(column)
+    identifiers = {
+        column for column in correlation
+        if _is_likely_identifier(column, schema.get(column, {}).get("role"))
+    }
 
     seen = set()
     for left, values in correlation.items():

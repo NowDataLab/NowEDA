@@ -13,6 +13,8 @@ pip install noweda
 
 If you installed an earlier release, run `pip install --upgrade noweda`
 to use the direct DataFrame methods.
+See [installation](installation.md#standard-install) for PowerShell and
+Jupyter commands.
 
 ## Run your first data check
 

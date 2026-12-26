@@ -1,4 +1,7 @@
 """Regression coverage for the 0.1.3 release."""
+import subprocess
+import sys
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -287,6 +290,40 @@ def test_statsall_excludes_binary_indicators_from_generic_preprocessing(capsys):
     assert "amount" in scaling
     assert "balance" in scaling
     assert "Excluding binary indicators" in output
+
+
+def test_statsall_excludes_repeated_numeric_ids_from_vif_and_scaling(capsys):
+    numbers = np.repeat(np.arange(12), 2)
+    orders = pd.DataFrame({
+        "order_id": numbers * 1_000 + 100,
+        "amount": numbers * 35.0 + 20,
+        "channel": ["web", "store"] * 12,
+    })
+
+    orders.stats_eda()
+    guide = capsys.readouterr().out.split("ML Preprocessing Recommendations", 1)[1]
+    assert "preprocessing: order_id" in guide
+    assert "need at least two eligible numeric columns" in guide
+    assert "Multicollinearity Detected" not in guide
+    assert "order_id" not in guide.split("Scaling Recommended", 1)[1]
+
+
+def test_cli_exports_reports_with_legacy_stdout_encoding(tmp_path, monkeypatch):
+    source = tmp_path / "客戶.csv"
+    source.write_text("customer,total\n李,20\n陈,30\n", encoding="utf-8")
+    html, json = tmp_path / "review.html", tmp_path / "review.json"
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+
+    result = subprocess.run(
+        [sys.executable, "-c", "from noweda.cli import main; main()", str(source),
+         "--html", str(html), "--json", str(json)],
+        check=True, capture_output=True, encoding="cp1252",
+    )
+
+    assert "HTML report saved to" in result.stdout
+    assert "JSON report saved to" in result.stdout
+    assert "2 rows and 2 columns analyzed" in html.read_text(encoding="utf-8")
+    assert "李" in json.read_text(encoding="utf-8")
 
 
 def test_feature_review_uses_schema_and_pii_roles(capsys):

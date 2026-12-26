@@ -27,9 +27,20 @@ NowEDA's core dependencies are installed automatically:
 
 ## Standard Install
 
-```bash
-pip install noweda
-```
+=== "Windows PowerShell"
+
+    ```powershell
+    py -m pip install noweda
+    ```
+
+=== "macOS and Linux"
+
+    ```bash
+    python3 -m pip install noweda
+    ```
+
+In a Jupyter notebook, run `%pip install noweda` in a cell to install it for
+the active kernel. Run `import noweda` in the next cell.
 
 This includes CSV, gzip-compressed CSV, TSV, TAB, TXT, XLSX/XLSM,
 JSON/JSONL, XML, HTML, Stata, SAS, Pickle, Parquet, Feather, and ORC.

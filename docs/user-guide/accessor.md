@@ -72,6 +72,14 @@ df.report_eda()                 # checks for changes, then reuses the cache
 
 ## Methods
 
+### `df.stats_eda()`
+
+Start with **Findings to review**, then look at the column details for any
+issue you want to investigate. The preprocessing section checks numeric
+features for overlap and suggests when scaling or transformations might be
+useful. It skips likely identifiers, such as `order_id`, for those checks.
+The report still shows the column type and statistics for those fields.
+
 ### `df.insights_eda()`
 
 Returns a list of human-readable, actionable insight strings derived from all plugin results and scores.

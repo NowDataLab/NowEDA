@@ -156,6 +156,37 @@ jobs:
           name: distributions
           path: dist/*
 
+  windows-smoke:
+    name: Windows wheel and notebook smoke test
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: ${{ runner.temp }}/noweda-distributions
+      - name: Install and test the built wheel outside the source tree
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $wheels = @(Get-ChildItem -LiteralPath 'noweda-distributions' -Filter '*.whl' -File)
+          if ($wheels.Count -ne 1) { throw "Expected one wheel, found $($wheels.Count)." }
+          python -m venv noweda-smoke-venv
+          $python = Join-Path $PWD 'noweda-smoke-venv/Scripts/python.exe'
+          $wheel = $wheels[0].FullName
+          & $python -m pip install $wheel ipykernel nbclient selenium
+          & $python -m pip check
+          $script = Join-Path $env:GITHUB_WORKSPACE 'scripts/check_installed_workflow.py'
+          $driver = Join-Path $env:CHROMEWEBDRIVER 'chromedriver.exe'
+          & $python $script --chrome-driver $driver
+
   dependency-review:
     name: PR dependency review
     if: github.event_name == 'pull_request'
@@ -168,16 +199,17 @@ jobs:
   pr-check:
     name: PR CI
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [test, build, dependency-review]
+    needs: [test, build, windows-smoke, dependency-review]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs passed
         env:
           TEST_RESULT: ${{ needs.test.result }}
           BUILD_RESULT: ${{ needs.build.result }}
+          WINDOWS_RESULT: ${{ needs.windows-smoke.result }}
           DEPENDENCY_RESULT: ${{ needs.dependency-review.result }}
         run: |
-          if [ "$TEST_RESULT" != success ] || [ "$BUILD_RESULT" != success ] || [ "$DEPENDENCY_RESULT" != success ]; then
-            echo "::error::Tests, package build, and dependency review must all pass."
+          if [ "$TEST_RESULT" != success ] || [ "$BUILD_RESULT" != success ] || [ "$WINDOWS_RESULT" != success ] || [ "$DEPENDENCY_RESULT" != success ]; then
+            echo "::error::Tests, package build, Windows smoke test, and dependency review must all pass."
             exit 1
           fi

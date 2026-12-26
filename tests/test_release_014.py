@@ -79,7 +79,7 @@ def test_vif_constants_missing_infinite_and_insufficient_rows():
 
 @pytest.mark.parametrize("columns", [[0, 1, 2], [0, "category", ("group", "value")]])
 def test_non_string_labels_in_reports(columns, capsys, tmp_path):
-    df = pd.DataFrame({columns[0]: range(30), columns[1]: ["same"] * 30,
+    df = pd.DataFrame({columns[0]: np.arange(30, dtype=float), columns[1]: ["same"] * 30,
                        columns[2]: np.arange(30) * 100.})
     df.eda.statsall()
     output = capsys.readouterr().out

@@ -120,6 +120,8 @@ noweda records.dta
 ## Redirecting Output
 
 You can redirect or filter the CLI report. Live progress is written separately.
+HTML and JSON exports use UTF-8. If your terminal uses an older character
+encoding, some characters may appear as Unicode escapes in the terminal log.
 
 ```bash
 # Save terminal output to a text file
@@ -128,6 +130,13 @@ noweda data.csv > analysis.txt
 # Pipe insights through grep
 noweda data.csv | grep "PII"
 noweda data.csv | grep "missing"
+```
+
+This PowerShell example saves the terminal output and both reports. Use quotes
+around paths that contain spaces.
+
+```powershell
+noweda "customer export.xlsx" --html "customer review.html" --json "customer review.json" > "customer review.txt"
 ```
 
 ---
@@ -156,10 +165,17 @@ pip install noweda
 noweda --help
 ```
 
-If your shell cannot find `noweda`, activate the environment where you
-installed it and run the command again.
+If your shell cannot find `noweda`, use the executable from the virtual
+environment where you installed it. These examples use `.venv`.
 
-```bash
-source .venv/bin/activate
-noweda data.csv
-```
+=== "Windows PowerShell"
+
+    ```powershell
+    .\.venv\Scripts\noweda.exe data.csv
+    ```
+
+=== "macOS and Linux"
+
+    ```bash
+    .venv/bin/noweda data.csv
+    ```
