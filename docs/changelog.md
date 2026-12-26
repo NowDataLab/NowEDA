@@ -20,6 +20,8 @@ All notable changes to NowEDA are documented here.
   reruns when the PR changes. Windows and macOS CI also run the beginner
   playground using the installed wheel.
 - The GitHub bug report form guides users through sharing a reproducible example.
+- The repository health bot checks public docs, package installs and exports,
+  and published dependency advisories daily. It opens issues for new findings.
 
 ---
 
