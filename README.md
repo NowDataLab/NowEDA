@@ -68,9 +68,9 @@ Start with **Findings to review** near the top of the report.
 If you were calculating revenue, first check whether order 102 was included
 twice. Then look up order 103's missing total in the source.
 
-**Use your own CSV** by following the tutorial on loading a file, verifying a
-cleanup, and exporting the findings.
-[Review and clean your own file](https://nowdatalab.github.io/NowEDA/examples/basic-eda/).
+**Use your own CSV** after following one customer dataset through cleaning,
+charts, model guidance, and an HTML export.
+[Follow the full beginner tutorial](https://nowdatalab.github.io/NowEDA/examples/basic-eda/).
 
 ### 2. `viz_eda()` — Explore the data visually
 

@@ -141,6 +141,11 @@ jobs:
               exec(compile(example, tutorial_path, "exec"), lesson)
           assert lesson["cleaned"].shape == (4975, 5)
           assert lesson["cleaned"]["last_login_timestamp"].isna().sum() == 262
+          assert lesson["charts"]["plots_generated"] == 2
+          assert any(
+              diagnostic["model"] == "logistic_regression"
+              for diagnostic in lesson["charts"]["diagnostic_models"]
+          )
           assert "<html" in Path("customer-review.html").read_text(encoding="utf-8")
 
           subprocess.run(["noweda", "customers.csv", "--html", "report.html"], check=True)

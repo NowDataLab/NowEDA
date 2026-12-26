@@ -19,10 +19,11 @@ hide:
 
 # NowEDA tutorials
 
-Start with four rows, then try the same workflow on a CSV or Excel export of
-your own. Run the Python examples in a notebook or script.
+Follow one customer dataset from the first check to the final report. The
+shorter lessons below cover individual tasks you can practice on their own.
 
-[Run the Quick Start](../quickstart.md){ .md-button .md-button--primary }
+[From raw data to a report](../examples/basic-eda.md){ .md-button .md-button--primary }
+[Run the Quick Start](../quickstart.md){ .md-button }
 
 </div>
 
@@ -31,10 +32,6 @@ your own. Run the Python examples in a notebook or script.
 -   [Check a CSV](check-a-csv.md){ .ndl-card-title }
 
     Find repeated rows and missing values, then confirm what changed after cleaning.
-
--   [Review and clean your own file](../examples/basic-eda.md){ .ndl-card-title }
-
-    Check which records repeat, compare the original and cleaned tables, and save the findings.
 
 -   [Share an HTML report](share-an-html-report.md){ .ndl-card-title }
 

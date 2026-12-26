@@ -47,12 +47,13 @@ Look for **Findings to review** near the top of the output.
 Look below the findings for column types, statistics, and details. NowEDA
 prints findings for you to review. Your rows and values stay as they were.
 
-## Use your own data
+## Follow the full workflow
 
-Load a CSV or Excel file with `read_eda()` and run `stats_eda()` again. The next
-lesson shows how to check a repeated row, verify a cleanup, and save the findings.
+Use one customer export to review the data, check a cleanup, read the charts,
+pick a model to test, and share a report. Then try the workflow on your own CSV
+or Excel file.
 
-[Next tutorial · Review and clean your own file](examples/basic-eda.md){ .md-button .md-button--primary }
+[Next tutorial · From raw data to a report](examples/basic-eda.md){ .md-button .md-button--primary }
 
 ## Practice in a notebook
 
