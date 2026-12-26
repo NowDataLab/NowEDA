@@ -15,7 +15,8 @@ Reason:
 ## AI assistance
 
 <!-- Answer Yes or No. -->
-<!-- If AI was used, name the tools and say where they helped. Copy the full model label, including its variant (for example, GPT-6 Sol or GPT-6 Luna). -->
+<!-- If AI was used, name the tools and say where they helped. Copy the full model label, including its variant, such as GPT-6 Sol. -->
+<!-- For multiple variants of the same family, name the family once, as in Models: GPT-6 Luna, Sol. -->
 <!-- If you only see GPT-6, write GPT-6 (variant not shown). If there is no model name, write model not disclosed. -->
 Used AI:
 Tools:

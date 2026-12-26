@@ -15,12 +15,13 @@ For a new feature or behavior change, update the relevant example and docs.
   configuration require an entry. For maintenance-only changes outside the
   package, use `Status: Not needed` and explain why in `Reason:`.
 - **AI assistance** answers `Used AI: Yes` or `Used AI: No`. If you used AI,
-  name the tools and explain their role. Copy the full model label, including
-  its variant, such as `GPT-6 Sol` or `GPT-6 Luna`. You can separate model
-  labels with commas or repeat `Models:` on separate lines. If the tool only
-  displays a base label, write that label followed by `(variant not shown)`.
-  If the tool displays no model at all, write `model not disclosed`. Review
-  and verify the changes you submit.
+  name the tools and explain their role. Include the variant in the model
+  label, as in `Models: GPT-6 Sol`. When several variants share a family,
+  name the family once, as in `Models: GPT-6 Luna, Sol`. You can list other
+  model families on separate `Models:` lines. If the tool only displays a
+  base label, write that label followed by `(variant not shown)`. If the tool
+  displays no model at all, write `model not disclosed`. Review and verify
+  the changes you submit.
 
 CI checks the form and its required fields. Maintainers review the accuracy
 of the changelog, testing summary, and AI disclosure.
