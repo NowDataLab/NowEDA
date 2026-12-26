@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NowEDA Report</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3250;
+    --text: #e2e8f0;
+    --muted: #8892b0;
+    --accent: #7c6af7;
+    --green: #4ade80;
+    --yellow: #facc15;
+    --red: #f87171;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      color-scheme: light;
+      --bg: #f7f5fc;
+      --surface: #fff;
+      --surface2: #f2edf9;
+      --border: #d9cdeb;
+      --text: #211637;
+      --muted: #5c4b77;
+      --accent: #5428a3;
+      --green: #17643a;
+      --yellow: #805400;
+      --red: #a62b42;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  .header { margin-bottom: 36px; border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+  .header h1 { font-size: 28px; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
+  .header .meta { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .header p { margin-top: 8px; }
+  .jump-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; }
+  .jump-links a { color: var(--text); text-underline-offset: 3px; }
+  .scores-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 36px; }
+  .score-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; }
+  .score-card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .score-card .value { font-size: 40px; font-weight: 800; line-height: 1; }
+  .score-card .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 24px; overflow-x: auto; }
+  .section h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .insight-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .insight-item { background: var(--surface2); border-left: 3px solid var(--accent); border-radius: 4px; padding: 10px 14px; font-size: 13px; line-height: 1.5; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+  .tag-id { background: #312e81; color: #a5b4fc; }
+  .tag-cat { background: #164e63; color: #67e8f9; }
+  .tag-num { background: #14532d; color: #86efac; }
+  .tag-text { background: #44403c; color: #d6d3d1; }
+  .tag-dt { background: #4a1d96; color: #c4b5fd; }
+  .tag-unk { background: #2d2d2d; color: #9ca3af; }
+  .pct-bar { background: var(--surface2); border-radius: 4px; height: 6px; width: 100px; display: inline-block; vertical-align: middle; margin-left: 8px; }
+  .pct-fill { display: block; height: 100%; border-radius: 4px; }
+  .range-plot { position: relative; display: block; min-width: 100px; height: 16px; margin: 4px 0; }
+  .range-line { position: absolute; top: 7px; width: 100%; height: 2px; background: var(--muted); }
+  .quartile { position: absolute; top: 3px; height: 10px; background: var(--accent); border-radius: 2px; }
+  .median { position: absolute; top: 0; width: 2px; height: 16px; background: var(--yellow); }
+  .range-labels { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+  .empty { color: var(--muted); font-style: italic; font-size: 13px; }
+  .footer { text-align: center; color: var(--muted); font-size: 11px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border); }
+  @media (max-width: 640px) {
+    .container { padding: 20px 12px; }
+    .section { padding: 16px; }
+    .scores-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>NowEDA Report</h1>
+    <div class="meta">Generated: 2026-12-25 18:27:19</div>
+    <p>4 rows and 3 columns analyzed.</p>
+    <nav class="jump-links" aria-label="Report sections"><a href="#findings">Findings to review</a><a href="#columns">Column schema</a><a href="#missing">Missing values</a><a href="#numeric">Numeric distributions</a><a href="#duplicates">Duplicates</a></nav>
+  </div>
+
+  <section class="section" id="findings">
+    <h2>Findings to review</h2>
+    <ul class='insight-list'><li class="insight-item">1 repeated row (25.0% of rows). Confirm they are duplicate records before removing them.</li><li class="insight-item">'total' is missing in 1 of 4 rows (25.0%). Check why the values are missing before filling or dropping them.</li></ul>
+  </section>
+
+  <div class="scores-grid">
+    <div class="score-card">
+      <div class="label">Data Quality</div>
+      <div class="value" style="color:var(--green)">88</div>
+      <div class="sub">out of 100</div>
+    </div>
+    <div class="score-card">
+      <div class="label">Risk Level</div>
+      <div class="value" style="color:var(--green)">0</div>
+      <div class="sub">0 = no signals detected</div>
+    </div>
+    <div class="score-card">
+      <div class="label">Model Readiness</div>
+      <div class="value" style="color:var(--green)">94</div>
+      <div class="sub">out of 100</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Insights</h2>
+    <ul class='insight-list'><li class="insight-item">Minor missing values in: 'total'.</li><li class="insight-item">1 duplicate row(s) detected (25.0% of data). Confirm they are duplicate records before removing them.</li><li class="insight-item">Data quality score is acceptable (88). Minor issues present.</li><li class="insight-item">No risk signals detected.</li></ul>
+  </div>
+
+  <div class="section">
+  <h2>Score Contributions</h2>
+  <p>Starting values: quality 100, readiness 100, risk 0. Add each contribution below.</p>
+  <table><thead><tr><th>Rule</th><th>Quality</th><th>Readiness</th><th>Risk</th></tr></thead>
+    <tbody><tr><td>Missing-value penalties per column</td><td>-2</td><td>-3</td><td>0</td></tr><tr><td>Duplicate rows and constant columns</td><td>-10</td><td>0</td><td>0</td></tr><tr><td>IQR outliers as a fraction of observed numeric values; observed rate: 0.00%</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Readiness penalty for columns with absolute skewness &gt; 2</td><td>0</td><td>0</td><td>0</td></tr><tr><td>15 risk points per column with PII signals</td><td>0</td><td>0</td><td>0</td></tr><tr><td>10 risk points per column with encoding signals</td><td>0</td><td>0</td><td>0</td></tr><tr><td>3 readiness points deducted per text or unknown column</td><td>0</td><td>-3</td><td>0</td></tr><tr><td>Keep quality and readiness within 0–100</td><td>0</td><td>0</td><td>0</td></tr></tbody>
+  </table>
+</div>
+  <div class="section" id="columns">
+  <h2>Column Schema</h2>
+  <table>
+    <thead><tr><th>Column</th><th>Dtype</th><th>Role</th><th>Unique Values</th><th>Uniqueness</th></tr></thead>
+    <tbody><tr><td>order_id</td><td>int64</td><td><span class="tag tag-num">Numeric</span></td><td>3</td><td>75.00%</td></tr><tr><td>total</td><td>float64</td><td><span class="tag tag-num">Numeric</span></td><td>2</td><td>50.00%</td></tr><tr><td>channel</td><td>object</td><td><span class="tag tag-text">Text</span></td><td>2</td><td>50.00%</td></tr></tbody>
+  </table>
+</div>
+  <div class="section" id="missing">
+  <h2>Missing Values</h2>
+  <table>
+    <thead><tr><th>Column</th><th>Missing %</th></tr></thead>
+    <tbody><tr><td>total</td><td>25.0% <span class="pct-bar"><span class="pct-fill" style="width:25%;background:#facc15"></span></span></td></tr><tr><td>order_id</td><td>0.0% <span class="pct-bar"><span class="pct-fill" style="width:0%;background:#4ade80"></span></span></td></tr><tr><td>channel</td><td>0.0% <span class="pct-bar"><span class="pct-fill" style="width:0%;background:#4ade80"></span></span></td></tr></tbody>
+  </table>
+</div>
+  <section class="section" id="numeric">
+  <h2>Numeric Distributions</h2>
+  <p>The purple box shows the middle half of the values. The yellow line marks the median.</p>
+  <table>
+    <thead><tr><th>Column</th><th>Observed</th><th>25%</th><th>Median</th><th>75%</th><th>Range</th></tr></thead>
+    <tbody><tr><td>order_id</td><td>4</td><td>101.75</td><td>102</td><td>102.25</td><td><span class="range-plot" aria-hidden="true"><span class="range-line"></span><span class="quartile" style="left:37.50%;width:25.00%"></span><span class="median" style="left:50.00%"></span></span><span class="range-labels"><span>Min 101</span><span>Max 103</span></span></td></tr><tr><td>total</td><td>3</td><td>21.5</td><td>25</td><td>25</td><td><span class="range-plot" aria-hidden="true"><span class="range-line"></span><span class="quartile" style="left:50.00%;width:50.00%"></span><span class="median" style="left:100.00%"></span></span><span class="range-labels"><span>Min 18</span><span>Max 25</span></span></td></tr></tbody>
+  </table>
+</section>
+  <div class="section" id="duplicates">
+  <h2>Duplicates &amp; Constants</h2>
+  <table>
+    <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Duplicate rows</td><td>1 (25.0%)</td></tr>
+      <tr><td>Constant columns</td><td>None</td></tr>
+    </tbody>
+  </table>
+</div>
+
+
+
+
+  <div class="footer">
+    Built with <strong>NowEDA</strong> — Automated EDA Framework
+  </div>
+
+</div>
+</body>
+</html>

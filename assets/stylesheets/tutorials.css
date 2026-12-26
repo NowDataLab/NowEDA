@@ -1,0 +1,228 @@
+[data-md-color-scheme="default"] .md-logo img[src$="#only-dark"],
+[data-md-color-scheme="slate"] .md-logo img[src$="#only-light"] {
+  display: none;
+}
+
+.ndl-tutorial {
+  --ndl-ink: #211637;
+  --ndl-muted: #5c4b77;
+  --ndl-link: #5428a3;
+  --ndl-outline: #d5c7ef;
+  --ndl-surface: #fbf8ff;
+  --ndl-hover: #f2eaff;
+  --ndl-hero-start: #faf5ff;
+  --ndl-hero-end: #e9dafc;
+  --ndl-hero-text: #422e60;
+  --ndl-hero-heading: #261140;
+  --ndl-hero-link: #5428a3;
+  --ndl-hero-grid: #7650a332;
+  --md-code-bg-color: #f4eefb;
+  --md-typeset-a-color: var(--ndl-link);
+  color: var(--ndl-ink);
+}
+
+[data-md-color-scheme="slate"] .ndl-tutorial {
+  --ndl-ink: #f2ebff;
+  --ndl-muted: #c5b8df;
+  --ndl-link: #cbb0ff;
+  --ndl-outline: #665187;
+  --ndl-surface: #241b35;
+  --ndl-hover: #302044;
+  --ndl-hero-start: #1c0c3b;
+  --ndl-hero-end: #32165b;
+  --ndl-hero-text: #e9dfff;
+  --ndl-hero-heading: #fff;
+  --ndl-hero-link: #ddc8ff;
+  --ndl-hero-grid: #c3a5ff38;
+  --md-code-bg-color: #231a32;
+}
+
+.ndl-tutorial .ndl-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1.25rem, 4vw, 2.45rem);
+  border: 1px solid #9670db;
+  border-radius: 1.05rem;
+  background: linear-gradient(120deg, var(--ndl-hero-start) 30%, var(--ndl-hero-end));
+  color: var(--ndl-hero-text);
+}
+
+.ndl-hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 48%;
+  background:
+    linear-gradient(90deg, transparent 95%, var(--ndl-hero-grid) 95%) 0 0 / 1.6rem 1.6rem,
+    linear-gradient(transparent 95%, var(--ndl-hero-grid) 95%) 0 0 / 1.6rem 1.6rem;
+  content: "";
+  mask-image: linear-gradient(90deg, transparent, #000 85%);
+  pointer-events: none;
+}
+
+.ndl-tutorial .ndl-brand p {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin: 0 0 1.05rem;
+}
+
+.ndl-brand img {
+  flex: 0 0 auto;
+  border-radius: .45rem;
+}
+
+.ndl-tutorial .ndl-brand a {
+  font-weight: 700;
+}
+
+.ndl-tutorial .ndl-hero a {
+  color: var(--ndl-hero-link);
+}
+
+.ndl-tutorial .ndl-hero a:hover {
+  color: var(--ndl-hero-heading);
+}
+
+.ndl-tutorial .ndl-hero h1 {
+  margin: 0 0 .55rem;
+  color: var(--ndl-hero-heading);
+  font-size: clamp(1.85rem, 4vw, 2.9rem);
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1.08;
+}
+
+.ndl-tutorial .ndl-hero > p:last-child {
+  max-width: 38rem;
+  margin: 0;
+  font-size: .9rem;
+  line-height: 1.55;
+}
+
+.ndl-tutorial .ndl-lesson-hero {
+  padding-block: clamp(1.1rem, 3vw, 1.75rem);
+}
+
+.ndl-tutorial .ndl-back {
+  display: inline-block;
+  margin-bottom: .5rem;
+  font-size: .72rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.ndl-tutorial .ndl-lesson-hero > p:first-child {
+  margin: 0;
+}
+
+.ndl-tutorial .ndl-lesson-hero h1 {
+  font-size: clamp(1.65rem, 3.5vw, 2.2rem);
+}
+
+.ndl-tutorial .ndl-tutorial-cards > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.25rem), 1fr));
+  gap: .85rem;
+  margin: .95rem 0;
+  list-style: none;
+}
+
+.ndl-tutorial .ndl-tutorial-cards > ul > li {
+  position: relative;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--ndl-outline);
+  border-radius: .8rem;
+  background: var(--ndl-surface);
+  color: var(--ndl-muted);
+  transition: background .15s, border-color .15s;
+}
+
+.ndl-tutorial .ndl-tutorial-cards > ul > li:hover,
+.ndl-tutorial .ndl-tutorial-cards > ul > li:focus-within {
+  border-color: var(--ndl-link);
+  background: var(--ndl-hover);
+  box-shadow: none;
+}
+
+.ndl-tutorial .ndl-card-title {
+  display: inline-block;
+  padding-right: .85rem;
+  color: var(--ndl-ink);
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.ndl-card-title::before {
+  position: absolute;
+  top: 1.3rem;
+  right: 1.05rem;
+  width: .42rem;
+  height: .42rem;
+  border-top: .1rem solid var(--ndl-link);
+  border-right: .1rem solid var(--ndl-link);
+  content: "";
+  transform: rotate(45deg);
+}
+
+.ndl-card-title::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.ndl-tutorial a:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: .2rem;
+}
+
+.ndl-tutorial h2 {
+  margin-top: 1.65rem;
+  padding-left: .6rem;
+  border-left: .16rem solid var(--ndl-link);
+  color: var(--ndl-ink);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.ndl-tutorial pre,
+.ndl-tutorial .ndl-chart {
+  border: 1px solid var(--ndl-outline);
+  border-radius: .55rem;
+}
+
+.ndl-tutorial .ndl-chart {
+  display: block;
+}
+
+.ndl-tutorial .language-text pre > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ndl-tutorial .md-button--primary,
+.ndl-tutorial .ndl-next {
+  display: inline-block;
+  padding: .5rem .8rem;
+  border: 1px solid var(--ndl-outline);
+  border-radius: .4rem;
+  background: var(--ndl-surface);
+  color: var(--ndl-link);
+  font-weight: 700;
+}
+
+.ndl-tutorial .md-button--primary:hover,
+.ndl-tutorial .ndl-next:hover {
+  border-color: var(--ndl-link);
+  background: var(--ndl-hover);
+  color: var(--ndl-link);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ndl-tutorial .ndl-tutorial-cards > ul > li {
+    transition: none;
+  }
+}
