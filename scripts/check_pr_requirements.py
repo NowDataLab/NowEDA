@@ -53,7 +53,8 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog)
     else:
         errors.append("Set Changelog status to Added or Not needed.")
 
-    ai = fields(content.get("ai assistance", ""))
+    disclosure = content.get("ai assistance", "")
+    ai = fields(disclosure)
     used_ai = ai.get("used ai", "").lower()
     if used_ai not in {"yes", "no"}:
         errors.append("Answer Yes or No in the Used AI field.")
@@ -61,8 +62,14 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog)
         blank_answers = {"", "none", "n/a", "na"}
         if ai.get("tools", "").lower() in blank_answers:
             errors.append("Name the AI tools used in the Tools field.")
-        if ai.get("models", "").lower() in blank_answers:
+        model_lines = re.findall(r"^Models:[ \t]*([^\n]*)$", disclosure, re.I | re.M)
+        models = {
+            label.strip().lower() for line in model_lines for label in re.split(r"[,;]", line)
+        } - blank_answers
+        if not models:
             errors.append("Name the AI models used. If a model was hidden, write model not disclosed.")
+        elif "gpt-6" in models:
+            errors.append("Use the full GPT-6 label, such as GPT-6 Sol, or write GPT-6 (variant not shown).")
         if ai.get("scope", "").lower() in blank_answers:
             errors.append("Describe what the AI tools helped with in the Scope field.")
 

@@ -65,6 +65,18 @@ def test_ai_use_requires_tools_model_and_scope():
     assert check(body + "Tools: Example assistant\nModels: Model not disclosed\nScope: Review\n") == []
 
 
+@pytest.mark.parametrize("models", ["GPT-6 Sol", "GPT-6 Luna", "GPT-6 (variant not shown)", "GPT-6 Luna, Claude Sonnet"])
+def test_accepts_full_model_labels_and_explicit_unknown_variants(models):
+    body = BODY.replace("Used AI: No", "Used AI: Yes")
+    assert check(body + f"Tools: Example assistant\nModels: {models}\nScope: Review\n") == []
+
+
+def test_bare_gpt6_label_requires_variant_even_with_repeated_model_fields():
+    body = BODY.replace("Used AI: No", "Used AI: Yes")
+    body += "Tools: Example assistant\nModels: GPT-6\nModels: GPT-6 Sol\nScope: Review\n"
+    assert check(body) == ["Use the full GPT-6 label, such as GPT-6 Sol, or write GPT-6 (variant not shown)."]
+
+
 @pytest.mark.parametrize("answer", ["", "Maybe", "Sometimes"])
 def test_ai_use_requires_yes_or_no(answer):
     assert check(BODY.replace("Used AI: No", f"Used AI: {answer}")) == [
