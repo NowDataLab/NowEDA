@@ -1,0 +1,82 @@
+name: Bug report
+description: Report an error, an unexpected result, or a broken example in NowEDA.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A short example helps us reproduce the problem. Please use synthetic
+        rows or a public dataset, and remove personal information, credentials,
+        and private paths from any code, logs, or screenshots you share.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did you run into the problem?
+      options:
+        - Installation or import
+        - Reading files or large mode
+        - Statistics or data comparison
+        - Charts
+        - Model guidance
+        - Reports or command line
+        - Docs, tutorials, or playground notebooks
+        - Something else
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What did you expect, and what happened?
+      description: Tell us what you were trying to do and what you saw instead.
+      placeholder: |
+        I expected the report to show one missing value in the total column.
+        The report showed zero missing values.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we reproduce it?
+      description: |
+        Paste the smallest script, notebook cell, command, or steps that show
+        the issue. For a file, include its format and a few representative
+        synthetic rows. For large mode, include the approximate size and any
+        sample settings you used. For a docs issue, include the page and step.
+      placeholder: |
+        I opened a CSV with read_eda() and ran df.stats_eda().
+        The CSV contains these rows:
+        order_id,total
+        101,18
+        102,
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: |
+        If available, share your OS, Python, pandas, and NowEDA versions.
+        Run `python --version` and `python -m pip show noweda pandas` in the
+        environment where you hit the problem. Copy the version numbers.
+        Tell us whether you installed with pip, from GitHub, or another way.
+      placeholder: |
+        OS: Windows 11
+        Python: 3.11
+        NowEDA: 0.3.2
+        pandas: 2.3
+        Ran in: VS Code notebook
+        Installed with: pip
+
+  - type: textarea
+    id: error-output
+    attributes:
+      label: Error message or traceback
+      description: Paste the relevant error text if you saw one. A traceback is the list of calls printed before a Python error.
+      render: text
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Anything else that might help?
+      description: Add a screenshot, say how often it happens, or share a workaround you found.
