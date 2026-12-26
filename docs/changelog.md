@@ -16,6 +16,9 @@ All notable changes to NowEDA are documented here.
   guidance, and an HTML report.
 - Pull request CI checks the installed wheel on Windows, including the CLI,
   the beginner notebook workflow, and the exported HTML in Chrome.
+- Pull request CI checks the description, changelog, and AI disclosure, and
+  reruns when the PR changes. Windows and macOS CI also run the beginner
+  playground using the installed wheel.
 - The GitHub bug report form guides users through sharing a reproducible example.
 
 ---

@@ -2,12 +2,43 @@ name: Test and build
 
 on:
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - edited
+      - ready_for_review
+      - converted_to_draft
+      - labeled
+      - unlabeled
+      - assigned
+      - unassigned
+      - review_requested
+      - review_request_removed
   workflow_call:
 
 permissions:
   contents: read
 
+concurrency:
+  group: noweda-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  pr-requirements:
+    name: PR description and changelog
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python scripts/check_pr_requirements.py
+
   test:
     runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
     strategy:
@@ -212,6 +243,31 @@ jobs:
           $driver = Join-Path $env:CHROMEWEBDRIVER 'chromedriver.exe'
           & $python $script --chrome-driver $driver
 
+  macos-smoke:
+    name: macOS wheel and notebook smoke test
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: ${{ runner.temp }}/noweda-distributions
+      - name: Install and test the built wheel outside the source tree
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv noweda-smoke-venv
+          python_exe="$RUNNER_TEMP/noweda-smoke-venv/bin/python"
+          "$python_exe" -m pip install "$RUNNER_TEMP"/noweda-distributions/*.whl ipykernel nbclient
+          "$python_exe" -m pip check
+          "$python_exe" "$GITHUB_WORKSPACE/scripts/check_installed_workflow.py"
+
   dependency-review:
     name: PR dependency review
     if: github.event_name == 'pull_request'
@@ -224,17 +280,21 @@ jobs:
   pr-check:
     name: PR CI
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [test, build, windows-smoke, dependency-review]
+    needs: [pr-requirements, test, build, windows-smoke, macos-smoke, dependency-review]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs passed
         env:
+          REQUIREMENTS_RESULT: ${{ needs.pr-requirements.result }}
           TEST_RESULT: ${{ needs.test.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           WINDOWS_RESULT: ${{ needs.windows-smoke.result }}
+          MACOS_RESULT: ${{ needs.macos-smoke.result }}
           DEPENDENCY_RESULT: ${{ needs.dependency-review.result }}
         run: |
-          if [ "$TEST_RESULT" != success ] || [ "$BUILD_RESULT" != success ] || [ "$WINDOWS_RESULT" != success ] || [ "$DEPENDENCY_RESULT" != success ]; then
-            echo "::error::Tests, package build, Windows smoke test, and dependency review must all pass."
-            exit 1
-          fi
+          for job in REQUIREMENTS_RESULT TEST_RESULT BUILD_RESULT WINDOWS_RESULT MACOS_RESULT DEPENDENCY_RESULT; do
+            if [ "${!job}" != success ]; then
+              echo "::error::$job finished with ${!job}. See the job log for details."
+              exit 1
+            fi
+          done

@@ -56,35 +56,44 @@ def check_cli(folder):
             assert report["large_mode"]["sample_rows"] == 5
 
 
-def check_notebook(repository, folder):
-    shutil.copyfile(repository / "examples/customers.csv", folder / "customers.csv")
-    tutorial = (repository / "docs/examples/basic-eda.md").read_text(encoding="utf-8")
-    examples = re.findall(r"^```python\n(.*?)^```", tutorial, re.M | re.S)
-    assert examples, "Could not find runnable examples in the beginner tutorial"
-
+def run_chart_notebook(notebook, manager, folder):
     setup = nbformat.v4.new_code_cell(
         "%matplotlib inline\n"
         "import os, sys\n"
         f"assert os.path.samefile(sys.executable, {sys.executable!r})"
     )
+    notebook.cells.insert(0, setup)
+    client = NotebookClient(notebook, km=manager, timeout=90,
+                            resources={"metadata": {"path": str(folder)}})
+    client.execute(cleanup_kc=True)
+    chart_count = sum("image/png" in output.get("data", {})
+                      for cell in notebook.cells for output in cell.get("outputs", []))
+    assert chart_count >= 2, f"Expected two inline charts, got {chart_count}"
+
+
+def check_notebooks(repository, folder):
+    sample = repository / "examples/customers.csv"
+    shutil.copyfile(sample, folder / "customers.csv")
+    tutorial = (repository / "docs/examples/basic-eda.md").read_text(encoding="utf-8")
+    examples = re.findall(r"^```python\n(.*?)^```", tutorial, re.M | re.S)
+    assert examples, "Could not find runnable examples in the beginner tutorial"
     notebook = nbformat.v4.new_notebook(
-        cells=[setup, *(nbformat.v4.new_code_cell(example) for example in examples)]
+        cells=[nbformat.v4.new_code_cell(example) for example in examples]
     )
     kernel_name = "noweda-wheel-smoke"
     kernel_path = Path(install(prefix=str(folder / "kernel"), kernel_name=kernel_name))
     specs = KernelSpecManager(kernel_dirs=[str(kernel_path.parent)])
     manager = KernelManager(kernel_name=kernel_name, kernel_spec_manager=specs)
-    client = NotebookClient(notebook, km=manager, timeout=90,
-                            resources={"metadata": {"path": str(folder)}})
-    client.execute(cleanup_kc=True)
-
-    chart_count = sum(
-        "image/png" in output.get("data", {})
-        for cell in notebook.cells for output in cell.outputs
-    )
-    assert chart_count >= 2, f"Expected the tutorial's two inline charts, got {chart_count}"
+    run_chart_notebook(notebook, manager, folder)
     html = (folder / "customer-review.html").read_text(encoding="utf-8")
     assert "4,975 rows and 5 columns analyzed" in html
+
+    (folder / "examples").mkdir()
+    shutil.copyfile(sample, folder / "examples/customers.csv")
+    notebook = nbformat.read(repository / "playground.ipynb", as_version=4)
+    manager = KernelManager(kernel_name=kernel_name, kernel_spec_manager=specs)
+    run_chart_notebook(notebook, manager, folder)
+    print("Passed the beginner playground from the built wheel.")
 
 
 def check_browser(chrome_driver, report):
@@ -114,7 +123,7 @@ def main():
         folder = Path(directory)
         check_cli(folder)
         print("Passed CSV and Excel, Unicode paths, redirected CLI output, and report exports.")
-        check_notebook(repository, folder)
+        check_notebooks(repository, folder)
         print("Passed all tutorial cells, inline chart rendering, and HTML export.")
         if args.chrome_driver is not None:
             check_browser(args.chrome_driver, folder / "customer-review.html")

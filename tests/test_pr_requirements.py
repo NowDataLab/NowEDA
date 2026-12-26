@@ -1,0 +1,70 @@
+from pathlib import Path
+
+import pytest
+
+from scripts.check_pr_requirements import check_requirements
+
+
+BASE_CHANGELOG = "# Changelog\n\n## Unreleased\n\n- Existing note.\n\n## [0.3.2]\n\n- Published note.\n"
+BODY = """## Summary
+
+Clarify the report output.
+
+## Testing
+
+Verified the example in CI.
+
+## Changelog
+
+Status: Not needed
+Reason: Fixes a spelling error in the guide.
+
+## AI assistance
+
+Level: None
+"""
+
+
+def check(body=BODY, paths=("docs/quickstart.md",), changelog=BASE_CHANGELOG):
+    return check_requirements(body, paths, BASE_CHANGELOG, changelog)
+
+
+def test_documentation_only_pr_can_explain_why_it_needs_no_changelog():
+    assert check() == []
+    assert check(BODY.replace("Fixes a spelling error in the guide.", "")) == [
+        "Explain why the changelog entry is not needed."
+    ]
+
+
+@pytest.mark.parametrize("path", ["noweda/io.py", "pyproject.toml", "setup.py", "MANIFEST.in"])
+def test_package_changes_require_an_unreleased_entry(path):
+    assert "Package changes require" in check(paths=(path,))[0]
+
+
+def test_changelog_check_requires_a_new_unreleased_bullet():
+    body = BODY.replace("Status: Not needed", "Status: Added")
+    paths = ("noweda/io.py", "docs/changelog.md")
+    assert check(body, paths, BASE_CHANGELOG.replace("- Published note.", "- Updated note."))
+    assert check(body, paths, BASE_CHANGELOG.replace("- Existing note.", "- Existing note.  "))
+    updated = BASE_CHANGELOG.replace("- Existing note.", "- Existing note.\n- Fix CSV loading.")
+    assert check(body, paths, updated) == []
+
+
+def test_template_hints_alone_do_not_pass_the_check():
+    template = Path(__file__).resolve().parents[1] / ".github/PULL_REQUEST_TEMPLATE.md"
+    errors = check(template.read_text(encoding="utf-8"))
+    assert len(errors) == 4
+    assert "Fill in the Summary section of the PR description." in errors
+    assert "Fill in the Testing section of the PR description." in errors
+
+
+@pytest.mark.parametrize("level", ["Review only", "Assisted", "Substantial"])
+def test_ai_use_requires_tools_model_and_scope(level):
+    body = BODY.replace("Level: None", f"Level: {level}")
+    assert len(check(body)) == 3
+    assert len(check(body + "Tools: Example assistant\nModels: N/A\nScope: Review\n")) == 1
+    assert check(body + "Tools: Example assistant\nModels: Model not disclosed\nScope: Review\n") == []
+
+
+def test_ai_level_must_be_explicit():
+    assert "Set AI assistance level" in check(BODY.replace("Level: None", "Level: Some help"))[0]
