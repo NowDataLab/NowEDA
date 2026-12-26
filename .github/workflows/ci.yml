@@ -171,7 +171,7 @@ jobs:
         with:
           name: distributions
           path: ${{ runner.temp }}/noweda-distributions
-      - name: Install and test the built wheel outside the source tree
+      - name: Measure a clean NowEDA installation
         shell: pwsh
         working-directory: ${{ runner.temp }}
         run: |
@@ -181,7 +181,32 @@ jobs:
           python -m venv noweda-smoke-venv
           $python = Join-Path $PWD 'noweda-smoke-venv/Scripts/python.exe'
           $wheel = $wheels[0].FullName
-          & $python -m pip install $wheel ipykernel nbclient selenium
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & $python -m pip install --disable-pip-version-check --no-cache-dir $wheel
+          $timer.Stop()
+          & $python -m pip check
+          $installed = Get-ChildItem -LiteralPath 'noweda-smoke-venv' -Recurse -File -Force |
+            Measure-Object -Property Length -Sum
+          $sparkPath = 'noweda-smoke-venv/Lib/site-packages/pyspark'
+          $sparkBytes = 0
+          if (Test-Path -LiteralPath $sparkPath) {
+            $spark = Get-ChildItem -LiteralPath $sparkPath -Recurse -File -Force |
+              Measure-Object -Property Length -Sum
+            $sparkBytes = $spark.Sum
+          }
+          $measurements = [ordered]@{
+            pip_seconds = [math]::Round($timer.Elapsed.TotalSeconds, 2)
+            environment_bytes = [long]$installed.Sum
+            pyspark_bytes = [long]$sparkBytes
+          }
+          Write-Output ('Standard install measurements: ' + ($measurements | ConvertTo-Json -Compress))
+      - name: Run the CLI, Jupyter, and Chrome checks
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $python = Join-Path $PWD 'noweda-smoke-venv/Scripts/python.exe'
+          & $python -m pip install ipykernel nbclient selenium
           & $python -m pip check
           $script = Join-Path $env:GITHUB_WORKSPACE 'scripts/check_installed_workflow.py'
           $driver = Join-Path $env:CHROMEWEBDRIVER 'chromedriver.exe'
