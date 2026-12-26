@@ -10,7 +10,6 @@ import subprocess
 
 CHANGELOG = "docs/changelog.md"
 PACKAGE_FILES = {"pyproject.toml", "setup.py", "MANIFEST.in"}
-AI_LEVELS = {"none", "review only", "assisted", "substantial"}
 
 
 def sections(body):
@@ -55,10 +54,10 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog)
         errors.append("Set Changelog status to Added or Not needed.")
 
     ai = fields(content.get("ai assistance", ""))
-    level = ai.get("level", "").lower()
-    if level not in AI_LEVELS:
-        errors.append("Set AI assistance level to None, Review only, Assisted, or Substantial.")
-    elif level != "none":
+    used_ai = ai.get("used ai", "").lower()
+    if used_ai not in {"yes", "no"}:
+        errors.append("Answer Yes or No in the Used AI field.")
+    elif used_ai == "yes":
         blank_answers = {"", "none", "n/a", "na"}
         if ai.get("tools", "").lower() in blank_answers:
             errors.append("Name the AI tools used in the Tools field.")

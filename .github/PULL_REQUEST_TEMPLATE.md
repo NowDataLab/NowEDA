@@ -14,10 +14,9 @@ Reason:
 
 ## AI assistance
 
-<!-- Use one level: None, Review only, Assisted, or Substantial. -->
-<!-- Review only means feedback or suggestions you implemented yourself. Assisted means you kept some generated code, tests, or text. Substantial means AI drafted or implemented most of the change. -->
+<!-- Answer Yes or No. -->
 <!-- If AI was used, name the tools and models and say where they helped. If a tool does not show its model, write model not disclosed. -->
-Level:
+Used AI:
 Tools:
 Models:
 Scope:

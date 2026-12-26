@@ -14,17 +14,10 @@ For a new feature or behavior change, update the relevant example and docs.
   [docs/changelog.md](docs/changelog.md). Changes to `noweda/` or package
   configuration require an entry. For maintenance-only changes outside the
   package, use `Status: Not needed` and explain why in `Reason:`.
-- **AI assistance** records the highest level that applies. If you used AI,
+- **AI assistance** answers `Used AI: Yes` or `Used AI: No`. If you used AI,
   name the tools and models, and explain their role. Write `model not disclosed`
-  when the tool does not provide a model name. Review and verify the changes
+  when a tool does not provide a model name. Review and verify the changes
   you submit.
-
-| AI assistance level | When to select it |
-| --- | --- |
-| `None` | You used no AI assistance for the PR. |
-| `Review only` | You used AI for feedback or suggestions and wrote the changes yourself. |
-| `Assisted` | You kept some AI-generated code, tests, or text. |
-| `Substantial` | AI drafted or implemented most of the change. |
 
 CI checks the form and its required fields. Maintainers review the accuracy
 of the changelog, testing summary, and AI disclosure.

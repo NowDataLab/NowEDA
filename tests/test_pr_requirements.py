@@ -21,7 +21,7 @@ Reason: Fixes a spelling error in the guide.
 
 ## AI assistance
 
-Level: None
+Used AI: No
 """
 
 
@@ -58,13 +58,15 @@ def test_template_hints_alone_do_not_pass_the_check():
     assert "Fill in the Testing section of the PR description." in errors
 
 
-@pytest.mark.parametrize("level", ["Review only", "Assisted", "Substantial"])
-def test_ai_use_requires_tools_model_and_scope(level):
-    body = BODY.replace("Level: None", f"Level: {level}")
+def test_ai_use_requires_tools_model_and_scope():
+    body = BODY.replace("Used AI: No", "Used AI: Yes")
     assert len(check(body)) == 3
     assert len(check(body + "Tools: Example assistant\nModels: N/A\nScope: Review\n")) == 1
     assert check(body + "Tools: Example assistant\nModels: Model not disclosed\nScope: Review\n") == []
 
 
-def test_ai_level_must_be_explicit():
-    assert "Set AI assistance level" in check(BODY.replace("Level: None", "Level: Some help"))[0]
+@pytest.mark.parametrize("answer", ["", "Maybe", "Sometimes"])
+def test_ai_use_requires_yes_or_no(answer):
+    assert check(BODY.replace("Used AI: No", f"Used AI: {answer}")) == [
+        "Answer Yes or No in the Used AI field."
+    ]
