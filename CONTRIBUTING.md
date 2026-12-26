@@ -48,3 +48,16 @@ the older run for that PR. The required checks cover the Linux test matrix,
 the package and documentation build, dependency review, and the installed
 wheel on Windows and macOS. Both wheel checks execute the beginner playground
 notebook and the full tutorial.
+
+## Repository health issues
+
+The [Repository health workflow](.github/workflows/repository-health.yml)
+runs daily. It checks the published docs, tutorials, charts, and sample data,
+and installs the PyPI package in a fresh environment to test HTML and JSON
+exports. It audits the installed dependencies for published advisories. The
+Monday run also tests and builds `main`.
+
+The workflow opens a `[Repo health]` issue for each failed check or public
+advisory. An open issue covers repeat findings until it is closed. Issues link
+to the run and, when available, the public advisory and fixed versions. To run
+the checks manually, open **Actions → Repository health → Run workflow**.

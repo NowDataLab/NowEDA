@@ -3,6 +3,7 @@ name: Repository health
 on:
   schedule:
     - cron: '23 14 * * 1'
+    - cron: '23 14 * * 0,2-6'
   workflow_dispatch:
 
 permissions:
@@ -15,17 +16,25 @@ concurrency:
 jobs:
   ci:
     name: Test and build main
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 14 * * 1'
     uses: ./.github/workflows/ci.yml
 
   pypi:
     name: Smoke-test the published PyPI package
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      smoke: ${{ steps.smoke.outcome }}
+      advisories: ${{ steps.audit.outputs.advisories }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Install and try NowEDA in a clean environment
+        id: smoke
         working-directory: ${{ runner.temp }}
         env:
           MPLBACKEND: Agg
@@ -34,73 +43,78 @@ jobs:
           source smoke-venv/bin/activate
           python -m pip install --disable-pip-version-check noweda
           python -m pip check
-          noweda --help > /dev/null
+          printf 'amount,category\n10,A\n20,B\n20,B\n' > health-check.csv
+          noweda health-check.csv --html health-check.html --json health-check.json
           python - <<'PY'
+          import json
           from pathlib import Path
 
-          from noweda import read_eda
-
-          path = Path("health-check.csv")
-          path.write_text("amount,category\n10,A\n20,B\n20,B\n", encoding="utf-8")
-          df = read_eda(path)
-          assert df.shape == (3, 2)
-          assert df.report_eda()["results"]["duplicates"]["duplicate_rows"] == 1
+          report = json.loads(Path("health-check.json").read_text(encoding="utf-8"))
+          assert report["dimensions"] == {"rows": 3, "columns": 2}
+          assert report["results"]["duplicates"]["duplicate_rows"] == 1
+          assert "Findings to review" in Path("health-check.html").read_text(encoding="utf-8")
           PY
+      - name: Audit the installed package's dependencies
+        id: audit
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv audit-venv
+          audit_python=audit-venv/bin/python
+          "$audit_python" -m pip install --disable-pip-version-check pip-audit
+          packages=$(smoke-venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          status=0
+          "$audit_python" -m pip_audit --strict --path "$packages" --format json \
+            --desc off --progress-spinner off --output noweda-audit.json || status=$?
+          advisories=$(python "$GITHUB_WORKSPACE/scripts/repository_health.py" audit noweda-audit.json "$status")
+          printf 'advisories=%s\n' "$advisories" >> "$GITHUB_OUTPUT"
 
   docs:
     name: Check the published docs
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Fetch the docs homepage
+      - name: Check public docs, tutorials, and sample data
         run: |
-          curl --fail --silent --show-error --location --retry 2 --retry-all-errors \
-            --retry-delay 5 --max-time 20 --output /dev/null https://nowdatalab.github.io/NowEDA/
+          site=https://nowdatalab.github.io/NowEDA
+          failed=0
+          for url in "$site/" "$site/quickstart/" "$site/tutorials/" \
+            "$site/examples/basic-eda/" "$site/api-reference/" \
+            "$site/assets/churn-chart-light.png" "$site/assets/churn-chart-dark.png" \
+            https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv; do
+            echo "Checking $url"
+            if ! curl --fail --silent --show-error --location --retry 2 --retry-all-errors \
+              --retry-delay 2 --max-time 8 --output /dev/null "$url"; then
+              echo "::error::Could not load $url"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   report:
-    name: Report failed checks
+    name: Open issues for repository health findings
     if: >-
       ${{ !cancelled() && github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main'
-          && (needs.ci.result == 'failure' || needs.pypi.result == 'failure' || needs.docs.result == 'failure') }}
+          && (needs.ci.result == 'failure' || needs.pypi.result == 'failure' || needs.docs.result == 'failure'
+              || (needs.pypi.outputs.advisories != '' && needs.pypi.outputs.advisories != '[]')) }}
     needs: [ci, pypi, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       issues: write
     steps:
-      - name: Open one issue per failing check
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Open one issue per new finding
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RESULT: ${{ needs.ci.result }}
           PYPI_RESULT: ${{ needs.pypi.result }}
+          SMOKE_RESULT: ${{ needs.pypi.outputs.smoke }}
           DOCS_RESULT: ${{ needs.docs.result }}
-        run: |
-          open_issues=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
-            --jq '.[] | select(.pull_request == null and .user.login == "github-actions[bot]") | .title')
-          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
-          body_file="$RUNNER_TEMP/repository-health-issue.md"
-
-          report_failure() {
-            local result="$1"
-            local title="[Repo health] $2"
-            if [[ "$result" != failure ]]; then
-              return
-            fi
-            if grep -Fxq -- "$title" <<< "$open_issues"; then
-              printf 'An open issue already tracks %s\n' "$title"
-              return
-            fi
-            cat > "$body_file" <<EOF
-          An automated repository health check failed on commit `$GITHUB_SHA`.
-
-          [View the workflow run and failing step]($run_url).
-
-          Close this issue after a successful run confirms the fix.
-          EOF
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body_file"
-          }
-
-          report_failure "$CI_RESULT" "Main branch tests or build failed"
-          report_failure "$PYPI_RESULT" "Published PyPI package failed its smoke test"
-          report_failure "$DOCS_RESULT" "Published documentation is unreachable"
+          ADVISORIES: ${{ needs.pypi.outputs.advisories }}
+        run: python scripts/repository_health.py report
