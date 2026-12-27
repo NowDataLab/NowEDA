@@ -8,7 +8,7 @@
 
 ## Changelog
 
-<!-- Use Added for an entry under Unreleased in docs/changelog.md. Changes under noweda/ or to package configuration require an entry. For a docs, tests, or maintenance-only PR, use Not needed and give a reason. -->
+<!-- Use Added for an entry under Unreleased or under the new package version for a release. Changes under noweda/ or to package configuration require an entry in docs/changelog.md. For a docs, tests, or maintenance-only PR, use Not needed and give a reason. -->
 Status:
 Reason:
 

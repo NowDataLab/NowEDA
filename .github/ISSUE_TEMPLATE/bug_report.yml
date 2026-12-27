@@ -63,7 +63,7 @@ body:
       placeholder: |
         OS: Windows 11
         Python: 3.11
-        NowEDA: 0.3.2
+        NowEDA: 0.3.3
         pandas: 2.3
         Ran in: VS Code notebook
         Installed with: pip

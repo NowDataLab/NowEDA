@@ -5,17 +5,28 @@
 </picture>
 
 [![PyPI version](https://img.shields.io/pypi/v/noweda?cacheSeconds=300)](https://pypi.org/project/noweda/)
+[![Python 3.8 - 3.13](https://img.shields.io/badge/python-3.8%20--%203.13-blue)](https://nowdatalab.github.io/NowEDA/installation/)
+[![MIT license](https://img.shields.io/pypi/l/noweda)](https://github.com/NowDataLab/NowEDA/blob/main/LICENSE)
 
 # NowEDA — Automated Exploratory Data Analysis for Python and pandas
 
-NowEDA gives you a first review of a pandas DataFrame. See missing values,
-duplicate rows, and unusual columns with the findings that need your attention
-at the top. Use the same DataFrame to check a cleanup, explore a prediction
-target, or share a report.
+NowEDA automates the first review of a pandas DataFrame and puts the findings
+that need your attention at the top.
 
 [Preview a customer churn data review](https://nowdatalab.github.io/NowEDA/tutorials/assets/customers-report.html) ·
+[Beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) ·
 [Tutorials](https://nowdatalab.github.io/NowEDA/tutorials/) ·
 [Documentation](https://nowdatalab.github.io/NowEDA/)
+
+## What NowEDA does
+
+| When you need to | What NowEDA gives you |
+| --- | --- |
+| **Understand a new dataset** | Column types, summary statistics, and prioritized checks for missing values, duplicates, outliers, and possible personal information. |
+| **Check a cleanup** | A before-and-after comparison of missing values, duplicate counts, column types, and distributions with `df.compare_eda(cleaned_df)`. |
+| **Explore a prediction question** | Charts for your chosen target, model diagnostics where the data supports them, and guidance on which models to test. |
+| **Share or automate a review** | A self-contained HTML report to share, JSON for scripts, and pandas tables for notebooks. |
+| **Work with a large file** | [Large mode](https://nowdatalab.github.io/NowEDA/user-guide/reading-data/) analyzes a sample while keeping the source file on disk and shows how many rows were used. |
 
 ## Quick start
 
@@ -145,19 +156,17 @@ noweda your-file.csv --html report.html --json report.json
 
 | Task | How | What you get |
 | --- | --- | --- |
-| Check a cleanup | `df.compare_eda(cleaned_df)` | Before-and-after counts for missing values and duplicate rows, plus changes in types and distributions. |
 | Inspect one column | `df.profile_column_eda("transaction_count")` | A closer look at missing values and the column’s distribution. |
 | Review possible personal information | `df.pii_eda()` | Pattern matches to review before sharing results. |
 | Use findings in Python | `df.report_eda()` | A dictionary for tracking findings across runs or using them in your own code. |
-| Review a file larger than memory | [Large mode](https://nowdatalab.github.io/NowEDA/user-guide/reading-data/) | Sample-based findings with the number of analyzed rows, while the file stays on disk. |
 
 Review exported reports for sensitive information before sharing them.
 
 ## Learn more
 
-[Beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) ·
 [Advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb) ·
 [API reference](https://nowdatalab.github.io/NowEDA/api-reference/) ·
+[CLI reference](https://nowdatalab.github.io/NowEDA/cli/) ·
 [FAQ](https://nowdatalab.github.io/NowEDA/faq/) ·
 [Changelog](https://nowdatalab.github.io/NowEDA/changelog/)
 

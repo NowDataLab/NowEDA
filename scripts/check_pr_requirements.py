@@ -9,6 +9,7 @@ import subprocess
 
 
 CHANGELOG = "docs/changelog.md"
+VERSION_FILE = "noweda/_version.py"
 PACKAGE_FILES = {"pyproject.toml", "setup.py", "MANIFEST.in"}
 
 
@@ -26,13 +27,21 @@ def fields(section):
     }
 
 
-def unreleased_entries(changelog):
-    match = re.search(r"^## Unreleased[ \t]*\n(.*?)(?=^##[ \t]|\Z)", changelog, re.M | re.S)
+def changelog_entries(changelog, heading):
+    match = re.search(
+        rf"^## {re.escape(heading)}[ \t]*\n(.*?)(?=^##[ \t]|\Z)",
+        changelog, re.M | re.S,
+    )
     entries = re.findall(r"^-[ \t]+(\S.*)$", match[1], re.M) if match else []
     return Counter(entry.strip() for entry in entries)
 
 
-def check_requirements(body, changed_paths, base_changelog, candidate_changelog):
+def _release_version(source):
+    match = re.search(r"""^__version__[ \t]*=[ \t]*["'](\d+\.\d+\.\d+)["'][ \t]*$""", source, re.M)
+    return tuple(map(int, match[1].split("."))) if match else None
+
+
+def check_requirements(body, changed_paths, base_changelog, candidate_changelog, *, release_version=None):
     errors = []
     content = sections(body)
     for label in ("Summary", "Testing"):
@@ -42,12 +51,22 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog)
     changelog = fields(content.get("changelog", ""))
     status = changelog.get("status", "").lower()
     if status == "added":
-        new_entries = unreleased_entries(candidate_changelog) - unreleased_entries(base_changelog)
-        if CHANGELOG not in changed_paths or not new_entries:
-            errors.append(f"Add a bullet under Unreleased in {CHANGELOG} for Changelog status Added.")
+        new_entries = (
+            changelog_entries(candidate_changelog, "Unreleased")
+            - changelog_entries(base_changelog, "Unreleased")
+        )
+        release_notes = False
+        if release_version and VERSION_FILE in changed_paths:
+            heading = f"[{release_version}]"
+            release_notes = (
+                not changelog_entries(base_changelog, heading)
+                and bool(changelog_entries(candidate_changelog, heading))
+            )
+        if CHANGELOG not in changed_paths or not (new_entries or release_notes):
+            errors.append(f"Add a bullet under Unreleased or the new package version in {CHANGELOG}.")
     elif status == "not needed":
         if any(path.startswith("noweda/") or path in PACKAGE_FILES for path in changed_paths):
-            errors.append(f"Package changes require a new Unreleased entry in {CHANGELOG}.")
+            errors.append(f"Package changes require a new entry in {CHANGELOG}.")
         elif not changelog.get("reason"):
             errors.append("Explain why the changelog entry is not needed.")
     else:
@@ -86,8 +105,15 @@ def main():
     base_changelog = subprocess.check_output(["git", "show", f"{base}:{CHANGELOG}"], text=True)
     changelog = Path(CHANGELOG)
     candidate_changelog = changelog.read_text(encoding="utf-8") if changelog.is_file() else ""
+    release_version = None
+    if VERSION_FILE in changed_paths and Path(VERSION_FILE).is_file():
+        previous = _release_version(subprocess.check_output(["git", "show", f"{base}:{VERSION_FILE}"], text=True))
+        candidate = _release_version(Path(VERSION_FILE).read_text(encoding="utf-8"))
+        if previous and candidate and candidate > previous:
+            release_version = ".".join(map(str, candidate))
     errors = check_requirements(
         event["pull_request"]["body"], changed_paths, base_changelog, candidate_changelog,
+        release_version=release_version,
     )
     for error in errors:
         print(f"::error::{error}")

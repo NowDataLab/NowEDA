@@ -50,6 +50,15 @@ def test_changelog_check_requires_a_new_unreleased_bullet():
     assert check(body, paths, updated) == []
 
 
+def test_changelog_check_accepts_notes_under_the_new_package_version():
+    body = BODY.replace("Status: Not needed", "Status: Added")
+    paths = ("noweda/_version.py", "docs/changelog.md")
+    changelog = BASE_CHANGELOG.replace("## Unreleased", "## [0.3.3]")
+    assert check_requirements(body, paths, BASE_CHANGELOG, changelog, release_version="0.3.3") == []
+    assert check_requirements(body, paths, BASE_CHANGELOG, changelog)
+    assert check_requirements(body, paths, BASE_CHANGELOG, changelog, release_version="0.3.4")
+
+
 def test_template_hints_alone_do_not_pass_the_check():
     template = Path(__file__).resolve().parents[1] / ".github/PULL_REQUEST_TEMPLATE.md"
     errors = check(template.read_text(encoding="utf-8"))

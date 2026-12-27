@@ -4,7 +4,7 @@ All notable changes to NowEDA are documented here.
 
 ---
 
-## Unreleased
+## [0.3.3]
 
 - Reports highlight strong correlations only when both columns have at least
   10 usable paired observations and neither looks like an identifier.
@@ -24,6 +24,10 @@ All notable changes to NowEDA are documented here.
   and published dependency advisories daily. It opens issues for new findings.
 - HTML reports use softer light and dark palettes, keep priority findings in
   view, and put tables, insights, and score details in expandable sections.
+- The customer sample report charts flagged satisfaction scores and compares
+  the data before and after removing duplicates.
+- The README adds a workflow overview, clearer navigation, and Python and
+  license badges.
 
 ---
 

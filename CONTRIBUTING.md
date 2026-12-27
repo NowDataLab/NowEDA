@@ -11,9 +11,10 @@ For a new feature or behavior change, update the relevant example and docs.
 - **Testing** lists the commands, manual checks, or CI checks you used. Explain
   any checks you could not run.
 - **Changelog** uses `Status: Added` for a new bullet under `Unreleased` in
-  [docs/changelog.md](docs/changelog.md). Changes to `noweda/` or package
-  configuration require an entry. For maintenance-only changes outside the
-  package, use `Status: Not needed` and explain why in `Reason:`.
+  [docs/changelog.md](docs/changelog.md). For a release, put the notes under
+  the new package version. Changes to `noweda/` or package configuration
+  require an entry. For maintenance-only changes outside the package, use
+  `Status: Not needed` and explain why in `Reason:`.
 - **AI assistance** answers `Used AI: Yes` or `Used AI: No`. If you used AI,
   name the tools and explain their role. Include the variant in the model
   label, as in `Models: GPT-6 Sol`. When several variants share a family,
