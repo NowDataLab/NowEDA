@@ -3,6 +3,7 @@
 import argparse
 from html.parser import HTMLParser
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 from urllib.parse import urljoin, urlsplit
@@ -40,6 +41,11 @@ README_PAIRS = (
         "docs/assets/churn-chart-dark.png",
         "docs/assets/churn-chart-light.png",
     ),
+)
+
+LOCAL_ASSETS_ONLY = (
+    '<meta http-equiv="Content-Security-Policy" '
+    'content="default-src file: data: \'unsafe-inline\'">'
 )
 
 MEASURE_VISIBILITY = """<script>
@@ -92,20 +98,29 @@ def load_docs_page(path, chrome):
     if chrome is None:
         return Images(source)
 
-    # Keep the fixture beside the page so the generated stylesheet URLs resolve.
-    with tempfile.TemporaryDirectory() as profile, tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", suffix=".html", dir=path.parent
-    ) as fixture:
-        fixture.write(source.replace("</body>", f"{MEASURE_VISIBILITY}</body>"))
-        fixture.flush()
-        result = subprocess.run(
-            [
-                chrome, "--headless", "--no-sandbox", "--disable-background-networking",
-                "--no-first-run", f"--user-data-dir={profile}", "--dump-dom",
-                Path(fixture.name).resolve().as_uri(),
-            ],
-            capture_output=True, text=True, timeout=30, check=True,
-        )
+    # Keep the fixture beside the page so local stylesheets and images resolve.
+    source = source.replace("<head>", f"<head>\n{LOCAL_ASSETS_ONLY}", 1)
+    source = source.replace("</body>", f"{MEASURE_VISIBILITY}</body>", 1)
+    profile = tempfile.mkdtemp(prefix="noweda-theme-chrome-")
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", suffix=".html", dir=path.parent
+        ) as fixture:
+            fixture.write(source)
+            fixture.flush()
+            result = subprocess.run(
+                [
+                    chrome, "--headless", "--no-sandbox", "--disable-background-networking",
+                    "--no-first-run", f"--user-data-dir={profile}", "--dump-dom",
+                    Path(fixture.name).resolve().as_uri(),
+                ],
+                capture_output=True, text=True, timeout=30, check=True,
+            )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"Chrome timed out while checking light and dark assets in {path}") from exc
+    finally:
+        # A timed-out Chrome subprocess can briefly retain files in the profile.
+        shutil.rmtree(profile, ignore_errors=True)
     return Images(result.stdout)
 
 
