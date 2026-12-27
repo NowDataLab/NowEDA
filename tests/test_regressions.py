@@ -5,6 +5,7 @@ import sys
 import numpy as np
 import pandas as pd
 import pytest
+from lxml import html as lxml_html
 
 import noweda
 from noweda.ml_recommendations import _profile
@@ -49,10 +50,16 @@ def test_html_shows_priority_findings_dimensions_and_aggregate_distributions(tmp
     assert "4 rows and 3 columns analyzed" in html
     assert html.index("<h2>Findings to review</h2>") < html.index('class="score-card"')
     assert "missing in 1 of 4 rows (25.0%)" in html
-    assert "Numeric Distributions" in html and 'href="#numeric"' in html
+    assert "Numeric Distributions" in html
     assert "amount &lt;USD&gt;" in html
     assert "Constant value 42" in html
     assert "2025550124" not in html
+    page = lxml_html.fromstring(html)
+    assert not page.xpath("//script")
+    assert not page.xpath("//details[@open]")
+    assert page.xpath("//details[@id='report-details']//details[@id='numeric']//table")
+    assert page.xpath("//details[@id='report-details']//details[@id='scores']//div[@class='score-card']")
+    assert page.xpath("//details[@id='insights']//li")
 
 
 def test_quick_start_keeps_small_sample_correlation_out_of_findings(capsys):

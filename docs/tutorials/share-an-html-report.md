@@ -33,8 +33,8 @@ Open the generated `report.html` in your browser. You can open the file offline.
 The standalone sample follows your device’s light or dark appearance.
 
 - Start with **Findings to review** for the duplicate and the missing total.
-- Go to **Duplicates & Constants** to confirm the repeated row count.
-- Go to **Missing Values** to see the missing rate for `total`.
+- Open **Detailed checks**, then expand **Duplicates & Constants** to confirm the repeated row count.
+- Expand **Missing Values** to see the missing rate for `total`.
 
 The report summarizes the file you analyzed. Share the HTML with an explanation
 of what still needs checking. For these orders, ask the recipient to confirm

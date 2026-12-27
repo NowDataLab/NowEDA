@@ -22,6 +22,8 @@ All notable changes to NowEDA are documented here.
 - The GitHub bug report form guides users through sharing a reproducible example.
 - The repository health bot checks public docs, package installs and exports,
   and published dependency advisories daily. It opens issues for new findings.
+- HTML reports use softer light and dark palettes, keep priority findings in
+  view, and put tables, insights, and score details in expandable sections.
 
 ---
 

@@ -5,35 +5,27 @@ from noweda.insights.findings import findings_to_review
 
 
 def generate_html_report(report, output_path):
+    html = _render_html_report(report)
+    with open(output_path, "w", encoding="utf-8") as file:
+        file.write(html)
+
+
+def _render_html_report(report):
     scores = report.get("scores", {})
     insights = report.get("insights", [])
     results = report.get("results", {})
-
-    quality = scores.get("data_quality", 0)
-    risk = scores.get("risk", 0)
-    readiness = scores.get("model_readiness", 0)
-
-    quality_color = _score_color(quality, invert=False)
-    risk_color = _score_color(risk, invert=True, max_val=100)
-    readiness_color = _score_color(readiness, invert=False)
-
-    insights_html = "".join(
-        f'<li class="insight-item">{_escape(i)}</li>' for i in insights
-    )
     dimensions = report.get("dimensions", {})
     rows, columns = dimensions.get("rows"), dimensions.get("columns")
     large_scope = report.get("large_mode")
     analyzed = large_scope["sample_rows"] if large_scope else rows
-    findings = findings_to_review(results, analyzed) if analyzed != 0 else []
-    findings_html = "".join(
-        f'<li class="insight-item">{_escape(finding)}</li>' for finding in findings
-    )
-    if analyzed == 0 or columns == 0:
+    has_observations = analyzed != 0 and columns != 0
+    findings = findings_to_review(results, analyzed) if has_observations else []
+    if not has_observations:
         findings_html = "<p class='empty'>There are no observations to review.</p>"
-    elif not findings_html:
-        findings_html = "<p class='empty'>See the detailed checks below for other findings.</p>"
+    elif not findings:
+        findings_html = "<p class='empty'>Open Detailed checks to review the results.</p>"
     else:
-        findings_html = f"<ul class='insight-list'>{findings_html}</ul>"
+        findings_html = _insight_list(findings)
 
     schema_html = _schema_table(results.get("schema", {}))
     numeric_html = _numeric_table(results)
@@ -42,7 +34,8 @@ def generate_html_report(report, output_path):
     outliers_html = _outliers_table(results.get("outliers", {}))
     pii_html = _pii_table(results.get("pii", {}))
     encoding_html = _encoding_table(results.get("encoding", {}), report.get("encoding_details", {}))
-    breakdown_html = _score_breakdown_table(report.get("score_breakdown", []))
+    insights_html = _details("insights", "All insights", _insight_list(insights)) if insights else ""
+    scores_html = _scores_section(scores, report.get("score_breakdown", [])) if has_observations else ""
 
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     scope_html = ""
@@ -56,14 +49,11 @@ def generate_html_report(report, output_path):
     elif rows is not None and columns is not None:
         scope_html = f"<p>{rows:,} rows and {columns:,} columns analyzed.</p>"
 
-    links = [
-        ("findings", "Findings to review", True),
-        ("columns", "Column schema", schema_html),
-        ("missing", "Missing values", missing_html),
-        ("numeric", "Numeric distributions", numeric_html),
-        ("duplicates", "Duplicates", duplicates_html),
-    ]
-    links_html = "".join(f'<a href="#{anchor}">{label}</a>' for anchor, label, section in links if section)
+    sections = "\n".join(filter(None, (
+        missing_html, duplicates_html, numeric_html, schema_html,
+        outliers_html, pii_html, encoding_html, insights_html, scores_html,
+    )))
+    details_html = _details("report-details", "Detailed checks", sections) if sections else ""
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -73,137 +63,106 @@ def generate_html_report(report, output_path):
 <title>NowEDA Report</title>
 <style>
   :root {{
-    color-scheme: dark;
-    --bg: #0f1117;
-    --surface: #1a1d27;
-    --surface2: #22263a;
-    --border: #2e3250;
-    --text: #e2e8f0;
-    --muted: #8892b0;
-    --accent: #7c6af7;
-    --green: #4ade80;
-    --yellow: #facc15;
-    --red: #f87171;
+    color-scheme: light;
+    --bg: #f1eff5;
+    --surface: #fcfbfd;
+    --surface2: #eee9f5;
+    --border: #d7cfdf;
+    --text: #292337;
+    --muted: #574f64;
+    --accent: #57388f;
+    --green: #246246;
+    --yellow: #795400;
+    --red: #9c3048;
   }}
-  @media (prefers-color-scheme: light) {{
+  @media (prefers-color-scheme: dark) {{
     :root {{
-      color-scheme: light;
-      --bg: #f7f5fc;
-      --surface: #fff;
-      --surface2: #f2edf9;
-      --border: #d9cdeb;
-      --text: #211637;
-      --muted: #5c4b77;
-      --accent: #5428a3;
-      --green: #17643a;
-      --yellow: #805400;
-      --red: #a62b42;
+      color-scheme: dark;
+      --bg: #22212b;
+      --surface: #2e2c39;
+      --surface2: #3a3649;
+      --border: #534d63;
+      --text: #f2edf7;
+      --muted: #cdc3d8;
+      --accent: #d1baf6;
+      --green: #a6d6b7;
+      --yellow: #f4d28d;
+      --red: #f4afb8;
     }}
   }}
-  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  body {{ background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; }}
-  .container {{ max-width: 1100px; margin: 0 auto; padding: 32px 24px; }}
-  .header {{ margin-bottom: 36px; border-bottom: 1px solid var(--border); padding-bottom: 20px; }}
-  .header h1 {{ font-size: 28px; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }}
-  .header .meta {{ color: var(--muted); font-size: 12px; margin-top: 6px; }}
-  .header p {{ margin-top: 8px; }}
-  .jump-links {{ display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; }}
-  .jump-links a {{ color: var(--text); text-underline-offset: 3px; }}
-  .scores-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 36px; }}
-  .score-card {{ background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; }}
-  .score-card .label {{ color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }}
-  .score-card .value {{ font-size: 40px; font-weight: 800; line-height: 1; }}
-  .score-card .sub {{ font-size: 11px; color: var(--muted); margin-top: 4px; }}
-  .section {{ background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 24px; overflow-x: auto; }}
-  .section h2 {{ font-size: 16px; font-weight: 600; margin-bottom: 16px; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 10px; }}
-  .insight-list {{ list-style: none; display: flex; flex-direction: column; gap: 8px; }}
-  .insight-item {{ background: var(--surface2); border-left: 3px solid var(--accent); border-radius: 4px; padding: 10px 14px; font-size: 13px; line-height: 1.5; }}
-  table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
-  th {{ text-align: left; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 12px; border-bottom: 1px solid var(--border); }}
-  td {{ padding: 8px 12px; border-bottom: 1px solid var(--border); color: var(--text); }}
+  * {{ box-sizing: border-box; }}
+  body {{ margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 system-ui, sans-serif; }}
+  .container {{ max-width: 68rem; margin: 0 auto; padding: clamp(1rem, 4vw, 2.75rem); }}
+  h1, h2, h3, p, ul {{ margin: 0; }}
+  h1 {{ color: var(--accent); font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.2; letter-spacing: -.025em; }}
+  h2 {{ font-size: 1.25rem; line-height: 1.3; }}
+  .header {{ margin-bottom: 1.5rem; }}
+  .header p {{ margin-top: .55rem; }}
+  .meta {{ color: var(--muted); font-size: .875rem; }}
+  .section {{ background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }}
+  #findings {{ padding: clamp(1rem, 3vw, 1.5rem); margin-bottom: 1.75rem; }}
+  #findings h2 {{ margin-bottom: .75rem; }}
+  .insight-list {{ list-style: none; display: grid; gap: .625rem; padding: 0; }}
+  .insight-item {{ background: var(--surface2); border-inline-start: 3px solid var(--accent); border-radius: .375rem; padding: .65rem .875rem; overflow-wrap: anywhere; }}
+  a {{ color: var(--accent); text-underline-offset: .2em; }}
+  details {{ margin-bottom: .625rem; }}
+  .section-body > details:last-child {{ margin-bottom: 0; }}
+  summary {{ cursor: pointer; padding: .8rem 1rem; font-weight: 650; overflow-wrap: anywhere; }}
+  summary::marker {{ color: var(--accent); }}
+  summary:hover {{ background: var(--surface2); border-radius: .75rem; }}
+  summary:focus-visible, a:focus-visible, .section-body:focus-visible {{ outline: 2px solid var(--accent); outline-offset: 2px; }}
+  details:target {{ border-color: var(--accent); }}
+  .section-body {{ overflow-x: auto; padding: 1rem; border-top: 1px solid var(--border); }}
+  .section-body h3 {{ margin-bottom: .5rem; font-size: 1rem; }}
+  .section-body > p {{ margin-bottom: .75rem; color: var(--muted); }}
+  .section-body > p:last-child {{ margin-bottom: 0; }}
+  .section--alert {{ border-inline-start: 3px solid var(--red); }}
+  .section--caution {{ border-inline-start: 3px solid var(--yellow); }}
+  .scores-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: .625rem; margin-bottom: 1rem; }}
+  .score-card {{ background: var(--surface2); border-radius: .5rem; padding: .75rem; }}
+  .score-card .label {{ color: var(--muted); font-size: .875rem; }}
+  .score-card .value {{ font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }}
+  .score-card .sub {{ color: var(--muted); font-size: .8125rem; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: .9rem; }}
+  th, td {{ text-align: left; vertical-align: top; padding: .55rem .65rem; border-bottom: 1px solid var(--border); }}
+  th {{ background: var(--surface2); color: var(--text); font-weight: 650; }}
+  td {{ font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }}
   tr:last-child td {{ border-bottom: none; }}
   tr:hover td {{ background: var(--surface2); }}
-  .tag {{ display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; }}
-  .tag-id {{ background: #312e81; color: #a5b4fc; }}
-  .tag-cat {{ background: #164e63; color: #67e8f9; }}
-  .tag-num {{ background: #14532d; color: #86efac; }}
-  .tag-text {{ background: #44403c; color: #d6d3d1; }}
-  .tag-dt {{ background: #4a1d96; color: #c4b5fd; }}
-  .tag-unk {{ background: #2d2d2d; color: #9ca3af; }}
-  .pct-bar {{ background: var(--surface2); border-radius: 4px; height: 6px; width: 100px; display: inline-block; vertical-align: middle; margin-left: 8px; }}
+  .tag {{ display: inline-block; padding: .125rem .45rem; border-radius: .25rem; background: var(--surface2); color: var(--text); font-size: .8125rem; }}
+  .pct-bar {{ background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; height: 8px; width: 96px; display: inline-block; vertical-align: middle; margin-inline-start: 6px; }}
   .pct-fill {{ display: block; height: 100%; border-radius: 4px; }}
   .range-plot {{ position: relative; display: block; min-width: 100px; height: 16px; margin: 4px 0; }}
   .range-line {{ position: absolute; top: 7px; width: 100%; height: 2px; background: var(--muted); }}
   .quartile {{ position: absolute; top: 3px; height: 10px; background: var(--accent); border-radius: 2px; }}
   .median {{ position: absolute; top: 0; width: 2px; height: 16px; background: var(--yellow); }}
-  .range-labels {{ display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }}
-  .empty {{ color: var(--muted); font-style: italic; font-size: 13px; }}
-  .footer {{ text-align: center; color: var(--muted); font-size: 11px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border); }}
-  @media (max-width: 640px) {{
-    .container {{ padding: 20px 12px; }}
-    .section {{ padding: 16px; }}
+  .range-labels {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem .75rem; font-size: .8125rem; }}
+  .empty {{ color: var(--muted); }}
+  @media (max-width: 34rem) {{
     .scores-grid {{ grid-template-columns: 1fr; }}
   }}
 </style>
 </head>
 <body>
-<div class="container">
+<main class="container">
 
-  <div class="header">
+  <header class="header">
     <h1>NowEDA Report</h1>
-    <div class="meta">Generated: {generated_at}</div>
     {scope_html}
-    <nav class="jump-links" aria-label="Report sections">{links_html}</nav>
-  </div>
+    <p class="meta">Generated {generated_at}</p>
+  </header>
 
   <section class="section" id="findings">
     <h2>Findings to review</h2>
     {findings_html}
   </section>
 
-  <div class="scores-grid">
-    <div class="score-card">
-      <div class="label">Data Quality</div>
-      <div class="value" style="color:{quality_color}">{quality}</div>
-      <div class="sub">out of 100</div>
-    </div>
-    <div class="score-card">
-      <div class="label">Risk Level</div>
-      <div class="value" style="color:{risk_color}">{risk}</div>
-      <div class="sub">0 = no signals detected</div>
-    </div>
-    <div class="score-card">
-      <div class="label">Model Readiness</div>
-      <div class="value" style="color:{readiness_color}">{readiness}</div>
-      <div class="sub">out of 100</div>
-    </div>
-  </div>
+  {details_html}
 
-  <div class="section">
-    <h2>Insights</h2>
-    {"<ul class='insight-list'>" + insights_html + "</ul>" if insights else "<p class='empty'>No insights generated.</p>"}
-  </div>
-
-  {breakdown_html}
-  {schema_html}
-  {missing_html}
-  {numeric_html}
-  {duplicates_html}
-  {outliers_html}
-  {pii_html}
-  {encoding_html}
-
-  <div class="footer">
-    Built with <strong>NowEDA</strong> — Automated EDA Framework
-  </div>
-
-</div>
+</main>
 </body>
 </html>"""
-    html = "\n".join(line.rstrip() for line in html.splitlines()) + "\n"
-
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write(html)
+    return "\n".join(line.rstrip() for line in html.splitlines()) + "\n"
 
 
 # ------------------------------------------------------------------
@@ -220,6 +179,46 @@ def _escape(s):
     )
 
 
+def _insight_list(insights):
+    items = "".join(f'<li class="insight-item">{_escape(text)}</li>' for text in insights)
+    return f'<ul class="insight-list">{items}</ul>'
+
+
+def _details(anchor, title, content, style=""):
+    classes = f"section {style}" if style else "section"
+    return f"""<details class="{classes}" id="{anchor}">
+  <summary>{title}</summary>
+  <div class="section-body" tabindex="0">
+    {content}
+  </div>
+</details>"""
+
+
+def _scores_section(scores, breakdown):
+    breakdown_html = _score_breakdown_table(breakdown)
+    if not scores:
+        return _details("scores", "Score details", breakdown_html) if breakdown_html else ""
+
+    metrics = (
+        ("Data quality", scores.get("data_quality", 0), "out of 100", False),
+        ("Risk score", scores.get("risk", 0), "0 = no signals detected", True),
+        ("Model readiness", scores.get("model_readiness", 0), "out of 100", False),
+    )
+    cards = "".join(
+        f"""<div class="score-card">
+      <div class="label">{label}</div>
+      <div class="value" style="color:{_score_color(value, invert=invert)}">{value}</div>
+      <div class="sub">{scale}</div>
+    </div>"""
+        for label, value, scale, invert in metrics
+    )
+    content = f"""<p>These scores summarize automated data checks. Evaluate model performance
+    on held-out data for your chosen target.</p>
+    <div class="scores-grid">{cards}</div>
+    {breakdown_html}"""
+    return _details("scores", "Score details", content)
+
+
 def _score_color(val, invert=False, max_val=100):
     """Return a CSS color (green/yellow/red) based on value."""
     ratio = val / max_val if max_val else 0
@@ -234,16 +233,15 @@ def _score_color(val, invert=False, max_val=100):
 
 def _role_tag(role):
     mapping = {
-        "id_candidate": ("ID", "tag-id"),
-        "categorical": ("Categorical", "tag-cat"),
-        "categorical_numeric": ("Cat. Numeric", "tag-cat"),
-        "numeric": ("Numeric", "tag-num"),
-        "text": ("Text", "tag-text"),
-        "datetime": ("Datetime", "tag-dt"),
-        "unknown": ("Unknown", "tag-unk"),
+        "id_candidate": "ID",
+        "categorical": "Categorical",
+        "categorical_numeric": "Cat. Numeric",
+        "numeric": "Numeric",
+        "text": "Text",
+        "datetime": "Datetime",
+        "unknown": "Unknown",
     }
-    label, css = mapping.get(role, (role, "tag-unk"))
-    return f'<span class="tag {css}">{_escape(label)}</span>'
+    return f'<span class="tag">{_escape(mapping.get(role, role))}</span>'
 
 
 def _schema_table(schema):
@@ -260,13 +258,11 @@ def _schema_table(schema):
             f"<td>{info.get('uniqueness_ratio', ''):.2%}</td>"
             f"</tr>"
         )
-    return f"""<div class="section" id="columns">
-  <h2>Column Schema</h2>
-  <table>
+    table = f"""<table>
     <thead><tr><th>Column</th><th>Dtype</th><th>Role</th><th>Unique Values</th><th>Uniqueness</th></tr></thead>
     <tbody>{rows}</tbody>
-  </table>
-</div>"""
+  </table>"""
+    return _details("columns", "Column Schema", table)
 
 
 def _missing_table(missing):
@@ -282,19 +278,17 @@ def _missing_table(missing):
             rows += f"<tr><td>{_escape(col)}</td><td>No observations</td></tr>"
             continue
         pct_int = int(pct * 100)
-        bar_color = "#f87171" if pct > 0.3 else ("#facc15" if pct > 0 else "#4ade80")
+        bar_color = "var(--red)" if pct > 0.3 else "var(--yellow)"
         bar = (
-            f'<span class="pct-bar"><span class="pct-fill" '
+            f'<span class="pct-bar" aria-hidden="true"><span class="pct-fill" '
             f'style="width:{pct_int}%;background:{bar_color}"></span></span>'
         )
         rows += f"<tr><td>{_escape(col)}</td><td>{pct:.1%} {bar}</td></tr>"
-    return f"""<div class="section" id="missing">
-  <h2>Missing Values</h2>
-  <table>
+    table = f"""<table>
     <thead><tr><th>Column</th><th>Missing %</th></tr></thead>
     <tbody>{rows}</tbody>
-  </table>
-</div>"""
+  </table>"""
+    return _details("missing", "Missing Values", table)
 
 
 def _numeric_table(results):
@@ -331,14 +325,13 @@ def _numeric_table(results):
         )
     if not rows:
         return ""
-    return f"""<section class="section" id="numeric">
-  <h2>Numeric Distributions</h2>
+    content = f"""
   <p>The purple box shows the middle half of the values. The yellow line marks the median.</p>
   <table>
     <thead><tr><th>Column</th><th>Observed</th><th>25%</th><th>Median</th><th>75%</th><th>Range</th></tr></thead>
     <tbody>{''.join(rows)}</tbody>
-  </table>
-</section>"""
+  </table>"""
+    return _details("numeric", "Numeric Distributions", content)
 
 
 def _duplicates_section(duplicates):
@@ -348,16 +341,14 @@ def _duplicates_section(duplicates):
     dup_pct = duplicates.get("duplicate_rows_pct", 0.0)
     const_cols = duplicates.get("constant_columns", [])
     const_str = ", ".join(map(str, const_cols)) if const_cols else "None"
-    return f"""<div class="section" id="duplicates">
-  <h2>Duplicates &amp; Constants</h2>
-  <table>
+    table = f"""<table>
     <thead><tr><th>Metric</th><th>Value</th></tr></thead>
     <tbody>
       <tr><td>Duplicate rows</td><td>{dup_rows} ({dup_pct:.1%})</td></tr>
       <tr><td>Constant columns</td><td>{_escape(const_str)}</td></tr>
     </tbody>
-  </table>
-</div>"""
+  </table>"""
+    return _details("duplicates", "Duplicates &amp; Constants", table)
 
 
 def _outliers_table(outliers):
@@ -370,13 +361,11 @@ def _outliers_table(outliers):
     )
     if not rows:
         return ""
-    return f"""<div class="section">
-  <h2>Outliers (IQR Method)</h2>
-  <table>
+    table = f"""<table>
     <thead><tr><th>Column</th><th>Outlier Count</th></tr></thead>
     <tbody>{rows}</tbody>
-  </table>
-</div>"""
+  </table>"""
+    return _details("outliers", "Outliers (IQR Method)", table)
 
 
 def _pii_table(pii):
@@ -385,13 +374,11 @@ def _pii_table(pii):
     rows = ""
     for col, info in pii.items():
         rows += f"<tr><td>{_escape(col)}</td><td>{_escape(str(info))}</td></tr>"
-    return f"""<div class="section" style="border-color:#f87171">
-  <h2>PII Detection</h2>
-  <table>
+    table = f"""<table>
     <thead><tr><th>Column</th><th>Finding</th></tr></thead>
     <tbody>{rows}</tbody>
-  </table>
-</div>"""
+  </table>"""
+    return _details("pii", "Possible personal information", table, style="section--alert")
 
 
 def _encoding_table(encoding, details=None):
@@ -404,13 +391,11 @@ def _encoding_table(encoding, details=None):
         f"{_escape(details.get(col, {}).get('sample_size', 'N/A'))}</td></tr>"
         for col, enc_type in encoding.items()
     )
-    return f"""<div class="section" style="border-color:#facc15">
-  <h2>Encoding Detection</h2>
-  <table>
+    table = f"""<table>
     <thead><tr><th>Column</th><th>Detected Encoding</th><th>Sample matches / size</th></tr></thead>
     <tbody>{rows}</tbody>
-  </table>
-</div>"""
+  </table>"""
+    return _details("encoding", "Encoding Detection", table, style="section--caution")
 
 
 def _score_breakdown_table(breakdown):
@@ -427,10 +412,9 @@ def _score_breakdown_table(breakdown):
         cells = "".join(f"<td>{_escape(contributions.get(key, 0))}</td>"
                         for key in ("data_quality", "model_readiness", "risk"))
         rows.append(f"<tr><td>{_escape(reason)}</td>{cells}</tr>")
-    return f"""<div class="section">
-  <h2>Score Contributions</h2>
-  <p>Starting values: quality 100, readiness 100, risk 0. Add each contribution below.</p>
+    return f"""<h3>Score Contributions</h3>
+  <p>The starting values are 100 for quality, 100 for readiness, and 0 for risk.
+  Each check contributes the points shown below.</p>
   <table><thead><tr><th>Rule</th><th>Quality</th><th>Readiness</th><th>Risk</th></tr></thead>
     <tbody>{''.join(rows)}</tbody>
-  </table>
-</div>"""
+  </table>"""

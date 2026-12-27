@@ -121,6 +121,11 @@ jobs:
           assert f'href="{file_review_url}"' in html
           for page in ("tutorials", "examples/basic-eda"):
               assert (Path(config.site_dir) / page / "index.html").is_file()
+          preview_path = "tutorials/assets/customers-report.html"
+          assert f'href="{urljoin(config.site_url, preview_path)}"' in html
+          preview = (Path(config.site_dir) / preview_path).read_text(encoding="utf-8")
+          assert "5,000 rows and 5 columns analyzed" in preview
+          assert "Before and after cleanup" in preview and "Customer satisfaction scores" in preview
           for label in ["Findings to review", "Use your own CSV"]:
               assert f"<strong>{escape(label)}</strong>" in html, label
           PY

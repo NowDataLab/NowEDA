@@ -8,31 +8,14 @@
 
 # NowEDA — Automated Exploratory Data Analysis for Python and pandas
 
-NowEDA automates the first review of a pandas DataFrame. In one call you can
-find missing values, repeated rows, and unusual columns, then see which
-findings need a closer look. Use it when you receive a new export, want to
-verify a cleanup, or need to understand a dataset before building a model.
+NowEDA gives you a first review of a pandas DataFrame. See missing values,
+duplicate rows, and unusual columns with the findings that need your attention
+at the top. Use the same DataFrame to check a cleanup, explore a prediction
+target, or share a report.
 
-[Documentation](https://nowdatalab.github.io/NowEDA/) ·
+[Preview a customer churn data review](https://nowdatalab.github.io/NowEDA/tutorials/assets/customers-report.html) ·
 [Tutorials](https://nowdatalab.github.io/NowEDA/tutorials/) ·
-[Beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) ·
-[Advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb) ·
-[API reference](https://nowdatalab.github.io/NowEDA/api-reference/) ·
-[Changelog](https://nowdatalab.github.io/NowEDA/changelog/)
-
-## What NowEDA does
-
-| When you need to | What NowEDA gives you |
-| --- | --- |
-| **Understand a new dataset** | Prioritized findings, column types, descriptive statistics, and checks for missing values, duplicates, outliers, and possible personal information. |
-| **Check what changed** | Before-and-after values for missingness, duplicate counts, data types, numeric summaries, and category shares. |
-| **Explore a prediction question** | Charts for the target you choose, with model diagnostics where the data supports them and guidance on what to validate next. |
-| **Share or automate the review** | A self-contained HTML report, JSON for scripts, and pandas tables for notebooks. |
-| **Work with a large file** | A disk-backed workflow for CSV, gzip-compressed CSV, TSV, TAB, TXT, and Parquet, with analyzed rows shown alongside sampled results. |
-
-Import NowEDA and call its methods directly on the DataFrames you already work
-with. Start with a data check and add charts or modeling guidance when you need
-them.
+[Documentation](https://nowdatalab.github.io/NowEDA/)
 
 ## Quick start
 
@@ -42,9 +25,12 @@ Requires Python 3.8 or later.
 pip install noweda
 ```
 
+In Jupyter, run `%pip install noweda` in a cell to install it for the active kernel.
+[See installation commands for macOS, Linux, and Windows](https://nowdatalab.github.io/NowEDA/installation/#standard-install).
+
 ### 1. `stats_eda()` — Check the data
 
-Paste this four-row order example into a notebook cell or Python script.
+Run this four-row orders example in a notebook cell or Python script.
 
 ```python
 import pandas as pd
@@ -68,16 +54,13 @@ Start with **Findings to review** near the top of the report.
 If you were calculating revenue, first check whether order 102 was included
 twice. Then look up order 103's missing total in the source.
 
-**Use your own CSV** after following one customer dataset through cleaning,
-charts, model guidance, and an HTML export.
-[Follow the full beginner tutorial](https://nowdatalab.github.io/NowEDA/examples/basic-eda/).
-
 ### 2. `viz_eda()` — Explore the data visually
 
-To explore why customers leave, download
+To explore which customer behaviors are associated with churn, download
 [customers.csv](https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv)
 and save it beside your notebook or script. It contains 5,000 synthetic
-customer records from the beginner playground. Charts are included with NowEDA.
+customer records from the beginner playground. The `churned` column records
+whether a customer left. Charts are included with NowEDA.
 
 ```python
 from noweda import read_eda
@@ -98,6 +81,9 @@ probability of leaving falls as transaction count increases.
 </picture>
 
 ### 3. `ml_eda()` — Get model guidance
+
+Continue with `model_data` from step 2. Pass `churned` as the target because
+it is the outcome you want to predict.
 
 ```python
 model_data.ml_eda(target="churned")
@@ -124,33 +110,56 @@ Candidate methods (ranked by estimated fit)
     Estimated fit: 7.2/10
 ```
 
-Here, the target is whether a customer left. Since fewer customers left than
-stayed, keep both groups represented when you split the data for validation.
-The observed relationships support testing a simple logistic baseline first.
-When the feature evidence is limited, NowEDA suggests a baseline without
-assigning it a score.
+Since fewer customers left than stayed, keep both groups represented in your
+validation split. The fit score makes logistic regression a starting point.
+Compare it with another candidate on held-out data before choosing a model.
 [Walk through the pre-modeling checks](https://nowdatalab.github.io/NowEDA/examples/before-modeling/).
+
+## Work with your own data
+
+If you already have a pandas DataFrame, run `import noweda` and call
+`df.stats_eda()` in the same Python session.
+
+**Use your own CSV** by replacing `your-file.csv` with the path to your file.
+
+```python
+from noweda import read_eda
+
+df = read_eda("your-file.csv")
+df.stats_eda()
+```
+
+You can also pass an Excel (`.xlsx`) or Parquet (`.parquet`) file to
+`read_eda()`. [See supported formats and reader options](https://nowdatalab.github.io/NowEDA/user-guide/reading-data/).
+
+To save a report directly from a file, run this in your terminal. Open the
+HTML report in a browser or use the JSON in a script.
+
+```bash
+noweda your-file.csv --html report.html --json report.json
+```
+
+[Follow a dataset from cleanup to a shareable report](https://nowdatalab.github.io/NowEDA/examples/basic-eda/).
 
 ## What else you can do
 
-- **Inspect one column** with `df.profile_column_eda("transaction_count")`.
-- **Compare before and after cleaning** with `df.compare_eda(cleaned_df)`.
-- **Check for possible personal information** with `df.pii_eda()`.
-- **Use findings in your own code** with `df.report_eda()`.
-- **Save a shareable HTML report** with `noweda customers.csv --html report.html` in your terminal.
-- **Profile a sample of a file on disk** with [large mode](https://nowdatalab.github.io/NowEDA/user-guide/reading-data/).
+| Task | How | What you get |
+| --- | --- | --- |
+| Check a cleanup | `df.compare_eda(cleaned_df)` | Before-and-after counts for missing values and duplicate rows, plus changes in types and distributions. |
+| Inspect one column | `df.profile_column_eda("transaction_count")` | A closer look at missing values and the column’s distribution. |
+| Review possible personal information | `df.pii_eda()` | Pattern matches to review before sharing results. |
+| Use findings in Python | `df.report_eda()` | A dictionary for tracking findings across runs or using them in your own code. |
+| Review a file larger than memory | [Large mode](https://nowdatalab.github.io/NowEDA/user-guide/reading-data/) | Sample-based findings with the number of analyzed rows, while the file stays on disk. |
 
-## Choosing the right output
+Review exported reports for sensitive information before sharing them.
 
-Use [the HTML report](https://nowdatalab.github.io/NowEDA/html-reports/) to
-share findings and summary charts. Use `report_eda()` or JSON when you want to
-track findings across runs or use them in other code. The
-[advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb)
-walks through these workflows with the full synthetic customer export.
+## Learn more
 
-Quality and readiness scores summarize the data checks that ran. Estimated
-model fit helps shortlist candidates for validation. Pattern-based privacy
-checks can miss sensitive values, so review reports before sharing them.
+[Beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) ·
+[Advanced playground](https://github.com/NowDataLab/NowEDA/blob/main/playground_advanced.ipynb) ·
+[API reference](https://nowdatalab.github.io/NowEDA/api-reference/) ·
+[FAQ](https://nowdatalab.github.io/NowEDA/faq/) ·
+[Changelog](https://nowdatalab.github.io/NowEDA/changelog/)
 
 NowEDA is alpha software licensed under MIT. Use
 [GitHub Issues](https://github.com/NowDataLab/NowEDA/issues) to report a
