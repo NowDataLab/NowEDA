@@ -8,6 +8,7 @@ All notable changes to NowEDA are documented here.
 
 - Added a browser demo that runs the README orders example with the published
   NowEDA package.
+- Stacked the Try NowEDA editor above its output on desktop and mobile.
 - CI runs the demo in Chromium, Firefox, and WebKit, including error recovery,
   cancellation, and reruns.
 - Added a project Code of Conduct with a private reporting channel.

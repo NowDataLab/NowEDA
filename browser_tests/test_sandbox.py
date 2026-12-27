@@ -241,7 +241,7 @@ def test_javascript_disabled_has_a_working_quick_start_link(browser, sandbox_url
 
 @pytest.mark.parametrize("width", [390, 1280])
 @pytest.mark.parametrize("scheme", ["default", "slate"])
-def test_editor_and_output_fit_mobile_and_desktop_in_both_themes(opened_demo, width, scheme):
+def test_output_stacks_below_the_editor_on_mobile_and_desktop(opened_demo, width, scheme):
     page = opened_demo
     page.set_viewport_size({"width": width, "height": 900})
     page.evaluate("scheme => document.body.dataset.mdColorScheme = scheme", scheme)
@@ -255,8 +255,9 @@ def test_editor_and_output_fit_mobile_and_desktop_in_both_themes(opened_demo, wi
     page.evaluate("scheme => document.body.dataset.mdColorScheme = scheme", other_scheme)
     assert editor.evaluate("element => getComputedStyle(element).backgroundColor") != background
     assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
-    editor_box, output_box = editor.bounding_box(), output.bounding_box()
-    if width < 600:
-        assert output_box["y"] > editor_box["y"] + editor_box["height"]
-    else:
-        assert output_box["x"] > editor_box["x"] + editor_box["width"]
+    run_button = page.get_by_role("button", name="Run example")
+    editor_box, button_box, output_box = editor.bounding_box(), run_button.bounding_box(), output.bounding_box()
+    assert editor_box["y"] + editor_box["height"] <= button_box["y"]
+    assert button_box["y"] + button_box["height"] <= output_box["y"]
+    assert output_box["x"] == pytest.approx(editor_box["x"], abs=1)
+    assert output_box["width"] == pytest.approx(editor_box["width"], abs=1)
