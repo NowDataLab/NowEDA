@@ -116,8 +116,10 @@ PR CI starts when a PR opens, receives new commits or edits, reopens, or changes
 its draft status, labels, assignees, or review requests. A newer run cancels
 the older run for that PR. The required checks cover Ruff, the Linux test matrix,
 the package and documentation build, dependency review, and the installed
-wheel on Windows and macOS. Both wheel checks execute the beginner playground
-notebook and the full tutorial. The browser demo runs in Chromium, Firefox,
+wheel on Windows and macOS. CI builds the distributions once at the start.
+The Windows and macOS jobs can start as soon as that wheel is available, while
+the other checks continue. Both jobs execute the beginner playground notebook
+and the full tutorial. The browser demo runs in Chromium, Firefox,
 and WebKit on PRs, releases, and the weekly main-branch check. One Linux job
 publishes the Python coverage report in its Actions summary.
 

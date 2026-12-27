@@ -6,6 +6,8 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
+- PR CI builds the wheel early so the Windows and macOS checks can start while
+  other checks run. The macOS check uses GitHub's standard macOS 26 runner.
 - Theme-asset CI checks use local files so external requests cannot stall the check.
 - PR CI requires a related issue or `None`, a description of user impact, and
   an explanation of documentation changes on every pull request.

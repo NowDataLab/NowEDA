@@ -5,9 +5,6 @@ from html import escape
 from pathlib import Path
 from urllib.parse import urljoin
 
-from mkdocs.config import load_config
-from readme_renderer.markdown import render
-
 from generate_badges import badge_contents
 
 
@@ -23,6 +20,8 @@ def use_public_links(text):
 
 
 def check_readme(text, site, site_url):
+    from readme_renderer.markdown import render
+
     html = render(text)
     assert html is not None, "Could not render the README as PyPI Markdown"
     for image in ("noweda-wordmark-fallback.svg", "churn-chart-light.png", *badge_contents(ROOT)):
@@ -57,6 +56,8 @@ def main():
     if args.prepare:
         args.readme.write_text(use_public_links(text), encoding="utf-8")
     else:
+        from mkdocs.config import load_config
+
         config = load_config(config_file=str(ROOT / "mkdocs.yml"))
         check_readme(text, args.site_dir or Path(config.site_dir), config.site_url)
         print("Verified the PyPI README images, links, and formatting.")
