@@ -77,7 +77,7 @@ jobs:
         run: |
           site=https://nowdatalab.github.io/NowEDA
           failed=0
-          for url in "$site/" "$site/quickstart/" "$site/tutorials/" \
+          for url in "$site/" "$site/quickstart/" "$site/try-noweda/" "$site/tutorials/" \
             "$site/examples/basic-eda/" "$site/api-reference/" \
             "$site/assets/churn-chart-light.png" "$site/assets/churn-chart-dark.png" \
             https://raw.githubusercontent.com/NowDataLab/NowEDA/main/examples/customers.csv; do

@@ -121,6 +121,12 @@ jobs:
           assert f'href="{file_review_url}"' in html
           for page in ("tutorials", "examples/basic-eda"):
               assert (Path(config.site_dir) / page / "index.html").is_file()
+          assert f'href="{urljoin(config.site_url, "try-noweda/")}"' in html
+          sandbox = Path(config.site_dir) / "try-noweda" / "index.html"
+          assert 'id="sandbox-run"' in sandbox.read_text(encoding="utf-8")
+          assert (Path(config.site_dir) / "assets/javascripts/sandbox-worker.js").is_file()
+          assert 'href="https://github.com/NowDataLab/NowEDA/blob/main/CODE_OF_CONDUCT.md"' in html
+          assert Path("CODE_OF_CONDUCT.md").is_file()
           preview_path = "tutorials/assets/customers-report.html"
           assert f'href="{urljoin(config.site_url, preview_path)}"' in html
           preview = (Path(config.site_dir) / preview_path).read_text(encoding="utf-8")
@@ -191,6 +197,39 @@ jobs:
         with:
           name: distributions
           path: dist/*
+
+  browser-demo:
+    name: Browser demo (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install docs and browser test dependencies
+        run: python -m pip install 'mkdocs<2' mkdocs-material mkdocs-autorefs -r browser_tests/requirements.txt
+      - name: Install test browser
+        run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Build the docs
+        run: python -m mkdocs build --strict
+      - name: Test the browser demo
+        run: >-
+          python -m pytest browser_tests/ -q --browser ${{ matrix.browser }}
+          --tracing retain-on-failure --screenshot only-on-failure
+          --output "${{ runner.temp }}/browser-demo-results"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-demo-${{ matrix.browser }}-failure
+          path: ${{ runner.temp }}/browser-demo-results
+          if-no-files-found: ignore
 
   windows-smoke:
     name: Windows wheel and notebook smoke test
@@ -285,7 +324,7 @@ jobs:
   pr-check:
     name: PR CI
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [pr-requirements, test, build, windows-smoke, macos-smoke, dependency-review]
+    needs: [pr-requirements, test, build, browser-demo, windows-smoke, macos-smoke, dependency-review]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs passed
@@ -293,11 +332,12 @@ jobs:
           REQUIREMENTS_RESULT: ${{ needs.pr-requirements.result }}
           TEST_RESULT: ${{ needs.test.result }}
           BUILD_RESULT: ${{ needs.build.result }}
+          BROWSER_RESULT: ${{ needs.browser-demo.result }}
           WINDOWS_RESULT: ${{ needs.windows-smoke.result }}
           MACOS_RESULT: ${{ needs.macos-smoke.result }}
           DEPENDENCY_RESULT: ${{ needs.dependency-review.result }}
         run: |
-          for job in REQUIREMENTS_RESULT TEST_RESULT BUILD_RESULT WINDOWS_RESULT MACOS_RESULT DEPENDENCY_RESULT; do
+          for job in REQUIREMENTS_RESULT TEST_RESULT BUILD_RESULT BROWSER_RESULT WINDOWS_RESULT MACOS_RESULT DEPENDENCY_RESULT; do
             if [ "${!job}" != success ]; then
               echo "::error::$job finished with ${!job}. See the job log for details."
               exit 1

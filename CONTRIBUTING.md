@@ -1,5 +1,7 @@
 # Contributing to NowEDA
 
+The [Code of Conduct](CODE_OF_CONDUCT.md) applies to all project spaces.
+
 Use a pull request for changes to `main`. Keep each PR focused and describe
 the change and why it matters. For a bug fix, include a small regression test
 that exercises the normal entry point when the existing tests miss the bug.
@@ -43,12 +45,23 @@ python -m pip install "mkdocs<2" mkdocs-material mkdocs-autorefs
 python -m mkdocs build --strict
 ```
 
+To run the browser demo tests against the built docs, install Playwright’s
+test dependencies and browsers. Use `--with-deps` on Linux if the browsers
+need system libraries.
+
+```bash
+python -m pip install -r browser_tests/requirements.txt
+python -m playwright install chromium firefox webkit
+python -m pytest browser_tests/ --browser chromium --browser firefox --browser webkit
+```
+
 PR CI starts when a PR opens, receives new commits or edits, reopens, or changes
 its draft status, labels, assignees, or review requests. A newer run cancels
 the older run for that PR. The required checks cover the Linux test matrix,
 the package and documentation build, dependency review, and the installed
 wheel on Windows and macOS. Both wheel checks execute the beginner playground
-notebook and the full tutorial.
+notebook and the full tutorial. The browser demo runs in Chromium, Firefox,
+and WebKit on PRs, releases, and the weekly main-branch check.
 
 ## Repository health issues
 

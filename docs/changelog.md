@@ -4,6 +4,16 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## Unreleased
+
+- Added a browser demo that runs the README orders example with the published
+  NowEDA package.
+- CI runs the demo in Chromium, Firefox, and WebKit, including error recovery,
+  cancellation, and reruns.
+- Added a project Code of Conduct with a private reporting channel.
+
+---
+
 ## [0.3.3]
 
 - Reports highlight strong correlations only when both columns have at least

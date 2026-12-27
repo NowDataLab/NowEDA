@@ -13,6 +13,7 @@
 NowEDA automates the first review of a pandas DataFrame and puts the findings
 that need your attention at the top.
 
+**[Run NowEDA in your browser](https://nowdatalab.github.io/NowEDA/try-noweda/)** ·
 [Preview a customer churn data review](https://nowdatalab.github.io/NowEDA/tutorials/assets/customers-report.html) ·
 [Beginner playground](https://github.com/NowDataLab/NowEDA/blob/main/playground.ipynb) ·
 [Tutorials](https://nowdatalab.github.io/NowEDA/tutorials/) ·
@@ -168,6 +169,7 @@ Review exported reports for sensitive information before sharing them.
 [API reference](https://nowdatalab.github.io/NowEDA/api-reference/) ·
 [CLI reference](https://nowdatalab.github.io/NowEDA/cli/) ·
 [FAQ](https://nowdatalab.github.io/NowEDA/faq/) ·
+[Code of Conduct](https://github.com/NowDataLab/NowEDA/blob/main/CODE_OF_CONDUCT.md) ·
 [Changelog](https://nowdatalab.github.io/NowEDA/changelog/)
 
 NowEDA is alpha software licensed under MIT. Use
