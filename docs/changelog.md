@@ -4,8 +4,12 @@ All notable changes to NowEDA are documented here.
 
 ---
 
-## Unreleased
+## [0.3.5]
 
+- HTML reports use a document layout with priority findings, compact tables,
+  and direct access to each detailed check in light and dark mode.
+- The README makes the browser demo and sample report easier to find and
+  walks through the three main analysis methods with real example output.
 - PR CI builds the wheel early so the Windows and macOS checks can start while
   other checks run. The macOS check uses GitHub's standard macOS 26 runner.
 - Theme-asset CI checks use local files so external requests cannot stall the check.

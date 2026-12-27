@@ -5,116 +5,118 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>NowEDA Report</title>
 <style>
-  :root {
+:root {
     color-scheme: light;
-    --bg: #f1eff5;
-    --surface: #fcfbfd;
-    --surface2: #eee9f5;
-    --border: #d7cfdf;
-    --text: #292337;
-    --muted: #574f64;
-    --accent: #57388f;
-    --green: #246246;
-    --yellow: #795400;
-    --red: #9c3048;
+    --page: #faf9f6;
+    --text: #22232a;
+    --muted: #545761;
+    --rule: #d9d7d1;
+    --strong-rule: #9b9890;
+    --wash: #eeece6;
+    --accent: #493480;
+    --warning: #8a571c;
+    --alert: #a13b48;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       color-scheme: dark;
-      --bg: #22212b;
-      --surface: #2e2c39;
-      --surface2: #3a3649;
-      --border: #534d63;
-      --text: #f2edf7;
-      --muted: #cdc3d8;
-      --accent: #d1baf6;
-      --green: #a6d6b7;
-      --yellow: #f4d28d;
-      --red: #f4afb8;
+      --page: #1c1d21;
+      --text: #f2f1ee;
+      --muted: #bdbfc6;
+      --rule: #3f4148;
+      --strong-rule: #777984;
+      --wash: #292b30;
+      --accent: #c6b7f3;
+      --warning: #e8b874;
+      --alert: #f0a6af;
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 system-ui, sans-serif; }
-  .container { max-width: 68rem; margin: 0 auto; padding: clamp(1rem, 4vw, 2.75rem); }
+  body { margin: 0; background: var(--page); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; }
+  .container { max-width: 68rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 3rem); }
   h1, h2, h3, p, ul { margin: 0; }
-  h1 { color: var(--accent); font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.2; letter-spacing: -.025em; }
-  h2 { font-size: 1.25rem; line-height: 1.3; }
-  .header { margin-bottom: 1.5rem; }
-  .header p { margin-top: .55rem; }
-  .meta { color: var(--muted); font-size: .875rem; }
-  .section { background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }
-  #findings { padding: clamp(1rem, 3vw, 1.5rem); margin-bottom: 1.75rem; }
-  #findings h2 { margin-bottom: .75rem; }
-  .insight-list { list-style: none; display: grid; gap: .625rem; padding: 0; }
-  .insight-item { background: var(--surface2); border-inline-start: 3px solid var(--accent); border-radius: .375rem; padding: .65rem .875rem; overflow-wrap: anywhere; }
-  a { color: var(--accent); text-underline-offset: .2em; }
-  details { margin-bottom: .625rem; }
-  .section-body > details:last-child { margin-bottom: 0; }
-  summary { cursor: pointer; padding: .8rem 1rem; font-weight: 650; overflow-wrap: anywhere; }
-  summary::marker { color: var(--accent); }
-  summary:hover { background: var(--surface2); border-radius: .75rem; }
-  summary:focus-visible, a:focus-visible, .section-body:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  details:target { border-color: var(--accent); }
-  .section-body { overflow-x: auto; padding: 1rem; border-top: 1px solid var(--border); }
-  .section-body h3 { margin-bottom: .5rem; font-size: 1rem; }
-  .section-body > p { margin-bottom: .75rem; color: var(--muted); }
-  .section-body > p:last-child { margin-bottom: 0; }
-  .section--alert { border-inline-start: 3px solid var(--red); }
-  .section--caution { border-inline-start: 3px solid var(--yellow); }
-  .scores-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .625rem; margin-bottom: 1rem; }
-  .score-card { background: var(--surface2); border-radius: .5rem; padding: .75rem; }
-  .score-card .label { color: var(--muted); font-size: .875rem; }
-  .score-card .value { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .score-card .sub { color: var(--muted); font-size: .8125rem; }
-  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-  th, td { text-align: left; vertical-align: top; padding: .55rem .65rem; border-bottom: 1px solid var(--border); }
-  th { background: var(--surface2); color: var(--text); font-weight: 650; }
-  td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  tr:last-child td { border-bottom: none; }
-  tr:hover td { background: var(--surface2); }
-  .tag { display: inline-block; padding: .125rem .45rem; border-radius: .25rem; background: var(--surface2); color: var(--text); font-size: .8125rem; }
-  .pct-bar { background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; height: 8px; width: 96px; display: inline-block; vertical-align: middle; margin-inline-start: 6px; }
-  .pct-fill { display: block; height: 100%; border-radius: 4px; }
-  .range-plot { position: relative; display: block; min-width: 100px; height: 16px; margin: 4px 0; }
-  .range-line { position: absolute; top: 7px; width: 100%; height: 2px; background: var(--muted); }
-  .quartile { position: absolute; top: 3px; height: 10px; background: var(--accent); border-radius: 2px; }
-  .median { position: absolute; top: 0; width: 2px; height: 16px; background: var(--yellow); }
-  .range-labels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem .75rem; font-size: .8125rem; }
-  .empty { color: var(--muted); }
-  @media (max-width: 34rem) {
-    .scores-grid { grid-template-columns: 1fr; }
+  h1 {
+    margin: 1.25rem 0 .5rem;
+    font: 500 clamp(2rem, 5.5vw, 3.5rem)/1.08 Georgia, "Times New Roman", serif;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
   }
+  h2 { font-size: 1.2rem; line-height: 1.3; }
+  .masthead {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: .25rem 1rem; padding-bottom: .65rem; border-bottom: 1px solid var(--strong-rule);
+  }
+  .brand { color: var(--accent); font-weight: 750; }
+  .meta { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+  .scope, .empty { color: var(--muted); }
+  #findings, #report-details { margin-top: 2rem; }
+  #findings h2, #report-details h2 { margin-bottom: .75rem; }
+  .insight-list { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
+  .insight-item { padding: .65rem 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+  .check-list { border-top: 1px solid var(--strong-rule); }
+  .check { border-bottom: 1px solid var(--rule); }
+  summary {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+    padding: .7rem .15rem; cursor: pointer; font-weight: 650; list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  .disclosure::before { content: "+"; color: var(--muted); font-weight: 400; }
+  .check[open] > summary .disclosure::before { content: "−"; }
+  summary:hover, .check:target > summary { background: var(--wash); }
+  summary:focus-visible, a:focus-visible, .section-body:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  a { color: var(--accent); text-underline-offset: .16em; }
+  .section-body { overflow-x: auto; padding: .15rem 0 .85rem; }
+  .section-body h3 { margin: .9rem 0 .35rem; font-size: 1rem; }
+  .section-body > p { margin-bottom: .55rem; color: var(--muted); font-size: .9rem; }
+  .section-body > p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; vertical-align: top; padding: .46rem .55rem; border-bottom: 1px solid var(--rule); }
+  thead th { border-bottom-color: var(--strong-rule); color: var(--muted); font-weight: 650; }
+  tbody th { font-weight: 550; }
+  td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  th.number, td.number { text-align: right; white-space: nowrap; }
+  .pct-bar { background: var(--wash); height: .375rem; width: 5rem; display: inline-block; vertical-align: middle; margin-inline-start: .35rem; }
+  .pct-fill { display: block; height: 100%; }
+  .range-plot { position: relative; display: block; min-width: 6rem; height: 1rem; margin: .15rem 0; }
+  .range-line { position: absolute; top: 7px; width: 100%; height: 1px; background: var(--strong-rule); }
+  .quartile { position: absolute; top: 4px; height: 7px; background: var(--accent); }
+  .median { position: absolute; top: 1px; width: 2px; height: 13px; background: var(--warning); }
+  .range-labels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .65rem; font-size: .8125rem; }
 </style>
 </head>
 <body>
 <main class="container">
 
-  <header class="header">
-    <h1>NowEDA Report</h1>
-    <p>4 rows and 3 columns analyzed.</p>
-    <p class="meta">Generated 2026-12-26 22:24:08</p>
+  <header>
+    <div class="masthead">
+      <span class="brand">NowEDA</span>
+      <p class="meta">Generated <time datetime="2026-12-27T16:00:41">2026-12-27 16:00</time></p>
+    </div>
+    <h1>Dataset review</h1>
+    <p class="scope">4 rows and 3 columns analyzed.</p>
   </header>
 
-  <section class="section" id="findings">
-    <h2>Findings to review</h2>
-    <ul class="insight-list"><li class="insight-item">1 repeated row (25.0% of rows). Confirm they are duplicate records before removing them.</li><li class="insight-item">'total' is missing in 1 of 4 rows (25.0%). Check why the values are missing before filling or dropping them.</li></ul>
+  <section id="findings" aria-labelledby="findings-title">
+    <h2 id="findings-title">Findings to review</h2>
+    <ul class="insight-list" role="list"><li class="insight-item">1 repeated row (25.0% of rows). Confirm they are duplicate records before removing them.</li><li class="insight-item">'total' is missing in 1 of 4 rows (25.0%). Check why the values are missing before filling or dropping them.</li></ul>
   </section>
 
-  <details class="section" id="report-details">
-  <summary>Detailed checks</summary>
-  <div class="section-body" tabindex="0">
-    <details class="section" id="missing">
-  <summary>Missing Values</summary>
-  <div class="section-body" tabindex="0">
+  <section id="report-details" aria-labelledby="checks-title">
+    <h2 id="checks-title">Detailed checks</h2>
+    <div class="check-list"><details class="check" id="missing">
+  <summary id="missing-title">Missing Values<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="missing-title" tabindex="0">
     <table>
-    <thead><tr><th>Column</th><th>Missing %</th></tr></thead>
-    <tbody><tr><td>total</td><td>25.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:25%;background:var(--yellow)"></span></span></td></tr><tr><td>order_id</td><td>0.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:0%;background:var(--yellow)"></span></span></td></tr><tr><td>channel</td><td>0.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:0%;background:var(--yellow)"></span></span></td></tr></tbody>
+    <thead><tr><th>Column</th><th class="number">Missing %</th></tr></thead>
+    <tbody><tr><td>total</td><td class="number">25.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:25%;background:var(--warning)"></span></span></td></tr><tr><td>order_id</td><td class="number">0.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:0%;background:var(--warning)"></span></span></td></tr><tr><td>channel</td><td class="number">0.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:0%;background:var(--warning)"></span></span></td></tr></tbody>
   </table>
   </div>
 </details>
-<details class="section" id="duplicates">
-  <summary>Duplicates &amp; Constants</summary>
-  <div class="section-body" tabindex="0">
+<details class="check" id="duplicates">
+  <summary id="duplicates-title">Duplicates &amp; Constants<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="duplicates-title" tabindex="0">
     <table>
     <thead><tr><th>Metric</th><th>Value</th></tr></thead>
     <tbody>
@@ -124,50 +126,40 @@
   </table>
   </div>
 </details>
-<details class="section" id="numeric">
-  <summary>Numeric Distributions</summary>
-  <div class="section-body" tabindex="0">
+<details class="check" id="numeric">
+  <summary id="numeric-title">Numeric Distributions<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="numeric-title" tabindex="0">
 
-  <p>The purple box shows the middle half of the values. The yellow line marks the median.</p>
+  <p>The shaded segment shows the middle half of the values. The vertical line marks the median.</p>
   <table>
-    <thead><tr><th>Column</th><th>Observed</th><th>25%</th><th>Median</th><th>75%</th><th>Range</th></tr></thead>
-    <tbody><tr><td>order_id</td><td>4</td><td>101.75</td><td>102</td><td>102.25</td><td><span class="range-plot" aria-hidden="true"><span class="range-line"></span><span class="quartile" style="left:37.50%;width:25.00%"></span><span class="median" style="left:50.00%"></span></span><span class="range-labels"><span>Min 101</span><span>Max 103</span></span></td></tr><tr><td>total</td><td>3</td><td>21.5</td><td>25</td><td>25</td><td><span class="range-plot" aria-hidden="true"><span class="range-line"></span><span class="quartile" style="left:50.00%;width:50.00%"></span><span class="median" style="left:100.00%"></span></span><span class="range-labels"><span>Min 18</span><span>Max 25</span></span></td></tr></tbody>
+    <thead><tr><th>Column</th><th class="number">Observed</th><th class="number">25%</th><th class="number">Median</th><th class="number">75%</th><th>Range</th></tr></thead>
+    <tbody><tr><td>order_id</td><td class="number">4</td><td class="number">101.75</td><td class="number">102</td><td class="number">102.25</td><td><span class="range-plot" aria-hidden="true"><span class="range-line"></span><span class="quartile" style="left:37.50%;width:25.00%"></span><span class="median" style="left:50.00%"></span></span><span class="range-labels"><span>Min 101</span><span>Max 103</span></span></td></tr><tr><td>total</td><td class="number">3</td><td class="number">21.5</td><td class="number">25</td><td class="number">25</td><td><span class="range-plot" aria-hidden="true"><span class="range-line"></span><span class="quartile" style="left:50.00%;width:50.00%"></span><span class="median" style="left:100.00%"></span></span><span class="range-labels"><span>Min 18</span><span>Max 25</span></span></td></tr></tbody>
   </table>
   </div>
 </details>
-<details class="section" id="columns">
-  <summary>Column Schema</summary>
-  <div class="section-body" tabindex="0">
+<details class="check" id="columns">
+  <summary id="columns-title">Column Schema<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="columns-title" tabindex="0">
     <table>
-    <thead><tr><th>Column</th><th>Dtype</th><th>Role</th><th>Unique Values</th><th>Uniqueness</th></tr></thead>
-    <tbody><tr><td>order_id</td><td>int64</td><td><span class="tag">Numeric</span></td><td>3</td><td>75.00%</td></tr><tr><td>total</td><td>float64</td><td><span class="tag">Numeric</span></td><td>2</td><td>50.00%</td></tr><tr><td>channel</td><td>object</td><td><span class="tag">Text</span></td><td>2</td><td>50.00%</td></tr></tbody>
+    <thead><tr><th>Column</th><th>Dtype</th><th>Role</th><th class="number">Unique values</th><th class="number">Uniqueness</th></tr></thead>
+    <tbody><tr><td>order_id</td><td>int64</td><td>Numeric</td><td class="number">3</td><td class="number">75.00%</td></tr><tr><td>total</td><td>float64</td><td>Numeric</td><td class="number">2</td><td class="number">50.00%</td></tr><tr><td>channel</td><td>object</td><td>Text</td><td class="number">2</td><td class="number">50.00%</td></tr></tbody>
   </table>
   </div>
 </details>
-<details class="section" id="insights">
-  <summary>All insights</summary>
-  <div class="section-body" tabindex="0">
-    <ul class="insight-list"><li class="insight-item">Minor missing values in: 'total'.</li><li class="insight-item">1 duplicate row(s) detected (25.0% of data). Confirm they are duplicate records before removing them.</li><li class="insight-item">Data quality score is acceptable (88). Minor issues present.</li><li class="insight-item">No risk signals detected.</li></ul>
+<details class="check" id="insights">
+  <summary id="insights-title">All insights<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="insights-title" tabindex="0">
+    <ul class="insight-list" role="list"><li class="insight-item">Minor missing values in: 'total'.</li><li class="insight-item">1 duplicate row(s) detected (25.0% of data). Confirm they are duplicate records before removing them.</li><li class="insight-item">Data quality score is acceptable (88). Minor issues present.</li><li class="insight-item">No risk signals detected.</li></ul>
   </div>
 </details>
-<details class="section" id="scores">
-  <summary>Score details</summary>
-  <div class="section-body" tabindex="0">
+<details class="check" id="scores">
+  <summary id="scores-title">Score details<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="scores-title" tabindex="0">
     <p>These scores summarize automated data checks. Evaluate model performance
     on held-out data for your chosen target.</p>
-    <div class="scores-grid"><div class="score-card">
-      <div class="label">Data quality</div>
-      <div class="value" style="color:var(--green)">88</div>
-      <div class="sub">out of 100</div>
-    </div><div class="score-card">
-      <div class="label">Risk score</div>
-      <div class="value" style="color:var(--green)">0</div>
-      <div class="sub">0 = no signals detected</div>
-    </div><div class="score-card">
-      <div class="label">Model readiness</div>
-      <div class="value" style="color:var(--green)">94</div>
-      <div class="sub">out of 100</div>
-    </div></div>
+    <table><thead><tr><th>Measure</th><th class="number">Score</th><th>Scale</th></tr></thead>
+      <tbody><tr><th scope="row">Data quality</th><td class="number">88</td><td>Out of 100</td></tr><tr><th scope="row">Risk score</th><td class="number">0</td><td>0 = no signals detected</td></tr><tr><th scope="row">Model readiness</th><td class="number">94</td><td>Out of 100</td></tr></tbody>
+    </table>
     <h3>Score Contributions</h3>
   <p>The starting values are 100 for quality, 100 for readiness, and 0 for risk.
   Each check contributes the points shown below.</p>
@@ -175,9 +167,8 @@
     <tbody><tr><td>Missing-value penalties per column</td><td>-2</td><td>-3</td><td>0</td></tr><tr><td>Duplicate rows and constant columns</td><td>-10</td><td>0</td><td>0</td></tr><tr><td>IQR outliers as a fraction of observed numeric values; observed rate: 0.00%</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Readiness penalty for columns with absolute skewness &gt; 2</td><td>0</td><td>0</td><td>0</td></tr><tr><td>15 risk points per column with PII signals</td><td>0</td><td>0</td><td>0</td></tr><tr><td>10 risk points per column with encoding signals</td><td>0</td><td>0</td><td>0</td></tr><tr><td>3 readiness points deducted per text or unknown column</td><td>0</td><td>-3</td><td>0</td></tr><tr><td>Keep quality and readiness within 0–100</td><td>0</td><td>0</td><td>0</td></tr></tbody>
   </table>
   </div>
-</details>
-  </div>
-</details>
+</details></div>
+  </section>
 
 </main>
 </body>

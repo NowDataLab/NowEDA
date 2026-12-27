@@ -48,7 +48,7 @@ def test_html_shows_priority_findings_dimensions_and_aggregate_distributions(tmp
     generate_html_report(report, path)
     html = path.read_text()
     assert "4 rows and 3 columns analyzed" in html
-    assert html.index("<h2>Findings to review</h2>") < html.index('class="score-card"')
+    assert html.index('id="findings"') < html.index('id="scores"')
     assert "missing in 1 of 4 rows (25.0%)" in html
     assert "Numeric Distributions" in html
     assert "amount &lt;USD&gt;" in html
@@ -57,8 +57,12 @@ def test_html_shows_priority_findings_dimensions_and_aggregate_distributions(tmp
     page = lxml_html.fromstring(html)
     assert not page.xpath("//script")
     assert not page.xpath("//details[@open]")
-    assert page.xpath("//details[@id='report-details']//details[@id='numeric']//table")
-    assert page.xpath("//details[@id='report-details']//details[@id='scores']//div[@class='score-card']")
+    assert not page.xpath("//details//details")
+    checks = page.get_element_by_id("report-details")
+    assert checks.xpath("./div/details[@id='numeric']//table")
+    assert checks.xpath("./div/details[@id='scores']//table[1]//th[@scope='row']/text()") == [
+        "Data quality", "Risk score", "Model readiness",
+    ]
     assert page.xpath("//details[@id='insights']//li")
 
 

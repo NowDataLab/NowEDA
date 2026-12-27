@@ -6,8 +6,9 @@ Import NowEDA before running the examples.
 import noweda
 ```
 
-NowEDA exports a self-contained HTML report you can open offline. It uses a soft
-light palette and follows your device’s dark appearance when enabled.
+NowEDA exports a self-contained HTML report you can open offline. The report
+puts findings first, followed by compact tables, and follows your device’s
+light or dark appearance.
 [Preview a report with a satisfaction chart and a before-and-after cleanup comparison](tutorials/assets/customers-report.html).
 
 ---
@@ -38,14 +39,14 @@ Large-mode HTML reports show how many rows were analyzed and the full file dimen
 ### Findings to review
 
 The report opens with the number of analyzed rows and columns, then shows the
-same priority findings as `stats_eda()`. Open **Detailed checks** and select a
-heading to see its table or score explanation.
+same priority findings as `stats_eda()`. Under **Detailed checks**, select a
+heading to open its table or score explanation.
 
-### Score Cards
+### Scores
 
 Expand **Score details** to see these summaries and the contribution of each check.
 
-| Card | What it shows |
+| Score | What it shows |
 |---|---|
 | **Data quality** | The quality checks summarized on a 100-point scale. |
 | **Risk score** | Points for signals such as possible personal information and encodings. |
@@ -67,7 +68,7 @@ A table listing every column with:
 
 - **Column name**
 - **Dtype** (e.g., `int64`, `object`, `float64`)
-- **Role** badge showing how NowEDA interpreted the column
+- **Role** showing how NowEDA interpreted the column
 - **Unique values** count
 - **Uniqueness ratio** (unique / total rows)
 
@@ -78,7 +79,7 @@ A table listing every column with:
 A table showing the missing rate for each column, with an inline colour-coded bar chart:
 
 - Red bar — >30% missing
-- Yellow bar — >0% missing
+- Amber bar — up to 30% missing
 - Empty bar — 0% missing
 
 ### Numeric Distributions
@@ -135,13 +136,13 @@ from noweda.report.html import generate_html_report
 def my_generate_html_report(report, output_path, custom_notes=""):
     generate_html_report(report, output_path)
     path = Path(output_path)
-    before, closing_tag, after = path.read_text(encoding="utf-8").rpartition("</body>")
+    before, closing_tag, after = path.read_text(encoding="utf-8").rpartition("</main>")
 
     custom_section = f"""
-    <div class="section">
+    <section>
         <h2>Custom Notes</h2>
         <p>{escape(custom_notes)}</p>
-    </div>
+    </section>
     """
     path.write_text(before + custom_section + closing_tag + after, encoding="utf-8")
 ```

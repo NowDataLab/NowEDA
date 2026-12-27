@@ -15,33 +15,26 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "docs" / "tutorials" / "assets"
 SCORE_BINS = np.linspace(1, 5, 9)
 SAMPLE_STYLES = """
-  .review-list {
-    list-style: none;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .75rem;
-    padding: 0;
+  .review-list .insight-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: .25rem 1.25rem; }
+  .review-list p, .sample-panel p { color: var(--muted); font-size: .9rem; }
+  .sample-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start; gap: 1.5rem 2rem; margin-top: 1.75rem;
   }
-  .review-item { padding: .85rem; border-radius: .5rem; border: 1px solid var(--border); }
-  .review-item:first-child { background: var(--surface2); border-inline-start: 3px solid var(--accent); }
-  .review-item h3 { font-size: 1rem; line-height: 1.4; margin-bottom: .3rem; }
-  .review-item p, .sample-panel p { color: var(--muted); }
-  .sample-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 1rem; margin-bottom: 1rem; }
-  .sample-panel { padding: clamp(.85rem, 2vw, 1.3rem); min-width: 0; }
-  .sample-panel h2, .sample-panel p, .sample-panel table { margin-bottom: .65rem; }
+  .sample-panel { border-top: 1px solid var(--strong-rule); padding-top: .7rem; min-width: 0; }
+  .sample-panel h2, .sample-panel p, .sample-panel table { margin-bottom: .5rem; }
   .sample-panel p:last-child { margin-bottom: 0; }
-  .sample-panel th, .sample-panel td { padding: .33rem .45rem; }
-  .sample-panel tbody th { background: transparent; }
-  .sample-panel tbody tr:last-child th { border-bottom: none; }
+  .sample-panel th, .sample-panel td { padding: .32rem .35rem; }
+  .sample-panel th:first-child { padding-inline-start: 0; }
   .histogram-table td { text-align: right; white-space: nowrap; }
   .histogram-table tbody th { white-space: nowrap; }
-  .histogram-cell { display: grid; grid-template-columns: minmax(1.5rem, 1fr) 5ch; gap: .35rem; align-items: center; }
-  .histogram-track { position: relative; height: .65rem; background: var(--surface2); }
+  .histogram-cell { display: grid; grid-template-columns: minmax(0, 1fr) 5ch; gap: .35rem; align-items: center; }
+  .histogram-track { position: relative; height: .5rem; background: var(--wash); }
   .histogram-bar, .histogram-flagged { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
-  .histogram-flagged { background: var(--yellow); }
-  .histogram-key::before { content: ""; display: inline-block; width: .65rem; height: .65rem; margin-inline-end: .25rem; background: var(--yellow); }
+  .histogram-flagged { background: var(--warning); }
+  .histogram-key::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-inline-end: .25rem; background: var(--warning); }
   @media (max-width: 46rem) {
-    .review-list, .sample-grid { grid-template-columns: 1fr; }
+    .review-list .insight-item, .sample-grid { grid-template-columns: 1fr; }
   }
 """
 
@@ -73,12 +66,12 @@ def satisfaction_chart(scores, flagged):
         f"{flagged.min():.1f} and {flagged.max():.1f} for review."
         if len(flagged) else "The distribution check found no unusually low or high scores."
     )
-    return f"""<section class="section sample-panel" aria-labelledby="satisfaction-title">
+    return f"""<section class="sample-panel" aria-labelledby="satisfaction-title">
   <h2 id="satisfaction-title">Customer satisfaction scores</h2>
   <p>{note}</p>
   <table class="histogram-table" aria-label="Number of customers in each satisfaction score range">
-    <thead><tr><th scope="col">Score range</th><th scope="col">Rows</th>
-      <th scope="col"><span class="histogram-key">Flagged</span></th></tr></thead>
+    <thead><tr><th scope="col">Score range</th><th scope="col" class="number">Rows</th>
+      <th scope="col" class="number"><span class="histogram-key">Flagged</span></th></tr></thead>
     <tbody>{"".join(rows)}</tbody>
   </table>
   <p>Check low scores against the survey scale. Keep valid low ratings when studying churn.</p>
@@ -92,14 +85,14 @@ def cleanup_comparison(customers, cleaned, repeated, missing):
         ("Missing login times", missing, int(cleaned["last_login_timestamp"].isna().sum())),
     ]
     rows = "".join(
-        f'<tr><th scope="row">{label}</th><td>{before:,}</td><td>{after:,}</td></tr>'
+        f'<tr><th scope="row">{label}</th><td class="number">{before:,}</td><td class="number">{after:,}</td></tr>'
         for label, before, after in metrics
     )
-    return f"""<section class="section sample-panel" aria-labelledby="cleanup-title">
+    return f"""<section class="sample-panel" aria-labelledby="cleanup-title">
   <h2 id="cleanup-title">Before and after cleanup</h2>
   <p>After confirming the {repeated:,} rows were exact copies, remove them and rerun the checks.</p>
   <table aria-label="Customer data checks before and after removing exact duplicates">
-    <thead><tr><th scope="col">Check</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+    <thead><tr><th scope="col">Check</th><th scope="col" class="number">Before</th><th scope="col" class="number">After</th></tr></thead>
     <tbody>{rows}</tbody>
   </table>
   <p>Investigate the remaining missing login times before using time since last login
@@ -124,24 +117,25 @@ def customer_preview(customers):
     page.find("head/style").text += SAMPLE_STYLES
     header = page.find(".//header")
     header.find("h1").text = "Customer churn data review"
-    header.find("p").text = (
+    header.find("p[@class='scope']").text = (
         f"{len(customers):,} rows and {len(customers.columns):,} columns analyzed."
         " Synthetic customer data."
     )
-    header.find("p[@class='meta']").text = "Review this export before using it to predict churn."
+    masthead = header.find("div[@class='masthead']")
+    masthead.replace(masthead.find("p[@class='meta']"), html.fragment_fromstring('<p class="meta">Example report</p>'))
 
     findings = page.get_element_by_id("findings")
-    findings.replace(findings.find("ul"), html.fragment_fromstring(f"""<ul class="review-list">
-      <li class="review-item">
-        <h3>{missing:,} missing login times ({missing / len(customers):.1%})</h3>
+    findings.replace(findings.find("ul"), html.fragment_fromstring(f"""<ul class="insight-list review-list" role="list">
+      <li class="insight-item">
+        <strong>{missing:,} missing login times ({missing / len(customers):.1%})</strong>
         <p>Find out why login times are missing before using login recency as a predictor.</p>
       </li>
-      <li class="review-item">
-        <h3>{repeated:,} repeated rows ({repeated / len(customers):.1%})</h3>
+      <li class="insight-item">
+        <strong>{repeated:,} repeated rows ({repeated / len(customers):.1%})</strong>
         <p>Compare the original records before dropping exact copies.</p>
       </li>
-      <li class="review-item">
-        <h3>{len(flagged):,} flagged satisfaction scores</h3>
+      <li class="insight-item">
+        <strong>{len(flagged):,} flagged satisfaction scores</strong>
         <p>Review the flagged values in the distribution below.</p>
       </li>
     </ul>"""))
