@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   pr-requirements:
-    name: PR description and changelog
+    name: PR requirements
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -37,7 +37,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python scripts/check_pr_requirements.py
+      - name: Check the PR against the base branch policy
+        run: |
+          git show HEAD^1:scripts/check_pr_requirements.py > "$RUNNER_TEMP/check_pr_requirements.py"
+          python "$RUNNER_TEMP/check_pr_requirements.py"
+
+  lint:
+    name: Ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-quality.txt
+      - run: python -m ruff check --select E9,F noweda tests browser_tests scripts
 
   test:
     runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
@@ -52,6 +68,7 @@ jobs:
           - python: '3.11'
             pandas: 'pandas>=2.3,<3'
             numpy: 'numpy>=1.26'
+            coverage: true
           - python: '3.11'
             pandas: 'pandas>=3,<4'
             numpy: 'numpy>=2'
@@ -69,9 +86,27 @@ jobs:
           PIP_ONLY_BINARY: ${{ matrix.python == '3.8' && 'duckdb' || '' }}
         run: python -m pip install ".[test]" "${{ matrix.pandas }}" "${{ matrix.numpy }}"
       - name: Test
+        if: ${{ !matrix.coverage }}
         env:
           MPLBACKEND: Agg
         run: python -m pytest tests/ -q
+      - name: Test with coverage
+        if: matrix.coverage
+        env:
+          MPLBACKEND: Agg
+          COVERAGE_FILE: ${{ runner.temp }}/noweda.coverage
+        run: |
+          python -m pip install -r requirements-quality.txt
+          python -m coverage run --source=noweda -m pytest tests/ -q
+          echo "## NowEDA Python coverage" >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage xml -o "$RUNNER_TEMP/noweda-coverage.xml"
+      - uses: actions/upload-artifact@v4
+        if: matrix.coverage
+        with:
+          name: noweda-python-coverage
+          path: ${{ runner.temp }}/noweda-coverage.xml
+          if-no-files-found: error
 
   build:
     needs: test
@@ -82,117 +117,23 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install build twine 'readme_renderer[md]' 'mkdocs<2' mkdocs-material mkdocs-autorefs
+      - name: Verify metadata badges
+        run: python scripts/generate_badges.py --check
       - run: python -m mkdocs build --strict
       - name: Verify light and dark assets
         run: python scripts/check_theme_assets.py --chrome google-chrome
       - name: Use public README asset links in package metadata
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-
-          readme = Path("README.md")
-          text = readme.read_text(encoding="utf-8")
-          repo_url = "https://raw.githubusercontent.com/NowDataLab/NowEDA/main/"
-          text = text.replace("](./assets/", f"]({repo_url}assets/")
-          for attribute in ("src", "srcset"):
-              text = text.replace(f'{attribute}="./docs/assets/', f'{attribute}="{repo_url}docs/assets/')
-          readme.write_text(text, encoding="utf-8")
-          PY
+        run: python scripts/check_readme.py --prepare
       - run: python -m build
       - run: python -m twine check --strict dist/*
       - name: Verify README images, tutorials link, and bold labels
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          from html import escape
-          from urllib.parse import urljoin
-          from mkdocs.config import load_config
-          from readme_renderer.markdown import render
-          html = render(Path("README.md").read_text())
-          assert html is not None
-          logo_url = "https://raw.githubusercontent.com/NowDataLab/NowEDA/main/docs/assets/noweda-wordmark-fallback.svg"
-          assert f'src="{logo_url}"' in html
-          chart_url = "https://raw.githubusercontent.com/NowDataLab/NowEDA/main/docs/assets/churn-chart-light.png"
-          assert f'src="{chart_url}"' in html
-          config = load_config()
-          tutorials_url = urljoin(config.site_url, "tutorials/")
-          assert f'href="{tutorials_url}"' in html
-          file_review_url = urljoin(config.site_url, "examples/basic-eda/")
-          assert f'href="{file_review_url}"' in html
-          for page in ("tutorials", "examples/basic-eda"):
-              assert (Path(config.site_dir) / page / "index.html").is_file()
-          assert f'href="{urljoin(config.site_url, "try-noweda/")}"' in html
-          sandbox = Path(config.site_dir) / "try-noweda" / "index.html"
-          assert 'id="sandbox-run"' in sandbox.read_text(encoding="utf-8")
-          assert (Path(config.site_dir) / "assets/javascripts/sandbox-worker.js").is_file()
-          assert 'href="https://github.com/NowDataLab/NowEDA/blob/main/CODE_OF_CONDUCT.md"' in html
-          assert Path("CODE_OF_CONDUCT.md").is_file()
-          preview_path = "tutorials/assets/customers-report.html"
-          assert f'href="{urljoin(config.site_url, preview_path)}"' in html
-          preview = (Path(config.site_dir) / preview_path).read_text(encoding="utf-8")
-          assert "5,000 rows and 5 columns analyzed" in preview
-          assert "Before and after cleanup" in preview and "Customer satisfaction scores" in preview
-          for label in ["Findings to review", "Use your own CSV"]:
-              assert f"<strong>{escape(label)}</strong>" in html, label
-          PY
+        run: python scripts/check_readme.py
       - name: Install and smoke-test the built wheel outside the source tree
         env:
           MPLBACKEND: Agg
         run: |
           python -m pip install dist/*.whl
-          cp examples/customers.csv "$RUNNER_TEMP/customers.csv"
-          cd "$RUNNER_TEMP"
-          python - <<'PY'
-          from pathlib import Path
-          import os
-          import re
-          import subprocess
-
-          repository = Path(os.environ["GITHUB_WORKSPACE"])
-          readme = (repository / "README.md").read_text(encoding="utf-8")
-          quick_start = readme.split("## Quick start\n", 1)[1].split("\n## ", 1)[0]
-          examples = re.findall(r"^```python\n(.*?)^```", quick_start, re.MULTILINE | re.DOTALL)
-          assert len(examples) == 3
-
-          import pandas as pd
-          pandas_compare = pd.DataFrame.compare
-          import noweda
-          assert pd.DataFrame.compare is pandas_compare
-          df = pd.DataFrame({"email": ["example@example.org"]})
-          assert df.summary_eda()["pii"]["email"]["email"] == 1
-          measurements = pd.DataFrame({
-              "input": [float(i) for i in range(80)],
-              "result": [2 * i + 13 * (i % 7) for i in range(80)],
-          })
-          charts = measurements.viz_eda(target="result", max_plots=3)
-          assert charts["figures"] and charts["diagnostic_models"]
-          assert noweda.__version__
-
-          notebook = {}
-          for example in examples:
-              exec(compile(example, "README.md Quick start", "exec"), notebook)
-
-          guide = (repository / "docs/quickstart.md").read_text(encoding="utf-8")
-          example, = re.findall(r"^```python\n(.*?)^```", guide, re.MULTILINE | re.DOTALL)
-          exec(compile(example, "docs/quickstart.md", "exec"), {})
-
-          tutorial_path = "docs/examples/basic-eda.md"
-          tutorial = (repository / tutorial_path).read_text(encoding="utf-8")
-          lesson = {}
-          for example in re.findall(r"^```python\n(.*?)^```", tutorial, re.MULTILINE | re.DOTALL):
-              exec(compile(example, tutorial_path, "exec"), lesson)
-          assert lesson["cleaned"].shape == (4975, 5)
-          assert lesson["cleaned"]["last_login_timestamp"].isna().sum() == 262
-          assert lesson["charts"]["plots_generated"] == 2
-          assert any(
-              diagnostic["model"] == "logistic_regression"
-              for diagnostic in lesson["charts"]["diagnostic_models"]
-          )
-          assert "<html" in Path("customer-review.html").read_text(encoding="utf-8")
-
-          subprocess.run(["noweda", "customers.csv", "--html", "report.html"], check=True)
-          assert "<html" in Path("report.html").read_text(encoding="utf-8")
-          PY
+          python scripts/check_quickstart.py
       - uses: actions/upload-artifact@v4
         with:
           name: distributions
@@ -324,12 +265,13 @@ jobs:
   pr-check:
     name: PR CI
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [pr-requirements, test, build, browser-demo, windows-smoke, macos-smoke, dependency-review]
+    needs: [pr-requirements, lint, test, build, browser-demo, windows-smoke, macos-smoke, dependency-review]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs passed
         env:
           REQUIREMENTS_RESULT: ${{ needs.pr-requirements.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
           TEST_RESULT: ${{ needs.test.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           BROWSER_RESULT: ${{ needs.browser-demo.result }}
@@ -337,7 +279,7 @@ jobs:
           MACOS_RESULT: ${{ needs.macos-smoke.result }}
           DEPENDENCY_RESULT: ${{ needs.dependency-review.result }}
         run: |
-          for job in REQUIREMENTS_RESULT TEST_RESULT BUILD_RESULT BROWSER_RESULT WINDOWS_RESULT MACOS_RESULT DEPENDENCY_RESULT; do
+          for job in REQUIREMENTS_RESULT LINT_RESULT TEST_RESULT BUILD_RESULT BROWSER_RESULT WINDOWS_RESULT MACOS_RESULT DEPENDENCY_RESULT; do
             if [ "${!job}" != success ]; then
               echo "::error::$job finished with ${!job}. See the job log for details."
               exit 1

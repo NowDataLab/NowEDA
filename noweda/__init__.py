@@ -1,6 +1,6 @@
 from .io import read, read_chunked, read_chunked_eda, read_eda
 from .large import LargeDataset
-from .accessor import NowEDAAccessor
+from .accessor import NowEDAAccessor as NowEDAAccessor
 from ._dataframe_methods import register_dataframe_methods as _register_dataframe_methods
 
 from ._version import __version__

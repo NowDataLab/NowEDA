@@ -817,6 +817,7 @@ class NowEDAAccessor:
 
         _BOLD  = "\033[1m"
         _CYAN  = "\033[36m"
+        _YELLOW = "\033[33m"
         _RESET = "\033[0m"
 
         print(f"\n{_BOLD}{_CYAN}{'='*70}{_RESET}")
@@ -889,8 +890,8 @@ class NowEDAAccessor:
             if col.nunique() > 50:
                 print(f"\n{_YELLOW}⚠ High Cardinality Warning:{_RESET}")
                 print(f"  This column has {col.nunique()} unique values.")
-                print(f"  One-hot encoding will create many features.")
-                print(f"  Consider: Target Encoding, Frequency Encoding, or dropping low-frequency values")
+                print("  One-hot encoding will create many features.")
+                print("  Consider: Target Encoding, Frequency Encoding, or dropping low-frequency values")
 
         print(f"\n{_CYAN}{'='*70}{_RESET}\n")
 

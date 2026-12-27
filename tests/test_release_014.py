@@ -7,7 +7,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import noweda
 from noweda.ml_utils import calculate_vif
 from noweda.plugins.encoding import EncodingDetectionPlugin
 from noweda.plugins.pii import PIIDetectorPlugin

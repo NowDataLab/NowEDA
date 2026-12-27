@@ -4,14 +4,21 @@ All notable changes to NowEDA are documented here.
 
 ---
 
-## Unreleased
+## [0.3.4]
 
-- Added a browser demo that runs the README orders example with the published
-  NowEDA package.
-- Stacked the Try NowEDA editor above its output on desktop and mobile.
+- Added Try NowEDA, an editable Python example that runs in the browser. The
+  editor sits above the output on desktop and mobile.
+- Fixed a column-profile crash when a text column has more than 50 distinct values.
+- Generated the README badges from package metadata and removed their
+  dependency on external badge services.
+- Added a project Code of Conduct with a private reporting channel.
+- Added one local command to refresh badges and run Python, browser, docs,
+  packaging, CLI, and notebook checks.
+- Added a required Ruff check, a coverage report, and scheduled smoke tests on
+  Python 3.9, 3.10, and 3.12.
 - CI runs the demo in Chromium, Firefox, and WebKit, including error recovery,
   cancellation, and reruns.
-- Added a project Code of Conduct with a private reporting channel.
+- The PR check reserves version-file changes for maintainer release branches.
 
 ---
 

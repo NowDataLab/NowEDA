@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.check_pr_requirements import check_requirements
+from scripts.check_pr_requirements import RELEASE_MAINTAINER_ID, check_release_ownership, check_requirements
 
 
 BASE_CHANGELOG = "# Changelog\n\n## Unreleased\n\n- Existing note.\n\n## [0.3.2]\n\n- Published note.\n"
@@ -57,6 +57,24 @@ def test_changelog_check_accepts_notes_under_the_new_package_version():
     assert check_requirements(body, paths, BASE_CHANGELOG, changelog, release_version="0.3.3") == []
     assert check_requirements(body, paths, BASE_CHANGELOG, changelog)
     assert check_requirements(body, paths, BASE_CHANGELOG, changelog, release_version="0.3.4")
+
+
+@pytest.mark.parametrize(("author", "head_repo", "allowed"), [
+    (RELEASE_MAINTAINER_ID, {"id": 100}, True),
+    (RELEASE_MAINTAINER_ID, {"id": 200}, False),
+    (RELEASE_MAINTAINER_ID, None, False),
+    (42, {"id": 100}, False),
+    (42, {"id": 200}, False),
+])
+def test_version_file_changes_require_a_maintainer_release_branch(author, head_repo, allowed):
+    pull_request = {
+        "user": {"id": author},
+        "head": {"repo": head_repo},
+        "base": {"repo": {"id": 100}},
+    }
+    assert not check_release_ownership(pull_request, ("noweda/cli.py",))
+    errors = check_release_ownership(pull_request, ("noweda/_version.py",))
+    assert (errors == []) is allowed
 
 
 def test_template_hints_alone_do_not_pass_the_check():

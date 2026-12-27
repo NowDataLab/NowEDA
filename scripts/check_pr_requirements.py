@@ -11,6 +11,7 @@ import subprocess
 CHANGELOG = "docs/changelog.md"
 VERSION_FILE = "noweda/_version.py"
 PACKAGE_FILES = {"pyproject.toml", "setup.py", "MANIFEST.in"}
+RELEASE_MAINTAINER_ID = 55808718  # GitHub account codewithdaniel1.
 
 
 def sections(body):
@@ -39,6 +40,17 @@ def changelog_entries(changelog, heading):
 def _release_version(source):
     match = re.search(r"""^__version__[ \t]*=[ \t]*["'](\d+\.\d+\.\d+)["'][ \t]*$""", source, re.M)
     return tuple(map(int, match[1].split("."))) if match else None
+
+
+def check_release_ownership(pull_request, changed_paths):
+    if VERSION_FILE not in changed_paths:
+        return []
+    maintainer = (pull_request.get("user") or {}).get("id") == RELEASE_MAINTAINER_ID
+    head_repo = (pull_request.get("head") or {}).get("repo") or {}
+    base_repo = (pull_request.get("base") or {}).get("repo") or {}
+    if maintainer and head_repo.get("id") and head_repo["id"] == base_repo.get("id"):
+        return []
+    return [f"Changes to {VERSION_FILE} belong in a release PR opened by the maintainer from this repository."]
 
 
 def check_requirements(body, changed_paths, base_changelog, candidate_changelog, *, release_version=None):
@@ -97,6 +109,7 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog,
 
 def main():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    pull_request = event["pull_request"]
     # On pull_request, checkout uses GitHub's merge commit. Its first parent is the base.
     base = "HEAD^1"
     changed_paths = subprocess.check_output(
@@ -112,13 +125,14 @@ def main():
         if previous and candidate and candidate > previous:
             release_version = ".".join(map(str, candidate))
     errors = check_requirements(
-        event["pull_request"]["body"], changed_paths, base_changelog, candidate_changelog,
+        pull_request["body"], changed_paths, base_changelog, candidate_changelog,
         release_version=release_version,
     )
+    errors.extend(check_release_ownership(pull_request, changed_paths))
     for error in errors:
         print(f"::error::{error}")
     if not errors:
-        print("PR description, changelog, and AI disclosure checks passed.")
+        print("PR description, changelog, AI disclosure, and release ownership checks passed.")
     return bool(errors)
 
 

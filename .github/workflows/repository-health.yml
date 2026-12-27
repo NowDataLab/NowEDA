@@ -19,6 +19,32 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 14 * * 1'
     uses: ./.github/workflows/ci.yml
 
+  compatibility:
+    name: Python ${{ matrix.python }} compatibility smoke test
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 14 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install and check package dependencies
+        run: |
+          python -m pip install .
+          python -m pip check
+      - name: Run the installed quick starts and tutorial
+        working-directory: ${{ runner.temp }}
+        env:
+          MPLBACKEND: Agg
+        run: python "$GITHUB_WORKSPACE/scripts/check_quickstart.py"
+
   pypi:
     name: Smoke-test the published PyPI package
     runs-on: ubuntu-latest
@@ -94,9 +120,10 @@ jobs:
     name: Open issues for repository health findings
     if: >-
       ${{ !cancelled() && github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main'
-          && (needs.ci.result == 'failure' || needs.pypi.result == 'failure' || needs.docs.result == 'failure'
+          && (needs.ci.result == 'failure' || needs.compatibility.result == 'failure'
+              || needs.pypi.result == 'failure' || needs.docs.result == 'failure'
               || (needs.pypi.outputs.advisories != '' && needs.pypi.outputs.advisories != '[]')) }}
-    needs: [ci, pypi, docs]
+    needs: [ci, compatibility, pypi, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -113,6 +140,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RESULT: ${{ needs.ci.result }}
+          COMPATIBILITY_RESULT: ${{ needs.compatibility.result }}
           PYPI_RESULT: ${{ needs.pypi.result }}
           SMOKE_RESULT: ${{ needs.pypi.outputs.smoke }}
           DOCS_RESULT: ${{ needs.docs.result }}

@@ -4,10 +4,7 @@ Comprehensive format + edge case tests for NowEDA.
 Every test creates its own file in a tmp_path fixture so there are no
 leftover artefacts and tests are fully isolated.
 """
-import io
 from importlib.util import find_spec
-import os
-import pickle
 import warnings
 
 import numpy as np

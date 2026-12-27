@@ -7,16 +7,18 @@ the change and why it matters. For a bug fix, include a small regression test
 that exercises the normal entry point when the existing tests miss the bug.
 For a new feature or behavior change, update the relevant example and docs.
 
+Maintainers handle version bumps in separate release PRs and publish to PyPI.
+PR CI checks that version changes come from the release maintainer.
+
 ## Before requesting review
 
 - **Summary** describes the change and links any related issue.
 - **Testing** lists the commands, manual checks, or CI checks you used. Explain
   any checks you could not run.
 - **Changelog** uses `Status: Added` for a new bullet under `Unreleased` in
-  [docs/changelog.md](docs/changelog.md). For a release, put the notes under
-  the new package version. Changes to `noweda/` or package configuration
-  require an entry. For maintenance-only changes outside the package, use
-  `Status: Not needed` and explain why in `Reason:`.
+  [docs/changelog.md](docs/changelog.md). Changes to `noweda/` or package
+  configuration require an entry. For maintenance-only changes outside the
+  package, use `Status: Not needed` and explain why in `Reason:`.
 - **AI assistance** answers `Used AI: Yes` or `Used AI: No`. If you used AI,
   name the tools and explain their role. Include the variant in the model
   label, as in `Models: GPT-6 Sol`. When several variants share a family,
@@ -31,37 +33,35 @@ of the changelog, testing summary, and AI disclosure.
 
 ## Run checks locally
 
-In a virtual environment, install the project and test dependencies.
+Once per virtual environment, install the check dependencies with Python 3.11
+or later.
 
 ```bash
-python -m pip install -e ".[test]"
-python -m pytest tests/ -q
+python -m pip install -r requirements-checks.txt
 ```
 
-To check changes to the docs, install the docs tools and build the site.
+From the repository root, run the local checks with one command.
 
 ```bash
-python -m pip install "mkdocs<2" mkdocs-material mkdocs-autorefs
-python -m mkdocs build --strict
+python scripts/check_all.py
 ```
 
-To run the browser demo tests against the built docs, install Playwright’s
-test dependencies and browsers. Use `--with-deps` on Linux if the browsers
-need system libraries.
-
-```bash
-python -m pip install -r browser_tests/requirements.txt
-python -m playwright install chromium firefox webkit
-python -m pytest browser_tests/ --browser chromium --browser firefox --browser webkit
-```
+The command refreshes the badges, runs Ruff and the Python suite with coverage, builds the docs in
+strict mode, and checks the demo in Chromium, Firefox, and WebKit. It also
+checks the PyPI README, builds and validates the distributions, and runs the
+CLI, notebook, and tutorial checks against the built wheel. Browser binaries
+download on first use. On Linux, run `python -m playwright install --with-deps`
+if system libraries are missing. Failed browser checks retain screenshots and
+traces under `build/browser-check-results/`.
 
 PR CI starts when a PR opens, receives new commits or edits, reopens, or changes
 its draft status, labels, assignees, or review requests. A newer run cancels
-the older run for that PR. The required checks cover the Linux test matrix,
+the older run for that PR. The required checks cover Ruff, the Linux test matrix,
 the package and documentation build, dependency review, and the installed
 wheel on Windows and macOS. Both wheel checks execute the beginner playground
 notebook and the full tutorial. The browser demo runs in Chromium, Firefox,
-and WebKit on PRs, releases, and the weekly main-branch check.
+and WebKit on PRs, releases, and the weekly main-branch check. One Linux job
+publishes the Python coverage report in its Actions summary.
 
 ## Repository health issues
 
@@ -69,7 +69,8 @@ The [Repository health workflow](.github/workflows/repository-health.yml)
 runs daily. It checks the published docs, tutorials, charts, and sample data,
 and installs the PyPI package in a fresh environment to test HTML and JSON
 exports. It audits the installed dependencies for published advisories. The
-Monday run also tests and builds `main`.
+Monday run also tests and builds `main` and checks the installed quick starts
+and tutorial on Python 3.9, 3.10, and 3.12.
 
 The workflow opens a `[Repo health]` issue for each failed check or public
 advisory. An open issue covers repeat findings until it is closed. Issues link

@@ -4,9 +4,9 @@
   <img src="./docs/assets/noweda-wordmark-fallback.svg" alt="NowEDA" width="480" />
 </picture>
 
-[![PyPI version](https://img.shields.io/pypi/v/noweda?cacheSeconds=300)](https://pypi.org/project/noweda/)
-[![Python 3.8 - 3.13](https://img.shields.io/badge/python-3.8%20--%203.13-blue)](https://nowdatalab.github.io/NowEDA/installation/)
-[![MIT license](https://img.shields.io/pypi/l/noweda)](https://github.com/NowDataLab/NowEDA/blob/main/LICENSE)
+<a href="https://pypi.org/project/noweda/"><img src="./docs/assets/pypi-version.svg" alt="NowEDA version on PyPI" /></a>
+<a href="https://nowdatalab.github.io/NowEDA/installation/"><img src="./docs/assets/python-versions.svg" alt="Supported Python versions" /></a>
+<a href="https://github.com/NowDataLab/NowEDA/blob/main/LICENSE"><img src="./docs/assets/package-license.svg" alt="Package license" /></a>
 
 # NowEDA — Automated Exploratory Data Analysis for Python and pandas
 

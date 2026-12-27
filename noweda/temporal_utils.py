@@ -2,7 +2,6 @@
 
 from noweda.dtypes import is_textual
 import pandas as pd
-import numpy as np
 
 
 def detect_temporal_columns(df):

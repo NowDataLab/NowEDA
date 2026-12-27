@@ -8,7 +8,7 @@ description: Use NowEDA to profile a pandas DataFrame, find missing values and d
 
 # NowEDA — Automated Exploratory Data Analysis for Python and pandas
 
-[![PyPI version](https://img.shields.io/pypi/v/noweda?label=PyPI)](https://pypi.org/project/noweda/)
+[![NowEDA version on PyPI](assets/pypi-version.svg)](https://pypi.org/project/noweda/)
 
 Find missing values, duplicate rows, and unusual columns in your pandas
 DataFrame. NowEDA shows which checks to review first and gives you detailed

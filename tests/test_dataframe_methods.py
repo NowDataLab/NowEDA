@@ -178,6 +178,14 @@ def test_profile_column_handles_no_observations(values, message, capsys):
     assert message in capsys.readouterr().out
 
 
+def test_profile_column_warns_about_high_cardinality(capsys):
+    data = pd.DataFrame({"label": [f"category {index}" for index in range(51)]})
+    data.profile_column_eda("label")
+    output = capsys.readouterr().out
+    assert "High Cardinality Warning" in output
+    assert "51 unique values" in output
+
+
 def test_profile_column_reports_low_skew_without_claiming_normality(capsys):
     pd.DataFrame({"value": [-10] * 20 + [10] * 20}).profile_column_eda("value")
 

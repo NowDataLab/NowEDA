@@ -69,6 +69,12 @@ def test_scan_failure_and_package_failure_are_reported_separately():
     assert [item.key for item in findings] == ["pypi-smoke"]
 
 
+def test_compatibility_failures_have_their_own_issue():
+    findings = health.findings_for_run("success", "success", "success", "success", [],
+                                      compatibility_result="failure")
+    assert [item.key for item in findings] == ["python-compatibility"]
+
+
 def test_reporter_matches_open_issues_by_title_or_marker_and_creates_new_issue_once(monkeypatch):
     old_title = health.Finding("source-ci", "Test failure", "The suite failed.")
     renamed = health.Finding("published-docs", "Missing tutorial", "The tutorial failed to load.")

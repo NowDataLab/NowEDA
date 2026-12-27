@@ -57,12 +57,18 @@ def read_advisories(report, status):
     return advisories
 
 
-def findings_for_run(ci_result, pypi_result, smoke_result, docs_result, advisories):
+def findings_for_run(ci_result, pypi_result, smoke_result, docs_result, advisories, *, compatibility_result=None):
     findings = []
     if ci_result == "failure":
         findings.append(Finding(
             "source-ci", "[Repo health] Main branch tests or build failed",
             "The scheduled source tests or package build failed. Check the failed job and reproduce its command locally.",
+        ))
+    if compatibility_result == "failure":
+        findings.append(Finding(
+            "python-compatibility", "[Repo health] Supported Python smoke test failed",
+            "The installed quick starts or tutorial failed on Python 3.9, 3.10, or 3.12. "
+            "See the failed compatibility job for the Python version and error.",
         ))
     if pypi_result == "failure":
         if smoke_result == "success":
@@ -159,6 +165,7 @@ def main():
     findings = findings_for_run(
         env.get("CI_RESULT"), env.get("PYPI_RESULT"), env.get("SMOKE_RESULT"), env.get("DOCS_RESULT"),
         json.loads(env.get("ADVISORIES") or "[]"),
+        compatibility_result=env.get("COMPATIBILITY_RESULT"),
     )
     open_new_issues(findings, repository, run_url, env["GITHUB_SHA"])
 

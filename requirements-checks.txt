@@ -1,0 +1,13 @@
+-e .[test]
+-r browser_tests/requirements.txt
+-r requirements-quality.txt
+mkdocs<2
+mkdocs-material
+mkdocs-autorefs
+build
+setuptools>=61
+wheel
+twine
+readme_renderer[md]
+ipykernel
+nbclient

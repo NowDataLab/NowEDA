@@ -78,7 +78,6 @@ def mutual_information(x, y, bins=10):
     """Calculate mutual information between two variables (numeric or categorical)."""
     try:
         from sklearn.metrics import mutual_info_score
-        from sklearn.preprocessing import KBinsDiscretizer
 
         # Handle NaN
         mask = ~(pd.isna(x) | pd.isna(y))
