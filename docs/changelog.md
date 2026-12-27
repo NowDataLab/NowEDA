@@ -4,6 +4,13 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## Unreleased
+
+- The README opens with a responsive customer report preview and includes
+  terminal and Jupyter installation instructions in Quick start.
+
+---
+
 ## [0.3.5]
 
 - HTML reports use a document layout with priority findings, compact tables,
