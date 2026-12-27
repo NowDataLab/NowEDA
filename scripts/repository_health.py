@@ -1,7 +1,7 @@
 """Turn scheduled health checks and public dependency advisories into issues."""
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import os
 from pathlib import Path
@@ -12,6 +12,21 @@ from tempfile import TemporaryDirectory
 
 BOOTSTRAP_PACKAGES = {"pip", "setuptools", "wheel"}
 GITHUB_ADVISORY = re.compile(r"GHSA(?:-[a-z0-9]{4}){3}")
+FAILURE_CONCLUSIONS = {"failure", "timed_out"}
+CHECK_JOBS = {
+    "source-ci": re.compile(r"Test and build main / .+"),
+    "python-compatibility": re.compile(r"Python \d+(?:\.\d+)+ compatibility smoke test"),
+    "pypi-smoke": re.compile(r"Smoke-test the published PyPI package"),
+    "published-docs": re.compile(r"Check the published docs"),
+}
+PYTHON_SETUP_ERROR = re.compile(
+    r"The version '([0-9]+(?:\.[0-9]+)+)' with architecture '(x64|x86|arm64)' "
+    r"was not found for ((?:Ubuntu|Windows|macOS) [0-9]+(?:\.[0-9]+)*)\."
+)
+PUBLIC_DOCS_ERROR = re.compile(
+    r"Could not load (https://nowdatalab\.github\.io/NowEDA/[A-Za-z0-9/._-]*"
+    r"|https://raw\.githubusercontent\.com/NowDataLab/NowEDA/main/examples/customers\.csv)"
+)
 
 
 @dataclass(frozen=True)
@@ -57,34 +72,36 @@ def read_advisories(report, status):
     return advisories
 
 
-def findings_for_run(ci_result, pypi_result, smoke_result, docs_result, advisories, *, compatibility_result=None):
+def findings_for_run(
+    ci_result, pypi_result, smoke_result, docs_result, advisories, *,
+    compatibility_result=None, audited_noweda_version=None,
+):
     findings = []
     if ci_result == "failure":
         findings.append(Finding(
             "source-ci", "[Repo health] Main branch tests or build failed",
-            "The scheduled source tests or package build failed. Check the failed job and reproduce its command locally.",
+            "A job in the main-branch test and build workflow failed.",
         ))
     if compatibility_result == "failure":
         findings.append(Finding(
             "python-compatibility", "[Repo health] Supported Python smoke test failed",
-            "The installed quick starts or tutorial failed on Python 3.9, 3.10, or 3.12. "
-            "See the failed compatibility job for the Python version and error.",
+            "A Python compatibility job failed. Its steps cover Python setup, package installation, and the installed examples.",
         ))
     if pypi_result == "failure":
         if smoke_result == "success":
             findings.append(Finding(
-                "dependency-audit", "[Repo health] Published package dependency audit did not finish",
-                "The installed package passed its smoke test. Check the audit step for a scanner or advisory service error.",
+                "dependency-audit", "[Repo health] Published PyPI check failed after its smoke test",
+                "The installed package passed its smoke test. GitHub recorded a failure later in the same job.",
             ))
         else:
             findings.append(Finding(
-                "pypi-smoke", "[Repo health] Published PyPI package failed its smoke test",
-                "A clean PyPI install or the CSV-to-HTML-and-JSON workflow failed. See the install and smoke-test step.",
+                "pypi-smoke", "[Repo health] Published PyPI smoke check failed",
+                "The published-package check did not complete its smoke test successfully.",
             ))
     if docs_result == "failure":
         findings.append(Finding(
-            "published-docs", "[Repo health] Published documentation is unreachable",
-            "A public docs page, chart, or tutorial dataset could not be loaded. The failed step lists the URL.",
+            "published-docs", "[Repo health] Published documentation check failed",
+            "The workflow could not verify all published documentation and tutorial assets.",
         ))
 
     for advisory in advisories:
@@ -100,16 +117,103 @@ def findings_for_run(ci_result, pypi_result, smoke_result, docs_result, advisori
             else f"https://osv.dev/vulnerability/{advisory_id}"
         )
         guidance = (
-            "Public fix versions: " + ", ".join(f"`{fix}`" for fix in fixes) + "."
+            "The audit feed lists " + ", ".join(f"`{fix}`" for fix in fixes) + " as fixed versions."
             if fixes else "The audit feed listed no fixed version."
         )
+        package_install = "the published NowEDA package"
+        if audited_noweda_version and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.!+_-]*", audited_noweda_version):
+            package_install = f"`noweda=={audited_noweda_version}` from PyPI"
         findings.append(Finding(
             f"advisory:{name}:{advisory_id}", f"[Repo health] {name} dependency advisory {advisory_id}",
-            f"A clean install of the published NowEDA package selected `{name}=={version}`. "
-            f"pip-audit reported [{advisory_id}]({advisory_url}). "
+            f"A clean install of {package_install} selected `{name}=={version}`. "
+            f"pip-audit reported [{advisory_id}]({advisory_url}).\n\n"
             f"{guidance} Check which supported environments resolve to this version before updating dependencies.",
         ))
     return findings
+
+
+def evidence_pages(endpoint):
+    try:
+        return json.loads(subprocess.check_output(
+            ["gh", "api", "--paginate", "--slurp", endpoint],
+            text=True, stderr=subprocess.DEVNULL, timeout=15,
+        ))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        print("GitHub Actions evidence is unavailable. The issue will still link to the run.")
+        return []
+
+
+def verified_diagnostics(repository, group, job, failed_steps):
+    # Use only recognized annotations. Logs and free-form messages may contain sensitive values.
+    setup_failed = any(name.startswith("Run actions/setup-python@") for name in failed_steps)
+    docs_failed = group == "published-docs" and "Check public docs, tutorials, and sample data" in failed_steps
+    if not (setup_failed or docs_failed):
+        return []
+    check_run = re.search(r"/check-runs/([1-9]\d*)$", job.get("check_run_url") or "")
+    if check_run is None:
+        return []
+
+    pages = evidence_pages(f"repos/{repository}/check-runs/{check_run[1]}/annotations?per_page=100")
+    diagnostics = []
+    for page in pages:
+        for annotation in page:
+            if annotation.get("annotation_level") != "failure":
+                continue
+            first_line = (annotation.get("message") or "").partition("\n")[0]
+            setup_error = PYTHON_SETUP_ERROR.fullmatch(first_line) if setup_failed else None
+            docs_error = PUBLIC_DOCS_ERROR.fullmatch(first_line) if docs_failed else None
+            if setup_error:
+                version, architecture, platform = setup_error.groups()
+                diagnostics.append(f"GitHub could not find Python `{version}` for `{platform}` (`{architecture}`).")
+            elif docs_error:
+                diagnostics.append(f"The public URL check failed for <{docs_error[1]}>.")
+    return list(dict.fromkeys(diagnostics))
+
+
+def inline_label(value):
+    return "`" + " ".join(value.split()).replace("`", "'")[:160] + "`"
+
+
+def run_failure_details(repository, run_id, attempt, run_url):
+    """Group verified job and step failures for the attempt that reported them."""
+    pages = evidence_pages(f"repos/{repository}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100")
+    groups = {}
+    for page in pages:
+        for job in page["jobs"]:
+            if job["conclusion"] not in FAILURE_CONCLUSIONS:
+                continue
+            group = next((key for key, name in CHECK_JOBS.items() if name.fullmatch(job["name"])), None)
+            if group is None:
+                continue
+            job_url = f"{run_url}/job/{int(job['id'])}"
+            result = job["conclusion"].replace("_", " ")
+            steps = [
+                step["name"] for step in (job.get("steps") or [])
+                if step.get("conclusion") in FAILURE_CONCLUSIONS
+            ]
+            lines = [f"- [{inline_label(job['name'])}]({job_url}) ({result})"]
+            if job.get("labels"):
+                lines.append("  - Runner labels " + ", ".join(map(inline_label, job["labels"])))
+            if steps:
+                lines.append("  - Failed steps " + ", ".join(map(inline_label, steps)))
+            lines.extend(f"  - {detail}" for detail in verified_diagnostics(repository, group, job, steps))
+            groups.setdefault(group, []).append("\n".join(lines))
+    return groups
+
+
+def add_run_evidence(findings, repository, run_id, attempt, run_url):
+    groups = ["pypi-smoke" if finding.key == "dependency-audit" else finding.key for finding in findings]
+    if not any(group in CHECK_JOBS for group in groups):
+        return findings
+
+    failure_details = run_failure_details(repository, run_id, attempt, run_url)
+    output = []
+    for finding, group in zip(findings, groups):
+        if group in failure_details:
+            details = "\n".join(failure_details[group])
+            finding = replace(finding, details=f"{finding.details}\n\n### Failed jobs\n\n{details}")
+        output.append(finding)
+    return output
 
 
 def open_new_issues(findings, repository, run_url, commit):
@@ -158,16 +262,16 @@ def main():
 
     env = os.environ
     repository = env["GITHUB_REPOSITORY"]
-    run_url = (
-        f"{env['GITHUB_SERVER_URL']}/{repository}/actions/runs/{env['GITHUB_RUN_ID']}"
-        f"/attempts/{env['GITHUB_RUN_ATTEMPT']}"
-    )
+    run_id, attempt = env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"]
+    run_url = f"{env['GITHUB_SERVER_URL']}/{repository}/actions/runs/{run_id}"
     findings = findings_for_run(
         env.get("CI_RESULT"), env.get("PYPI_RESULT"), env.get("SMOKE_RESULT"), env.get("DOCS_RESULT"),
         json.loads(env.get("ADVISORIES") or "[]"),
         compatibility_result=env.get("COMPATIBILITY_RESULT"),
+        audited_noweda_version=env.get("AUDITED_NOWEDA_VERSION"),
     )
-    open_new_issues(findings, repository, run_url, env["GITHUB_SHA"])
+    findings = add_run_evidence(findings, repository, run_id, attempt, run_url)
+    open_new_issues(findings, repository, f"{run_url}/attempts/{attempt}", env["GITHUB_SHA"])
 
 
 if __name__ == "__main__":

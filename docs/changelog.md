@@ -4,6 +4,13 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## Unreleased
+
+- Repository health issues link to failed jobs and steps, include recognized
+  GitHub error details, and identify the NowEDA version in dependency audits.
+
+---
+
 ## [0.3.6]
 
 - The README opens with a responsive customer report preview and includes

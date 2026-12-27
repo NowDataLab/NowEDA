@@ -51,6 +51,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       smoke: ${{ steps.smoke.outcome }}
+      installed_version: ${{ steps.smoke.outputs.installed_version }}
       advisories: ${{ steps.audit.outputs.advisories }}
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +70,7 @@ jobs:
           source smoke-venv/bin/activate
           python -m pip install --disable-pip-version-check noweda
           python -m pip check
+          python -c 'from importlib.metadata import version; print("installed_version=" + version("noweda"))' >> "$GITHUB_OUTPUT"
           printf 'amount,category\n10,A\n20,B\n20,B\n' > health-check.csv
           noweda health-check.csv --html health-check.html --json health-check.json
           python - <<'PY'
@@ -127,6 +129,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
+      checks: read
       contents: read
       issues: write
     steps:
@@ -144,5 +148,6 @@ jobs:
           PYPI_RESULT: ${{ needs.pypi.result }}
           SMOKE_RESULT: ${{ needs.pypi.outputs.smoke }}
           DOCS_RESULT: ${{ needs.docs.result }}
+          AUDITED_NOWEDA_VERSION: ${{ needs.pypi.outputs.installed_version }}
           ADVISORIES: ${{ needs.pypi.outputs.advisories }}
         run: python scripts/repository_health.py report

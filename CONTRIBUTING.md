@@ -133,6 +133,10 @@ Monday run also tests and builds `main` and checks the installed quick starts
 and tutorial on Python 3.9, 3.10, and 3.12.
 
 The workflow opens a `[Repo health]` issue for each failed check or public
-advisory. An open issue covers repeat findings until it is closed. Issues link
-to the run and, when available, the public advisory and fixed versions. To run
-the checks manually, open **Actions → Repository health → Run workflow**.
+advisory. An open issue covers repeat findings until it is closed. Failure
+reports link to the exact job and list the runner labels and failed steps.
+Recognized GitHub annotations add details such as a missing Python build or
+the URL that failed a docs check. Advisory reports include the installed
+NowEDA and dependency versions, the advisory link, and any fixed versions
+listed by the audit. To run the checks manually, open
+**Actions → Repository health → Run workflow**.
