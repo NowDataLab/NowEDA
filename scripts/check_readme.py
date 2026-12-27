@@ -24,7 +24,13 @@ def check_readme(text, site, site_url):
 
     html = render(text)
     assert html is not None, "Could not render the README as PyPI Markdown"
-    for image in ("noweda-wordmark-fallback.svg", "churn-chart-light.png", *badge_contents(ROOT)):
+    images = (
+        "noweda-wordmark-fallback.svg",
+        "readme-report-preview-light.png",
+        "churn-chart-light.png",
+        *badge_contents(ROOT),
+    )
+    for image in images:
         assert f'src="{RAW_REPOSITORY}docs/assets/{image}"' in html, image
         assert (site / "assets" / image).is_file(), image
     for page in ("tutorials", "examples/basic-eda", "try-noweda"):

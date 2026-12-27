@@ -2,20 +2,20 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/noweda-wordmark-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="./docs/assets/noweda-wordmark-light.svg" />
-    <img src="./docs/assets/noweda-wordmark-fallback.svg" alt="NowEDA" width="440" />
+    <img src="./docs/assets/noweda-wordmark-fallback.svg" alt="NowEDA" width="220" />
   </picture>
 </p>
 
-<h1 align="center">Automated EDA for pandas</h1>
+<h1 align="center">Automated EDA for Python</h1>
 
 <p align="center">
-  NowEDA brings automated exploratory data analysis to Python.<br />
-  Review data quality, explore patterns, and choose a first model to test.
+  See what needs attention in a new dataset.<br />
+  NowEDA automates exploratory data analysis, from quality checks to charts and model guidance.
 </p>
 
 <p align="center">
   <strong><a href="https://nowdatalab.github.io/NowEDA/try-noweda/">Try NowEDA in your browser</a></strong> ·
-  <a href="https://nowdatalab.github.io/NowEDA/tutorials/assets/customers-report.html">Open an example report</a> ·
+  <a href="https://nowdatalab.github.io/NowEDA/tutorials/assets/customers-report.html">View a sample report</a> ·
   <a href="https://nowdatalab.github.io/NowEDA/">Documentation</a>
 </p>
 
@@ -23,6 +23,17 @@
   <a href="https://pypi.org/project/noweda/"><img src="./docs/assets/pypi-version.svg" alt="NowEDA version on PyPI" /></a>
   <a href="https://nowdatalab.github.io/NowEDA/installation/"><img src="./docs/assets/python-versions.svg" alt="Supported Python versions" /></a>
   <a href="https://github.com/NowDataLab/NowEDA/blob/main/LICENSE"><img src="./docs/assets/package-license.svg" alt="Package license" /></a>
+</p>
+
+<p align="center">
+  <a href="https://nowdatalab.github.io/NowEDA/tutorials/assets/customers-report.html">
+    <picture>
+      <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="./docs/assets/readme-report-preview-mobile-dark.png" />
+      <source media="(max-width: 560px) and (prefers-color-scheme: light)" srcset="./docs/assets/readme-report-preview-mobile-light.png" />
+      <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme-report-preview-dark.png" />
+      <img src="./docs/assets/readme-report-preview-light.png" width="880" alt="Open the synthetic customer report. It shows 5,000 rows, 264 missing login times, 25 repeated rows, and a satisfaction score chart with 25 flagged scores." />
+    </picture>
+  </a>
 </p>
 
 ## What NowEDA does
@@ -37,11 +48,15 @@
 
 ## Quick start
 
+### Install NowEDA
+
+Run this in a terminal.
+
 ```bash
 pip install noweda
 ```
 
-NowEDA requires Python 3.8 or later and includes plotting. In a notebook, run
+NowEDA requires Python 3.8 or later and includes plotting. In a Jupyter notebook, run
 `%pip install noweda` in a cell to install it for the active kernel.
 [Installation guide](https://nowdatalab.github.io/NowEDA/installation/)
 

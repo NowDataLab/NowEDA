@@ -32,14 +32,28 @@ DOCS_PAIRS = (
 # In the README, the img is also the fallback for renderers that strip source.
 README_PAIRS = (
     (
+        "",
         "docs/assets/noweda-wordmark-light.svg",
         "docs/assets/noweda-wordmark-dark.svg",
         "docs/assets/noweda-wordmark-fallback.svg",
     ),
     (
+        "",
         "docs/assets/churn-chart-light.png",
         "docs/assets/churn-chart-dark.png",
         "docs/assets/churn-chart-light.png",
+    ),
+    (
+        "",
+        "docs/assets/readme-report-preview-light.png",
+        "docs/assets/readme-report-preview-dark.png",
+        "docs/assets/readme-report-preview-light.png",
+    ),
+    (
+        "(max-width: 560px) and ",
+        "docs/assets/readme-report-preview-mobile-light.png",
+        "docs/assets/readme-report-preview-mobile-dark.png",
+        "docs/assets/readme-report-preview-light.png",
     ),
 )
 
@@ -152,12 +166,13 @@ def main():
         verify_files(site, light, dark)
 
     pictures = Images((repository / "README.md").read_text(encoding="utf-8")).pictures
-    for light, dark, fallback in README_PAIRS:
+    for media_prefix, light, dark, fallback in README_PAIRS:
         matching = [picture for picture in pictures if picture.get("fallback") == f"./{fallback}"]
         assert len(matching) == 1, f"README needs one picture with the fallback {fallback}"
         picture = matching[0]
-        assert picture.get("(prefers-color-scheme: dark)") == f"./{dark}", f"README dark image: {dark}"
-        light_source = picture.get("(prefers-color-scheme: light)", picture["fallback"])
+        dark_source = picture.get(f"{media_prefix}(prefers-color-scheme: dark)")
+        light_source = picture.get(f"{media_prefix}(prefers-color-scheme: light)", picture["fallback"])
+        assert dark_source == f"./{dark}", f"README dark image: {dark}"
         assert light_source == f"./{light}", f"README light image: {light}"
         verify_files(repository, light, dark)
         assert (repository / fallback).is_file(), f"Missing README fallback: {fallback}"
