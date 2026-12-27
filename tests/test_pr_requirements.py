@@ -10,9 +10,21 @@ BODY = """## Summary
 
 Clarify the report output.
 
+## Related issue
+
+None
+
+## User impact
+
+None
+
 ## Testing
 
 Verified the example in CI.
+
+## Documentation
+
+Updated the Quick Start.
 
 ## Changelog
 
@@ -59,6 +71,20 @@ def test_changelog_check_accepts_notes_under_the_new_package_version():
     assert check_requirements(body, paths, BASE_CHANGELOG, changelog, release_version="0.3.4")
 
 
+def test_release_pr_needs_the_same_review_details_as_a_contributor_pr():
+    body = BODY.replace("Status: Not needed", "Status: Added")
+    for section, answer in (
+        ("Related issue", "None"), ("User impact", "None"), ("Documentation", "Updated the Quick Start."),
+    ):
+        body = body.replace(f"## {section}\n\n{answer}\n\n", "")
+    changelog = BASE_CHANGELOG.replace("## Unreleased", "## [0.3.3]")
+    errors = check_requirements(
+        body, ("noweda/_version.py", "docs/changelog.md"), BASE_CHANGELOG, changelog, release_version="0.3.3",
+    )
+    assert len(errors) == 3
+    assert all(label in error for label, error in zip(("Related issue", "User impact", "Documentation"), errors))
+
+
 @pytest.mark.parametrize(("author", "head_repo", "allowed"), [
     (RELEASE_MAINTAINER_ID, {"id": 100}, True),
     (RELEASE_MAINTAINER_ID, {"id": 200}, False),
@@ -80,9 +106,33 @@ def test_version_file_changes_require_a_maintainer_release_branch(author, head_r
 def test_template_hints_alone_do_not_pass_the_check():
     template = Path(__file__).resolve().parents[1] / ".github/PULL_REQUEST_TEMPLATE.md"
     errors = check(template.read_text(encoding="utf-8"))
-    assert len(errors) == 4
+    assert len(errors) == 7
     assert "Fill in the Summary section of the PR description." in errors
     assert "Fill in the Testing section of the PR description." in errors
+
+
+@pytest.mark.parametrize("reference", [
+    "None", "#123", "Fixes #123", "NowDataLab/NowEDA#123",
+    "[Issue 123](https://github.com/NowDataLab/NowEDA/issues/123)",
+])
+def test_related_issue_accepts_standard_references_or_none(reference):
+    assert check(BODY.replace("## Related issue\n\nNone", f"## Related issue\n\n{reference}")) == []
+
+
+@pytest.mark.parametrize(("section", "original", "replacement", "expected"), [
+    ("Related issue", "None", "Needs investigation", "In Related issue, link a GitHub issue or write None."),
+    ("User impact", "None", "TBD", "In User impact, describe what users will notice or write None."),
+    ("Documentation", "Updated the Quick Start.", "None",
+     "In Documentation, list updates or explain why they are unnecessary."),
+])
+def test_pr_review_details_cannot_be_left_as_placeholders(section, original, replacement, expected):
+    body = BODY.replace(f"## {section}\n\n{original}", f"## {section}\n\n{replacement}")
+    assert check(body) == [expected]
+
+
+def test_internal_change_can_explain_why_docs_are_unnecessary():
+    body = BODY.replace("Updated the Quick Start.", "This only changes an internal CI check.")
+    assert check(body) == []
 
 
 def test_ai_use_requires_tools_model_and_scope():

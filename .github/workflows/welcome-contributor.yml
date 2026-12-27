@@ -1,0 +1,74 @@
+name: Welcome first pull request
+
+on:
+  workflow_run:
+    workflows: [Test and build]
+    types: [requested, in_progress]
+
+permissions: {}
+
+concurrency:
+  group: noweda-welcome-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  welcome:
+    if: github.repository == 'NowDataLab/NowEDA' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Welcome the author of their first PR
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // Resolve the PR from GitHub metadata, including when the run has no pull_requests for a fork.
+            // This job never checks out PR code or reads its artifacts.
+            const run = context.payload.workflow_run;
+            const head = run.head_repository;
+            if (!head?.owner?.login || !run.head_branch) return;
+
+            const base = context.payload.repository;
+            const { data: candidates } = await github.rest.pulls.list({
+              ...context.repo,
+              state: "open",
+              base: base.default_branch,
+              head: `${head.owner.login}:${run.head_branch}`,
+            });
+            const pr = candidates.find(candidate =>
+              candidate.head.repo?.id === head.id && candidate.head.sha === run.head_sha
+            );
+            if (!pr || pr.user?.type !== "User") return;
+
+            // A closed, unmerged PR still counts as that person's first PR.
+            for await (const { data: page } of github.paginate.iterator(github.rest.pulls.list, {
+              ...context.repo,
+              state: "all",
+              sort: "created",
+              direction: "asc",
+              per_page: 100,
+            })) {
+              if (page.some(previous => previous.number < pr.number && previous.user?.id === pr.user.id)) return;
+              if (page.some(previous => previous.created_at > pr.created_at)) break;
+            }
+
+            const marker = "<!-- noweda:first-pr-welcome -->";
+            const commentTarget = { ...context.repo, issue_number: pr.number };
+            const comments = await github.paginate(github.rest.issues.listComments, commentTarget);
+            if (comments.some(comment =>
+              comment.user?.login === "github-actions[bot]" && comment.body?.includes(marker)
+            )) return;
+
+            const docs = `${base.html_url}/blob/${base.default_branch}`;
+            const body = [
+              marker,
+              "Welcome to NowEDA, and thanks for opening your first PR!",
+              "Please introduce yourself in a reply and share what brought you to NowEDA.",
+              "",
+              `- Read the [Code of Conduct](${docs}/CODE_OF_CONDUCT.md).`,
+              `- Read the [Contributing guide](${docs}/CONTRIBUTING.md) for the workflow and local checks.`,
+              `- Fill in the [required PR details](${docs}/CONTRIBUTING.md#before-requesting-review).`,
+              "- Try the package with the [NowEDA Quick Start](https://nowdatalab.github.io/NowEDA/quickstart/).",
+            ].join("\n");
+            await github.rest.issues.createComment({ ...commentTarget, body });

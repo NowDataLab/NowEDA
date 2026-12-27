@@ -10,11 +10,28 @@ For a new feature or behavior change, update the relevant example and docs.
 Maintainers handle version bumps in separate release PRs and publish to PyPI.
 PR CI checks that version changes come from the release maintainer.
 
+## Your first pull request
+
+Read the [Code of Conduct](CODE_OF_CONDUCT.md), then use the
+[Quick Start](https://nowdatalab.github.io/NowEDA/quickstart/) to try the
+package. Open a focused PR against `main` and complete the PR template.
+
+GitHub Actions posts one welcome comment on your first PR when GitHub requests
+or starts its checks. The comment links to this guide, the Code of Conduct, the
+PR checklist, and the Quick Start. Reply with a short introduction and share
+what brought you to NowEDA if you’d like.
+
 ## Before requesting review
 
-- **Summary** describes the change and links any related issue.
+- **Summary** describes the change and why it matters.
+- **Related issue** links a GitHub issue or says `None`. Use `Fixes #123` when
+  the PR resolves that issue.
+- **User impact** describes what users will notice, including any compatibility
+  changes. Use `None` for an internal change.
 - **Testing** lists the commands, manual checks, or CI checks you used. Explain
   any checks you could not run.
+- **Documentation** names updated docs, examples, or notebooks, or explains why
+  updates are unnecessary.
 - **Changelog** uses `Status: Added` for a new bullet under `Unreleased` in
   [docs/changelog.md](docs/changelog.md). Changes to `noweda/` or package
   configuration require an entry. For maintenance-only changes outside the
@@ -28,8 +45,49 @@ PR CI checks that version changes come from the release maintainer.
   displays no model at all, write `model not disclosed`. Review and verify
   the changes you submit.
 
-CI checks the form and its required fields. Maintainers review the accuracy
-of the changelog, testing summary, and AI disclosure.
+CI checks these fields on every pull request, including release and maintenance
+PRs. Maintainers review the accuracy of the descriptions, changelog, testing
+summary, and AI disclosure.
+
+If a field is missing, open the PR’s **Checks** tab and read the
+**PR requirements** output. Edit the PR description and save it to run
+PR CI again.
+
+## Example PR description
+
+This example is for a documentation change without an associated issue. Use
+your own testing results and AI disclosure in your PR.
+
+```markdown
+## Summary
+
+Clarify where to put the CSV file used in the Quick Start.
+
+## Related issue
+
+None
+
+## User impact
+
+First-time users can see where to put their CSV before running the example.
+
+## Testing
+
+Ran `python -m mkdocs build --strict` and reviewed the Quick Start page.
+
+## Documentation
+
+Updated the CSV loading instructions in `docs/quickstart.md`.
+
+## Changelog
+
+Status: Not needed
+Reason: Clarifies an existing example without changing the package.
+
+## AI assistance
+
+Used AI: No
+```
 
 ## Run checks locally
 

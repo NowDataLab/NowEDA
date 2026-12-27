@@ -4,6 +4,15 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## Unreleased
+
+- PR CI requires a related issue or `None`, a description of user impact, and
+  an explanation of documentation changes on every pull request.
+- GitHub Actions welcomes first-time contributors with links to the project
+  guides. The contributor guide includes a completed PR description.
+
+---
+
 ## [0.3.4]
 
 - Added Try NowEDA, an editable Python example that runs in the browser. The

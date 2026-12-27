@@ -12,6 +12,12 @@ CHANGELOG = "docs/changelog.md"
 VERSION_FILE = "noweda/_version.py"
 PACKAGE_FILES = {"pyproject.toml", "setup.py", "MANIFEST.in"}
 RELEASE_MAINTAINER_ID = 55808718  # GitHub account codewithdaniel1.
+ISSUE_REFERENCE = re.compile(
+    r"(?<![\w#])(?:[\w.-]+/[\w.-]+)?#[1-9]\d*\b"
+    r"|https://github\.com/[\w.-]+/[\w.-]+/issues/[1-9]\d*\b",
+    re.IGNORECASE,
+)
+PLACEHOLDER_ANSWERS = {"", "n/a", "na", "tbd", "todo"}
 
 
 def sections(body):
@@ -59,6 +65,18 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog,
     for label in ("Summary", "Testing"):
         if not content.get(label.lower()):
             errors.append(f"Fill in the {label} section of the PR description.")
+
+    issue = content.get("related issue", "")
+    if issue.casefold().rstrip(".") != "none" and not ISSUE_REFERENCE.search(issue):
+        errors.append("In Related issue, link a GitHub issue or write None.")
+
+    impact = content.get("user impact", "").casefold().rstrip(".")
+    if impact in PLACEHOLDER_ANSWERS:
+        errors.append("In User impact, describe what users will notice or write None.")
+
+    documentation = content.get("documentation", "").casefold().rstrip(".")
+    if documentation in PLACEHOLDER_ANSWERS or documentation == "none":
+        errors.append("In Documentation, list updates or explain why they are unnecessary.")
 
     changelog = fields(content.get("changelog", ""))
     status = changelog.get("status", "").lower()
@@ -132,7 +150,7 @@ def main():
     for error in errors:
         print(f"::error::{error}")
     if not errors:
-        print("PR description, changelog, AI disclosure, and release ownership checks passed.")
+        print("PR review details, changelog, AI disclosure, and release ownership checks passed.")
     return bool(errors)
 
 

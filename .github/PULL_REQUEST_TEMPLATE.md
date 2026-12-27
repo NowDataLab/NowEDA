@@ -1,10 +1,22 @@
 ## Summary
 
-<!-- What changed, and why? Link a related issue if there is one. -->
+<!-- What changed, and why? -->
+
+## Related issue
+
+<!-- Link an issue such as #123, or write None. Use Fixes #123 if this PR resolves it. -->
+
+## User impact
+
+<!-- Describe what users will notice, including any compatibility changes. Write None for an internal change. -->
 
 ## Testing
 
 <!-- List the commands you ran, what you verified manually, or the relevant CI checks. If you could not test it, explain why. -->
+
+## Documentation
+
+<!-- List the docs, examples, or notebooks you updated, or explain why updates are unnecessary. -->
 
 ## Changelog
 

@@ -277,6 +277,24 @@ Yes. The HTML generator is in `noweda/report/html.py`. All CSS is inline. Modify
 
 ## Contributing
 
+**Q: What happens when I open my first pull request?**
+
+GitHub Actions posts a welcome when GitHub requests or starts the PR checks.
+It invites you to introduce yourself and links to the
+[Code of Conduct](https://github.com/NowDataLab/NowEDA/blob/main/CODE_OF_CONDUCT.md),
+[Contributing guide](https://github.com/NowDataLab/NowEDA/blob/main/CONTRIBUTING.md),
+and [Quick Start](quickstart.md).
+
+**Q: What should I include in my pull request?**
+
+Complete the summary, related issue, user impact, testing, documentation,
+changelog, and AI assistance sections. You can write `None` for the related
+issue or user impact when appropriate. See the
+[example PR description](https://github.com/NowDataLab/NowEDA/blob/main/CONTRIBUTING.md#example-pr-description).
+
+If **PR requirements** flags a missing detail, edit and save the PR
+description to rerun CI.
+
 **Q: How do I contribute a new plugin?**
 
 1. Create your plugin file in `noweda/plugins/`
