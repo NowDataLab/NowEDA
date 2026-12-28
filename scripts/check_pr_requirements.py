@@ -28,17 +28,51 @@ REQUIREMENT_VERSION = re.compile(
 )
 ISSUE_REFERENCE = re.compile(
     r"(?<![\w#])(?:[\w.-]+/[\w.-]+)?#[1-9]\d*\b"
-    r"|https://github\.com/[\w.-]+/[\w.-]+/issues/[1-9]\d*\b",
+    r"|https://github\.com/[\w.-]+/[\w.-]+/(?:issues|pull)/[1-9]\d*\b",
     re.IGNORECASE,
 )
-PLACEHOLDER_ANSWERS = {"", "n/a", "na", "tbd", "todo"}
+PLACEHOLDER_ANSWERS = {"", "none", "n/a", "na", "tbd", "todo", "-", "—", "not run", "not tested", "pending"}
+CHANGE_DETAILS = {
+    "bug fix": ("Reproduction", "Before", "Expected behavior"),
+    "feature": ("Use case", "Usage example"),
+    "documentation": ("Review notes",),
+    "maintenance": ("Affected workflow",),
+    "release": ("Release version", "Release highlights"),
+}
 
 
-def sections(body):
+def sections(body, level=2):
+    """Collect review headings while preserving fenced reproduction and example code."""
     body = re.sub(r"<!--.*?-->", "", body or "", flags=re.S)
-    parts = re.split(r"^##[ \t]+([^\n]+)$", body, flags=re.M)
-    return {title.strip().lower(): content.strip()
-            for title, content in zip(parts[1::2], parts[2::2])}
+    heading = re.compile(rf" {{0,3}}{'#' * level}[ \t]+(.+?)\s*$")
+    fence = None
+    content = None
+    found = {}
+    for line in body.splitlines():
+        marker = re.match(r" {0,3}(`{3,}|~{3,})(.*)$", line)
+        if marker:
+            run, suffix = marker.groups()
+            if fence is None:
+                fence = run
+            elif run.startswith(fence) and not suffix.strip():
+                fence = None
+        match = heading.fullmatch(line) if fence is None else None
+        if match:
+            content = []
+            found[match[1].casefold()] = content
+        elif content is not None:
+            content.append(line)
+    return {title: "\n".join(lines).strip() for title, lines in found.items()}
+
+
+def has_description(answer):
+    for line in answer.splitlines():
+        if re.match(r"^\s*(?:`{3,}|~{3,})", line):
+            continue
+        stripped = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", line)
+        if stripped.strip().casefold().rstrip(".") not in PLACEHOLDER_ANSWERS:
+            return True
+    return False
 
 
 def fields(section):
@@ -137,21 +171,31 @@ def check_dependabot_changes(base, changed_paths):
 def check_requirements(body, changed_paths, base_changelog, candidate_changelog, *, release_version=None):
     errors = []
     content = sections(body)
-    for label in ("Summary", "Testing"):
-        if not content.get(label.lower()):
+    change_type = content.get("change type", "").casefold()
+    if change_type not in CHANGE_DETAILS:
+        errors.append("In Change type, choose Bug fix, Feature, Documentation, Maintenance, or Release.")
+    elif VERSION_FILE in changed_paths and change_type != "release":
+        errors.append(f"Changes to {VERSION_FILE} require the Release change type.")
+
+    for label in ("Problem", "Summary", "User impact", "Documentation"):
+        if not has_description(content.get(label.lower(), "")):
             errors.append(f"Fill in the {label} section of the PR description.")
 
     issue = content.get("related issue", "")
-    if issue.casefold().rstrip(".") != "none" and not ISSUE_REFERENCE.search(issue):
-        errors.append("In Related issue, link a GitHub issue or write None.")
+    if issue.casefold().rstrip(".") not in {"none", "no existing issue"} and not ISSUE_REFERENCE.search(issue):
+        errors.append("In Related issue, link a GitHub issue or PR, or write No existing issue.")
 
-    impact = content.get("user impact", "").casefold().rstrip(".")
-    if impact in PLACEHOLDER_ANSWERS:
-        errors.append("In User impact, describe what users will notice or write None.")
+    details = sections(content.get("change details"), level=3)
+    for label in CHANGE_DETAILS.get(change_type, ()):
+        if not has_description(details.get(label.lower(), "")):
+            errors.append(f"Add a '### {label}' answer under Change details for a {change_type} PR.")
+    if change_type == "release" and release_version and details.get("release version") != release_version:
+        errors.append(f"In Release version, enter {release_version} to match {VERSION_FILE}.")
 
-    documentation = content.get("documentation", "").casefold().rstrip(".")
-    if documentation in PLACEHOLDER_ANSWERS or documentation == "none":
-        errors.append("In Documentation, list updates or explain why they are unnecessary.")
+    testing = sections(content.get("testing"), level=3)
+    for label in ("Checks", "Results"):
+        if not has_description(testing.get(label.lower(), "")):
+            errors.append(f"Add a '### {label}' answer under Testing.")
 
     changelog = fields(content.get("changelog", ""))
     status = changelog.get("status", "").lower()
@@ -172,7 +216,7 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog,
     elif status == "not needed":
         if any(path.startswith("noweda/") or path in PACKAGE_FILES for path in changed_paths):
             errors.append(f"Package changes require a new entry in {CHANGELOG}.")
-        elif not changelog.get("reason"):
+        elif not has_description(changelog.get("reason", "")):
             errors.append("Explain why the changelog entry is not needed.")
     else:
         errors.append("Set Changelog status to Added or Not needed.")

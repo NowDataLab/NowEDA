@@ -289,9 +289,10 @@ and [Quick Start](quickstart.md).
 
 **Q: What should I include in my pull request?**
 
-Complete the summary, related issue, user impact, testing, documentation,
-changelog, and AI assistance sections. You can write `None` for the related
-issue or user impact when appropriate. See the
+Choose a change type and explain the problem, what changed, and the user impact.
+Include the evidence for your type, the checks you ran and their results, and
+complete the documentation, changelog, and AI assistance sections. Link any
+related issues or PRs, or write `No existing issue`. See the
 [example PR description](https://github.com/NowDataLab/NowEDA/blob/main/CONTRIBUTING.md#example-pr-description).
 
 If **PR requirements** flags a missing detail, edit and save the PR
