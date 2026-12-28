@@ -12,21 +12,41 @@ from scripts.check_pr_requirements import (
 )
 
 BASE_CHANGELOG = "# Changelog\n\n## Unreleased\n\n- Existing note.\n\n## [0.3.2]\n\n- Published note.\n"
-BODY = """## Summary
+BODY = """## Change type
+
+Documentation
+
+## Problem
+
+Readers cannot tell which table contains the total.
+
+## Summary
 
 Clarify the report output.
 
 ## Related issue
 
-None
+No existing issue
+
+## Change details
+
+### Review notes
+
+Check that the total is described next to the report table.
 
 ## User impact
 
-None
+Readers can now identify the total in the report.
 
 ## Testing
 
-Verified the example in CI.
+### Checks
+
+Built the docs and opened the updated example.
+
+### Results
+
+The example points to the correct table.
 
 ## Documentation
 
@@ -45,6 +65,22 @@ Used AI: No
 
 def check(body=BODY, paths=("docs/quickstart.md",), changelog=BASE_CHANGELOG):
     return check_requirements(body, paths, BASE_CHANGELOG, changelog)
+
+
+def with_change_details(change_type, details):
+    body = BODY.replace("\nDocumentation\n", f"\n{change_type}\n", 1)
+    before, remaining = body.split("## Change details\n", 1)
+    after = remaining.split("## User impact\n", 1)[1]
+    return f"{before}## Change details\n\n{details.strip()}\n\n## User impact\n{after}"
+
+
+RELEASE_BODY = with_change_details("Release", """
+### Release version
+0.3.3
+
+### Release highlights
+The report now marks the total in the output table.
+""").replace("Status: Not needed", "Status: Added")
 
 
 def test_documentation_only_pr_can_explain_why_it_needs_no_changelog():
@@ -69,26 +105,24 @@ def test_changelog_check_requires_a_new_unreleased_bullet():
 
 
 def test_changelog_check_accepts_notes_under_the_new_package_version():
-    body = BODY.replace("Status: Not needed", "Status: Added")
     paths = ("noweda/_version.py", "docs/changelog.md")
     changelog = BASE_CHANGELOG.replace("## Unreleased", "## [0.3.3]")
-    assert check_requirements(body, paths, BASE_CHANGELOG, changelog, release_version="0.3.3") == []
-    assert check_requirements(body, paths, BASE_CHANGELOG, changelog)
-    assert check_requirements(body, paths, BASE_CHANGELOG, changelog, release_version="0.3.4")
+    assert check_requirements(RELEASE_BODY, paths, BASE_CHANGELOG, changelog, release_version="0.3.3") == []
+    assert check_requirements(RELEASE_BODY, paths, BASE_CHANGELOG, changelog)
+    errors = check_requirements(RELEASE_BODY, paths, BASE_CHANGELOG, changelog, release_version="0.3.4")
+    assert "In Release version, enter 0.3.4 to match noweda/_version.py." in errors
 
 
 def test_release_pr_needs_the_same_review_details_as_a_contributor_pr():
-    body = BODY.replace("Status: Not needed", "Status: Added")
-    for section, answer in (
-        ("Related issue", "None"), ("User impact", "None"), ("Documentation", "Updated the Quick Start."),
-    ):
-        body = body.replace(f"## {section}\n\n{answer}\n\n", "")
+    body = RELEASE_BODY.replace("## Related issue\n\nNo existing issue\n\n", "")
+    body = body.replace("Readers can now identify the total in the report.", "")
+    body = body.replace("Updated the Quick Start.", "")
     changelog = BASE_CHANGELOG.replace("## Unreleased", "## [0.3.3]")
     errors = check_requirements(
         body, ("noweda/_version.py", "docs/changelog.md"), BASE_CHANGELOG, changelog, release_version="0.3.3",
     )
     assert len(errors) == 3
-    assert all(label in error for label, error in zip(("Related issue", "User impact", "Documentation"), errors))
+    assert all(any(label in error for error in errors) for label in ("Related issue", "User impact", "Documentation"))
 
 
 @pytest.mark.parametrize(("author", "head_repo", "allowed"), [
@@ -112,24 +146,29 @@ def test_version_file_changes_require_a_maintainer_release_branch(author, head_r
 def test_template_hints_alone_do_not_pass_the_check():
     template = Path(__file__).resolve().parents[1] / ".github/PULL_REQUEST_TEMPLATE.md"
     errors = check(template.read_text(encoding="utf-8"))
-    assert len(errors) == 7
+    assert any("Change type" in error for error in errors)
     assert "Fill in the Summary section of the PR description." in errors
-    assert "Fill in the Testing section of the PR description." in errors
+    assert "Add a '### Checks' answer under Testing." in errors
+    assert "Add a '### Results' answer under Testing." in errors
 
 
 @pytest.mark.parametrize("reference", [
-    "None", "#123", "Fixes #123", "NowDataLab/NowEDA#123",
+    "None", "No existing issue", "#123", "Fixes #123", "NowDataLab/NowEDA#123",
     "[Issue 123](https://github.com/NowDataLab/NowEDA/issues/123)",
+    "Builds on PR #51", "Depends on PR https://github.com/NowDataLab/NowEDA/pull/51",
+    "Related to #51 and #83", "Fixes #123\n\nFixes #124",
 ])
 def test_related_issue_accepts_standard_references_or_none(reference):
-    assert check(BODY.replace("## Related issue\n\nNone", f"## Related issue\n\n{reference}")) == []
+    assert check(BODY.replace("No existing issue", reference)) == []
 
 
 @pytest.mark.parametrize(("section", "original", "replacement", "expected"), [
-    ("Related issue", "None", "Needs investigation", "In Related issue, link a GitHub issue or write None."),
-    ("User impact", "None", "TBD", "In User impact, describe what users will notice or write None."),
+    ("Related issue", "No existing issue", "Needs investigation",
+     "In Related issue, link a GitHub issue or PR, or write No existing issue."),
+    ("User impact", "Readers can now identify the total in the report.", "TBD",
+     "Fill in the User impact section of the PR description."),
     ("Documentation", "Updated the Quick Start.", "None",
-     "In Documentation, list updates or explain why they are unnecessary."),
+     "Fill in the Documentation section of the PR description."),
 ])
 def test_pr_review_details_cannot_be_left_as_placeholders(section, original, replacement, expected):
     body = BODY.replace(f"## {section}\n\n{original}", f"## {section}\n\n{replacement}")
@@ -139,6 +178,84 @@ def test_pr_review_details_cannot_be_left_as_placeholders(section, original, rep
 def test_internal_change_can_explain_why_docs_are_unnecessary():
     body = BODY.replace("Updated the Quick Start.", "This only changes an internal CI check.")
     assert check(body) == []
+
+
+BUG_DETAILS = """
+### Reproduction
+Run `noweda data.xml` on a file whose closing tag is missing.
+
+### Before
+The CLI prints a traceback.
+
+### Expected behavior
+The CLI prints the filename and parse location, then exits with status 2.
+"""
+
+
+@pytest.mark.parametrize("related", ["Fixes #47", "Related to #47", "No existing issue"])
+def test_bug_fixes_with_and_without_a_filed_issue(related):
+    body = with_change_details("Bug fix", BUG_DETAILS).replace("No existing issue", related)
+    assert check(body) == []
+
+
+@pytest.mark.parametrize("missing", ["Reproduction", "Before", "Expected behavior"])
+def test_bug_fix_requires_all_three_answers(missing):
+    body = with_change_details("Bug fix", BUG_DETAILS.replace(f"### {missing}\n", "#### Other notes\n"))
+    assert check(body) == [f"Add a '### {missing}' answer under Change details for a bug fix PR."]
+
+
+def test_feature_example_can_contain_markdown_headings():
+    body = with_change_details("Feature", """
+### Use case
+Readers need reports they can paste into an issue.
+
+### Usage example
+```markdown
+## Problem
+
+### Before
+```
+""")
+    assert check(body) == []
+    assert check(body.replace("### Use case", "#### Other notes")) == [
+        "Add a '### Use case' answer under Change details for a feature PR."
+    ]
+
+
+def test_maintenance_requires_workflow_notes():
+    assert check(with_change_details("Maintenance", "### Affected workflow\nRefresh the lint job's cache.")) == []
+    assert check(with_change_details("Maintenance", "### Affected workflow\nTBD")) == [
+        "Add a '### Affected workflow' answer under Change details for a maintenance PR."
+    ]
+
+
+def test_version_bump_cannot_use_other_change_type():
+    body = BODY.replace("Status: Not needed", "Status: Added")
+    changelog = BASE_CHANGELOG.replace("## Unreleased", "## [0.3.3]")
+    assert check_requirements(
+        body, ("noweda/_version.py", "docs/changelog.md"), BASE_CHANGELOG, changelog, release_version="0.3.3",
+    ) == ["Changes to noweda/_version.py require the Release change type."]
+
+
+@pytest.mark.parametrize("placeholder", ["TODO", "- TBD.", "```sh\n```", "<!-- Write a result here -->", "Not tested"])
+def test_testing_requires_results_even_when_checks_are_listed(placeholder):
+    body = BODY.replace("The example points to the correct table.", placeholder)
+    assert check(body) == ["Add a '### Results' answer under Testing."]
+
+
+def test_testing_can_explain_a_check_that_could_not_run():
+    body = BODY.replace("Built the docs and opened the updated example.", "Planned to run the browser demo tests.")
+    body = body.replace("The example points to the correct table.", "Could not run WebKit because it was unavailable locally. The strict docs build passed.")
+    assert check(body) == []
+
+
+def test_contributing_example_passes_the_check():
+    guide = (Path(__file__).resolve().parents[1] / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    body = guide.split("```markdown\n", 1)[1].split("\n```", 1)[0]
+    paths = ("noweda/accessor.py", "docs/changelog.md", "docs/plugins/missing.md", "tests/test_dataframe_methods.py")
+    changelog = BASE_CHANGELOG.replace("- Existing note.", "- Existing note.\n- Show one decimal place in `missing_eda()` percentages.")
+    assert "Fixes #99999" in body
+    assert check(body, paths, changelog) == []
 
 
 def test_ai_use_requires_tools_model_and_scope():
