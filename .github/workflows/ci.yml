@@ -73,6 +73,12 @@ jobs:
             numpy: 'numpy>=1.26'
             coverage: true
           - python: '3.11'
+            pandas: 'pandas==2.1.4'
+            numpy: 'numpy==1.26.4'
+          - python: '3.11'
+            pandas: 'pandas==3.0.6'
+            numpy: 'numpy>=2'
+          - python: '3.11'
             pandas: 'pandas>=3,<4'
             numpy: 'numpy>=2'
           - python: '3.13'

@@ -136,6 +136,9 @@ def _grouped_target_strength(groups, target, problem_type, threshold):
     if problem_type == "classification":
         if group_count * pairs["target"].nunique() > len(pairs) / 4:
             return None
+        # The rows are already paired. A unique index prevents crosstab from
+        # realigning them when the input DataFrame has duplicate index labels.
+        pairs = pairs.reset_index(drop=True)
         counts = pd.crosstab(pairs["group"], pairs["target"])
         statistic, p_value, _, expected = chi2_contingency(counts, correction=False)
         if (expected < 1).any() or (expected >= 5).mean() < 0.8:
@@ -1084,9 +1087,18 @@ def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
                 ax.text(0.5, 0.5, "No observed pairs", ha="center", transform=ax.transAxes)
                 continue
             if problem_type == "classification":
+                pairs = pairs.reset_index(drop=True)
                 table = pd.crosstab(pairs["feature"], pairs["target"], normalize="index")
-                table.plot(kind="bar", stacked=True, ax=ax, colormap="tab10", legend=True)
+                positions = np.arange(len(table))
+                bottoms = np.zeros(len(table))
+                colors = plt.get_cmap("tab10").colors
+                for color_index, (label, shares) in enumerate(table.items()):
+                    heights = shares.to_numpy(dtype=float)
+                    ax.bar(positions, heights, bottom=bottoms, color=colors[color_index % len(colors)],
+                           label=_label(label), width=0.5)
+                    bottoms += heights
                 support = pairs["feature"].value_counts()
+                ax.set_xticks(positions)
                 ax.set_xticklabels(["{} (n={:,})".format(level, support[level]) for level in table.index])
                 ax.set_ylabel("Observed class share")
                 ax.legend(title=_label(target), fontsize=7)

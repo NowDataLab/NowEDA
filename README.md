@@ -60,6 +60,7 @@ pip install noweda
 NowEDA requires Python 3.8 or later and includes plotting. In a Jupyter notebook, run
 `%pip install noweda` in a cell to install it for the active kernel.
 [Installation guide](https://nowdatalab.github.io/NowEDA/installation/)
+· [Tested dependency versions](https://nowdatalab.github.io/NowEDA/dependency-compatibility/)
 
 ### 1. `stats_eda()` finds what to check first
 

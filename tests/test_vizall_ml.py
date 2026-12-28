@@ -388,11 +388,16 @@ def test_model_feature_selection_cannot_use_validation_labels():
 
 
 @pytest.mark.parametrize("dtype", ["bool", "boolean"])
-def test_boolean_feature_shows_observed_shares_and_group_sizes(dtype):
+def test_boolean_feature_shows_observed_shares_and_group_sizes(dtype, monkeypatch):
+    def unavailable_pandas_plot(*args, **kwargs):
+        raise ImportError("pandas plotting backend is unavailable")
+
+    monkeypatch.setattr(pd.DataFrame, "plot", unavailable_pandas_plot)
     feature = pd.Series([True, False] * 30, dtype=dtype)
     if dtype == "boolean":
         feature.iloc[0] = pd.NA
     frame = pd.DataFrame({"member": feature, "renewed": [0, 0, 1, 1] * 15})
+    frame.index = [0] * len(frame)
     result = frame.eda.vizall(target="renewed", max_plots=2)
     assert result["categorical_features"] == ["member"]
     ax = result["figures"][1].axes[0]
@@ -400,6 +405,11 @@ def test_boolean_feature_shows_observed_shares_and_group_sizes(dtype):
     assert [label.get_text() for label in ax.get_xticklabels()] == [
         "False (n=30)", "True (n={})".format(feature.sum())
     ]
+    assert [item.get_text() for item in ax.get_legend().get_texts()] == ["0", "1"]
+    np.testing.assert_allclose(
+        [sum(series.patches[group].get_height() for series in ax.containers) for group in range(2)],
+        [1, 1],
+    )
 
 
 def test_svm_comparison_draws_same_held_out_rows_and_marks_mistakes():

@@ -19,9 +19,15 @@ NowEDA's core dependencies are installed automatically:
 | `scikit-learn` | ≥ 1.0 | Fitted visual diagnostics |
 | `pyspark` | ≥ 3.4 | Spark execution path for large Parquet and ORC files in small mode |
 | `duckdb` | ≥ 1.1 | Disk-backed large-mode analytics |
-| `pyarrow` | ≥ 14 | Columnar file support and interchange |
+| `pyarrow` | ≥ 14 and < 26 | Columnar file support and interchange |
 | `openpyxl` | ≥ 3.1 | Excel (.xlsx) reading |
 | `lxml` | ≥ 4.6 | XML and HTML parsing |
+
+See the [tested dependency versions](dependency-compatibility.md) for exact
+combinations that passed compatibility checks with NowEDA 0.3.6.
+The upcoming release limits PyArrow to versions below 26 because
+[PyArrow 26 requires NumPy 2 when NumPy is installed](https://arrow.apache.org/blog/2026/10/08/26.0.0-release/).
+NowEDA still supports environments using NumPy 1.
 
 ---
 

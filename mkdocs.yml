@@ -65,6 +65,7 @@ nav:
   - Home: index.md
   - Getting Started:
     - Installation: installation.md
+    - Tested Dependency Versions: dependency-compatibility.md
     - Quick Start: quickstart.md
     - Try in your browser: try-noweda.md
   - Tutorials:

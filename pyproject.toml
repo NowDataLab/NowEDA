@@ -30,7 +30,9 @@ dependencies = [
     "scikit-learn>=1.0",
     "pyspark>=3.4",
     "duckdb>=1.1",
-    "pyarrow>=14",
+    # PyArrow 26+ needs NumPy 2 with NumPy installed, but does not declare that
+    # requirement. Keep NumPy 1 environments installable while we support them.
+    "pyarrow>=14,<26",
     "openpyxl>=3.1",       # Excel (.xlsx, .xlsm)
     "lxml>=4.6",           # XML + HTML parsing
 ]
