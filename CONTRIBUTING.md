@@ -141,11 +141,11 @@ Codecov upload runs separately from the required `PR CI` check.
 ## Repository health issues
 
 The [Repository health workflow](.github/workflows/repository-health.yml)
-runs daily. It checks the published docs, tutorials, charts, and sample data,
-and installs the PyPI package in a fresh environment to test HTML and JSON
-exports. It audits the installed dependencies for published advisories. The
-Monday run also tests and builds `main` and checks the installed quick starts
-and tutorial on Python 3.9, 3.10, and 3.12.
+runs daily. It checks the published docs, tutorials, charts, sample data, and
+the four README badges. It installs the PyPI package in a fresh environment to
+test HTML and JSON exports and audits its dependencies for published
+advisories. The Monday run also tests and builds `main` and checks the
+installed quick starts and tutorial on Python 3.9, 3.10, and 3.12.
 
 The workflow opens a `[Repo health]` issue for each failed check or public
 advisory. An open issue covers repeat findings until it is closed. Failure
