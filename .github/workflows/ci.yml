@@ -326,7 +326,7 @@ jobs:
     name: macOS wheel and notebook smoke test
     if: needs.build.outputs.published != 'true' && needs.build.outputs.skip_macos != 'true'
     needs: build
-    runs-on: macos-26
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

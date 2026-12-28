@@ -1,0 +1,44 @@
+name: Label contributions
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  issues:
+    name: Label new issues
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Add triage and issue-form labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/label_issue.py
+
+  pull-requests:
+    name: Label pull requests by changed files
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # Read changed paths through the API and use config from the base branch.
+      # Do not check out or run code from the pull request in this job.
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          sync-labels: false

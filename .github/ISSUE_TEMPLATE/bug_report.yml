@@ -1,5 +1,6 @@
 name: Bug report
 description: Report an error, an unexpected result, or a broken example in NowEDA.
+labels: [bug, needs-triage]
 body:
   - type: markdown
     attributes:

@@ -1,0 +1,44 @@
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'README.md'
+          - 'CONTRIBUTING.md'
+          - 'CODE_OF_CONDUCT.md'
+          - 'mkdocs.yml'
+          - 'docs/**'
+          - 'overrides/**'
+          - '*.ipynb'
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'tests/**'
+          - 'browser_tests/**'
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+          - 'scripts/check_*.py'
+          - 'scripts/macos_scope.py'
+'area: io':
+  - changed-files:
+      - any-glob-to-any-file: ['noweda/io.py', 'noweda/large.py']
+'area: analysis':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'noweda/accessor.py'
+          - 'noweda/plugins/**'
+          - 'noweda/scoring/**'
+          - 'noweda/comparison.py'
+          - 'noweda/temporal_utils.py'
+'area: charts':
+  - changed-files:
+      - any-glob-to-any-file: ['noweda/visualization.py']
+'area: ml':
+  - changed-files:
+      - any-glob-to-any-file: ['noweda/ml_*.py']
+'area: reports':
+  - changed-files:
+      - any-glob-to-any-file: ['noweda/cli.py', 'noweda/report/**']
+'area: setup':
+  - changed-files:
+      - any-glob-to-any-file: ['pyproject.toml', 'MANIFEST.in', 'requirements-*.txt']

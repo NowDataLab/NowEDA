@@ -79,6 +79,14 @@ PRs come from GitHub's Dependabot account and only update existing dependency
 versions. Dependency review and the full test matrix still run. A maintainer
 reviews and merges each update.
 
+## Automatic labels
+
+New issues get `needs-triage`. The bug report form adds `bug`, and its
+area dropdown can add a label such as `area: io` or `area: charts`.
+New and updated PRs get labels from their changed paths using
+[the PR label rules](.github/labeler.yml). Existing labels stay in place when
+the files change, so maintainers can still adjust them during review.
+
 ## Example PR description
 
 This fictional example shows how to write a PR that closes an issue. Use your
@@ -187,6 +195,8 @@ analysis modules, macOS runs in the nightly checks. Changes to dependencies,
 packaging, versions, file handling, notebooks, or the executable beginner
 tutorial still require macOS before merge. Unrecognized paths also require
 macOS. The [file list](scripts/macos_scope.py) comes from the PR's base branch.
+PR smoke tests use the GitHub-hosted `macos-26-intel` runner. Nightly and
+release smoke tests use Apple Silicon on `macos-26`.
 
 The browser demo runs in Chromium, Firefox, and WebKit on code runs,
 releases, and nightly checks. One Linux job

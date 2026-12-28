@@ -47,3 +47,9 @@ def test_release_requires_all_platforms_and_code_checks(tmp_path, job, result):
 ])
 def test_gate_distinguishes_releases_nightly_checks_and_prs(tmp_path, event, overrides, success, output):
     assert run_gate(tmp_path, event, **overrides) == (success, output)
+
+
+def test_pr_macos_uses_intel_and_other_events_keep_apple_silicon():
+    workflow = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    macos_job = workflow.split("\n  macos-smoke:\n", 1)[1].split("\n  dependency-review:", 1)[0]
+    assert "runs-on: ${{ github.event_name == 'pull_request' && 'macos-26-intel' || 'macos-26' }}" in macos_job
