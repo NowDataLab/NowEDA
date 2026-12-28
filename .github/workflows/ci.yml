@@ -108,6 +108,37 @@ jobs:
           path: ${{ runner.temp }}/noweda-coverage.xml
           if-no-files-found: error
 
+  codecov:
+    name: Upload coverage to Codecov
+    needs: test
+    if: >-
+      github.repository == 'NowDataLab/NowEDA' &&
+      ((github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]') ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Authenticate from a job that checks out only the target branch's code.
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: noweda-python-coverage
+          path: ${{ runner.temp }}/codecov
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          # The action automatically uses tokenless uploads for public fork PRs.
+          use_oidc: true
+          files: ${{ runner.temp }}/codecov/noweda-coverage.xml
+          disable_search: true
+          fail_ci_if_error: true
+
   build:
     runs-on: ubuntu-latest
     steps:

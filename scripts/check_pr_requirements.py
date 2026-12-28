@@ -1,17 +1,31 @@
 """Check the pull request checklist against the change GitHub is testing."""
 
-from collections import Counter
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
-
+from collections import Counter
+from functools import partial
+from pathlib import Path
 
 CHANGELOG = "docs/changelog.md"
 VERSION_FILE = "noweda/_version.py"
 PACKAGE_FILES = {"pyproject.toml", "setup.py", "MANIFEST.in"}
 RELEASE_MAINTAINER_ID = 55808718  # GitHub account codewithdaniel1.
+DEPENDABOT_ID = 49699333  # GitHub account dependabot[bot].
+REQUIREMENTS_FILES = {"requirements-checks.txt", "requirements-quality.txt", "browser_tests/requirements.txt"}
+WORKFLOW_FILE = re.compile(r"\.github/workflows/[^/]+\.ya?ml")
+ACTION_REF = re.compile(
+    r"^(?P<action>[ \t]*(?:-[ \t]+)?uses:[ \t]+(?P<quote>['\"]?)"
+    r"[\w.-]+/[\w.-]+(?:/[\w.-]+)*@)[\w./-]+(?P=quote)(?:[ \t]+#[ \t]+v[\w.-]+)?[ \t]*$",
+    re.MULTILINE,
+)
+VERSION_SPEC = r"(?:===|==|!=|<=|>=|~=|<|>)[ \t]*[\w.*!+-]+"
+REQUIREMENT_VERSION = re.compile(
+    rf"^(?P<name>[ \t]*[\w.-]+(?:\[[\w., \t-]+\])?)"
+    rf"[ \t]*{VERSION_SPEC}(?:[ \t]*,[ \t]*{VERSION_SPEC})*(?=[ \t]*(?:[;#]|$))",
+    re.MULTILINE,
+)
 ISSUE_REFERENCE = re.compile(
     r"(?<![\w#])(?:[\w.-]+/[\w.-]+)?#[1-9]\d*\b"
     r"|https://github\.com/[\w.-]+/[\w.-]+/issues/[1-9]\d*\b",
@@ -57,6 +71,67 @@ def check_release_ownership(pull_request, changed_paths):
     if maintainer and head_repo.get("id") and head_repo["id"] == base_repo.get("id"):
         return []
     return [f"Changes to {VERSION_FILE} belong in a release PR opened by the maintainer from this repository."]
+
+
+def is_dependabot_update(pull_request):
+    author = pull_request["user"]
+    head = pull_request["head"]
+    head_repo = head.get("repo") or {}
+    base_repo = pull_request["base"]["repo"]
+    return (
+        author.get("id") == DEPENDABOT_ID
+        and author.get("login") == "dependabot[bot]"
+        and author.get("type") == "Bot"
+        and head_repo.get("id") is not None
+        and head_repo["id"] == base_repo["id"]
+        and head["ref"].startswith("dependabot/")
+    )
+
+
+def _without_project_dependency_versions(source):
+    # The PR requirements job uses Python 3.11. NowEDA also tests on older Python.
+    import tomllib
+
+    metadata = tomllib.loads(source)
+    project = metadata.get("project", {})
+    dependency_lists = [
+        (project, "dependencies"),
+        (metadata.get("build-system", {}), "requires"),
+    ]
+    optional = project.get("optional-dependencies", {})
+    dependency_lists.extend((optional, group) for group in optional)
+    for table, key in dependency_lists:
+        if key in table:
+            table[key] = [REQUIREMENT_VERSION.sub(r"\g<name>", item) for item in table[key]]
+    return metadata
+
+
+def check_dependabot_changes(base, changed_paths):
+    summary = subprocess.check_output(["git", "diff", "--summary", "--no-renames", base, "HEAD"], text=True)
+    if summary or not changed_paths:
+        return ["Dependabot PRs must update existing dependency files without changing file modes."]
+
+    errors = []
+    for path in changed_paths:
+        if path == "pyproject.toml":
+            normalize = _without_project_dependency_versions
+        elif path in REQUIREMENTS_FILES:
+            normalize = partial(REQUIREMENT_VERSION.sub, r"\g<name>")
+        elif WORKFLOW_FILE.fullmatch(path):
+            normalize = partial(ACTION_REF.sub, r"\g<action>*\g<quote>")
+        else:
+            errors.append(f"Dependabot PRs cannot change {path}.")
+            continue
+
+        before = subprocess.check_output(["git", "show", f"{base}:{path}"], text=True)
+        after = subprocess.check_output(["git", "show", f"HEAD:{path}"], text=True)
+        try:
+            versions_only = normalize(before) == normalize(after)
+        except (ValueError, TypeError, AttributeError):
+            versions_only = False
+        if not versions_only:
+            errors.append(f"Dependabot may only change existing dependency versions in {path}.")
+    return errors
 
 
 def check_requirements(body, changed_paths, base_changelog, candidate_changelog, *, release_version=None):
@@ -125,14 +200,7 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog,
     return errors
 
 
-def main():
-    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-    pull_request = event["pull_request"]
-    # On pull_request, checkout uses GitHub's merge commit. Its first parent is the base.
-    base = "HEAD^1"
-    changed_paths = subprocess.check_output(
-        ["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD"], text=True
-    ).split("\0")
+def check_contributor_pr(pull_request, base, changed_paths):
     base_changelog = subprocess.check_output(["git", "show", f"{base}:{CHANGELOG}"], text=True)
     changelog = Path(CHANGELOG)
     candidate_changelog = changelog.read_text(encoding="utf-8") if changelog.is_file() else ""
@@ -142,15 +210,31 @@ def main():
         candidate = _release_version(Path(VERSION_FILE).read_text(encoding="utf-8"))
         if previous and candidate and candidate > previous:
             release_version = ".".join(map(str, candidate))
-    errors = check_requirements(
+    return check_requirements(
         pull_request["body"], changed_paths, base_changelog, candidate_changelog,
         release_version=release_version,
     )
-    errors.extend(check_release_ownership(pull_request, changed_paths))
+
+
+def main():
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    pull_request = event["pull_request"]
+    # On pull_request, checkout uses GitHub's merge commit. Its first parent is the base.
+    base = "HEAD^1"
+    changed_paths = subprocess.check_output(
+        ["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD"], text=True
+    ).split("\0")[:-1]
+    errors = check_release_ownership(pull_request, changed_paths)
+    if is_dependabot_update(pull_request):
+        errors.extend(check_dependabot_changes(base, changed_paths))
+        success = "Verified Dependabot author and dependency-only changes."
+    else:
+        errors.extend(check_contributor_pr(pull_request, base, changed_paths))
+        success = "PR review details, changelog, AI disclosure, and release ownership checks passed."
     for error in errors:
         print(f"::error::{error}")
     if not errors:
-        print("PR review details, changelog, AI disclosure, and release ownership checks passed.")
+        print(success)
     return bool(errors)
 
 

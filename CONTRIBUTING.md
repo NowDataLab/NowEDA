@@ -45,13 +45,21 @@ what brought you to NowEDA if you’d like.
   displays no model at all, write `model not disclosed`. Review and verify
   the changes you submit.
 
-CI checks these fields on every pull request, including release and maintenance
-PRs. Maintainers review the accuracy of the descriptions, changelog, testing
-summary, and AI disclosure.
+CI checks these fields on contributor pull requests, including release and
+maintenance PRs. Maintainers review the accuracy of the descriptions,
+changelog, testing summary, and AI disclosure.
 
 If a field is missing, open the PR’s **Checks** tab and read the
 **PR requirements** output. Edit the PR description and save it to run
 PR CI again.
+
+## Automated dependency updates
+
+Dependabot checks for Python and GitHub Actions updates weekly and opens focused
+PRs with upstream release information when available. CI verifies that these
+PRs come from GitHub's Dependabot account and only update existing dependency
+versions. Dependency review and the full test matrix still run. A maintainer
+reviews and merges each update.
 
 ## Example PR description
 
@@ -121,7 +129,10 @@ The Windows and macOS jobs can start as soon as that wheel is available, while
 the other checks continue. Both jobs execute the beginner playground notebook
 and the full tutorial. The browser demo runs in Chromium, Firefox,
 and WebKit on PRs, releases, and the weekly main-branch check. One Linux job
-publishes the Python coverage report in its Actions summary.
+publishes the Python coverage report in its Actions summary and saves it as an
+artifact. Codecov uses that same report for an informational check on changed
+lines in contributor PRs. Pushes to `main` supply the coverage baseline. The
+Codecov upload runs separately from the required `PR CI` check.
 
 ## Repository health issues
 

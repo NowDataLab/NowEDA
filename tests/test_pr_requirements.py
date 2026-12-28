@@ -1,9 +1,15 @@
+import json
+import sys
 from pathlib import Path
 
 import pytest
 
-from scripts.check_pr_requirements import RELEASE_MAINTAINER_ID, check_release_ownership, check_requirements
-
+from scripts import check_pr_requirements as pr_requirements
+from scripts.check_pr_requirements import (
+    RELEASE_MAINTAINER_ID,
+    check_release_ownership,
+    check_requirements,
+)
 
 BASE_CHANGELOG = "# Changelog\n\n## Unreleased\n\n- Existing note.\n\n## [0.3.2]\n\n- Published note.\n"
 BODY = """## Summary
@@ -165,3 +171,73 @@ def test_ai_use_requires_yes_or_no(answer):
     assert check(BODY.replace("Used AI: No", f"Used AI: {answer}")) == [
         "Answer Yes or No in the Used AI field."
     ]
+
+
+@pytest.fixture
+def dependabot_pr():
+    return {
+        "user": {"id": 49699333, "login": "dependabot[bot]", "type": "Bot"},
+        "head": {"ref": "dependabot/pip/ruff-0.18.0", "repo": {"id": 100}},
+        "base": {"repo": {"id": 100}},
+        "body": "Bumps ruff from 0.17.8 to 0.18.0.",
+    }
+
+
+@pytest.mark.parametrize(("section", "field", "value"), [
+    ("user", "id", 42),
+    ("user", "login", "another-bot[bot]"),
+    ("user", "type", "User"),
+    ("head", "repo", {"id": 200}),
+    ("head", "repo", None),
+    ("head", "ref", "update-ruff"),
+])
+def test_dependabot_checklist_requires_the_official_account_and_branch(dependabot_pr, section, field, value):
+    assert pr_requirements.is_dependabot_update(dependabot_pr)
+    dependabot_pr[section][field] = value
+    assert not pr_requirements.is_dependabot_update(dependabot_pr)
+
+
+@pytest.mark.parametrize(("path", "before", "after", "allowed"), [
+    ("requirements-quality.txt", "ruff==0.17.8\n", "ruff==0.18.0\n", True),
+    ("browser_tests/requirements.txt", "pytest>=7,<10\n", "pytest>=7, <11\n", True),
+    ("requirements-quality.txt", "ruff==0.17.8\n", "ruff==0.18.0\n-e ./local-project\n", False),
+    ("requirements-checks.txt", "pytest>=7; python_version >= '3.8'\n", "pytest>=8; python_version >= '3.11'\n", False),
+    (".github/workflows/ci.yml", "    - uses: actions/checkout@v4\n", "    - uses: actions/checkout@v5\n", True),
+    (".github/workflows/ci.yml", "    - uses: actions/checkout@abcd # v4.0.0\n",
+     "    - uses: actions/checkout@dcba # v5.0.0\n", True),
+    (".github/workflows/ci.yml", "    - uses: actions/checkout@v4\n",
+     "    - uses: another-org/checkout@v5\n", False),
+    (".github/workflows/ci.yml", "    - uses: actions/checkout@v4\n",
+     "    - uses: actions/checkout@v5\n      with:\n        persist-credentials: true\n", False),
+    ("noweda/_version.py", '__version__ = "0.3.6"\n', '__version__ = "0.3.7"\n', False),
+    pytest.param("pyproject.toml", '[project]\ndependencies = ["pandas>=1.3"]\n',
+                 '[project]\ndependencies = ["pandas>=1.4"]\n', True,
+                 marks=pytest.mark.skipif(sys.version_info < (3, 11), reason="The PR check uses Python 3.11.")),
+    pytest.param("pyproject.toml", '[project]\nrequires-python = ">=3.8"\ndependencies = ["pandas>=1.3"]\n',
+                 '[project]\nrequires-python = ">=3.11"\ndependencies = ["pandas>=1.4"]\n', False,
+                 marks=pytest.mark.skipif(sys.version_info < (3, 11), reason="The PR check uses Python 3.11.")),
+])
+def test_dependabot_checks_the_actual_diff(monkeypatch, path, before, after, allowed):
+    git_output = {
+        ("diff", "--summary", "--no-renames", "HEAD^1", "HEAD"): "",
+        ("show", f"HEAD^1:{path}"): before,
+        ("show", f"HEAD:{path}"): after,
+    }
+    monkeypatch.setattr(pr_requirements.subprocess, "check_output", lambda args, **_: git_output[tuple(args[1:])])
+    assert (pr_requirements.check_dependabot_changes("HEAD^1", [path]) == []) is allowed
+
+
+def test_dependabot_run_cannot_bump_noweda_version(monkeypatch, tmp_path, capsys, dependabot_pr):
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": dependabot_pr}), encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+
+    def git_output(args, **_):
+        if "--name-only" in args:
+            return "noweda/_version.py\0"
+        assert "--summary" in args
+        return ""
+
+    monkeypatch.setattr(pr_requirements.subprocess, "check_output", git_output)
+    assert pr_requirements.main()
+    assert "belong in a release PR opened by the maintainer" in capsys.readouterr().out

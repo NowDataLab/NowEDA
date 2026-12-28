@@ -8,6 +8,10 @@ All notable changes to NowEDA are documented here.
 
 - Repository health issues link to failed jobs and steps, include recognized
   GitHub error details, and identify the NowEDA version in dependency audits.
+- Dependabot proposes weekly Python and GitHub Actions updates for review and
+  runs them through the required PR checks.
+- Codecov shows coverage of changed Python lines on contributor PRs using the
+  existing CI coverage report.
 
 ---
 

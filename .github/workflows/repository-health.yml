@@ -17,6 +17,9 @@ jobs:
   ci:
     name: Test and build main
     if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 14 * * 1'
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/ci.yml
 
   compatibility:
