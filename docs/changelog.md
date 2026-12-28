@@ -4,6 +4,12 @@ All notable changes to NowEDA are documented here.
 
 ---
 
+## Unreleased
+
+- Reject CLI output aliases and require reopening a changed large-mode source.
+
+---
+
 ## [0.3.7]
 - Keep PyArrow below 26 while NowEDA supports NumPy 1, and add CI coverage for
   pandas 2.1 with NumPy 1 and for pandas 3.0.6.

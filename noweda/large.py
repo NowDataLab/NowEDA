@@ -37,6 +37,8 @@ class LargeDataset:
         if isinstance(chunksize, bool) or not isinstance(chunksize, int) or chunksize <= 0:
             raise ValueError("chunksize must be a positive integer")
         self.path = str(Path(file_path))
+        self._source = Path(file_path).absolute()
+        self._snapshot = self._file_state()
         self.chunksize = chunksize
         self.read_kwargs = read_kwargs
         self._cached_sample = None
@@ -59,6 +61,18 @@ class LargeDataset:
             ) from None
         return duckdb
 
+    def _file_state(self):
+        stat = self._source.stat()
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+    def _check_source(self):
+        message = "Source file changed or is unavailable. Reopen it with read_eda(..., mode='large')."
+        try:
+            if self._file_state() != self._snapshot:
+                raise ValueError(message)
+        except OSError as exc:
+            raise ValueError(message) from exc
+
     def _create_source_view(self) -> None:
         ext = _extension(self.path)
         if ext not in _LARGE_FORMATS:
@@ -72,7 +86,7 @@ class LargeDataset:
                 "Reader options are not yet supported in large mode "
                 f"({unsupported}). Configure the file delimiter or use mode='small'."
             )
-        quoted_path = self.path.replace("'", "''")
+        quoted_path = str(self._source).replace("'", "''")
         if ext == ".parquet":
             source = f"read_parquet('{quoted_path}')"
         else:
@@ -86,12 +100,14 @@ class LargeDataset:
 
     @property
     def columns(self) -> list[str]:
+        self._check_source()
         if self._columns is None:
             self._columns = list(self._connection.execute("DESCRIBE noweda_source").fetchdf()["column_name"])
         return self._columns
 
     @property
     def row_count(self) -> int:
+        self._check_source()
         if self._row_count is None:
             self._row_count = int(self._connection.execute("SELECT count(*) FROM noweda_source").fetchone()[0])
         return self._row_count
@@ -109,13 +125,16 @@ class LargeDataset:
         This mirrors ``pandas.DataFrame.head()`` and is exact: it reads only
         the requested leading rows from the disk-backed source.
         """
+        self._check_source()
         if isinstance(n, bool) or not isinstance(n, int):
             raise TypeError("n must be an integer")
         if n < 0:
             n = max(self.row_count + n, 0)
-        return self._connection.execute(
+        preview = self._connection.execute(
             "SELECT * FROM noweda_source LIMIT ?", [n]
         ).fetchdf()
+        self._check_source()
+        return preview
 
     def _sample(self, rows: Optional[int] = None) -> pd.DataFrame:
         rows = min(_analysis_rows(rows, self.chunksize), self.row_count)
@@ -134,6 +153,7 @@ class LargeDataset:
                     f"(SELECT *, row_number() OVER () AS {ordinal} FROM noweda_source) "
                     f"USING SAMPLE reservoir({rows} ROWS) REPEATABLE (42) ORDER BY {ordinal}"
                 ).fetchdf()
+        self._check_source()
         return self._cached_sample
 
     @property
