@@ -172,7 +172,7 @@ jobs:
       - run: python -m mkdocs build --strict
       - name: Verify light and dark assets
         run: python scripts/check_theme_assets.py --chrome google-chrome
-      - name: Verify README images, tutorials link, and bold labels
+      - name: Verify README badges, images, and links
         run: |
           python scripts/check_readme.py --prepare
           python scripts/check_readme.py

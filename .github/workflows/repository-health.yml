@@ -104,7 +104,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the four live README badges
+        run: python scripts/check_readme.py --live-badges
       - name: Check public docs, tutorials, and sample data
+        if: ${{ !cancelled() }}
         run: |
           site=https://nowdatalab.github.io/NowEDA
           failed=0

@@ -55,7 +55,7 @@ def badge_contents(root):
 
     return {
         "pypi-version.svg": render_badge("pypi version", version, "#bb4d16"),
-        "python-versions.svg": render_badge("python", python_range, "#0077a5"),
+        "python-versions.svg": render_badge("python", python_range, "#007ec6"),
         "package-license.svg": render_badge("license", license_name, "#577d13"),
     }
 

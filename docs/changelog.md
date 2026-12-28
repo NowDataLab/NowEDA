@@ -14,6 +14,8 @@ All notable changes to NowEDA are documented here.
   existing CI coverage report.
 - The first-PR welcome runs when a contributor opens a PR and skips bot authors
   before starting a runner.
+- The README shows total PyPI downloads beside the package version. CI checks
+  all four badges, and the daily repository health check verifies their images.
 
 ---
 
