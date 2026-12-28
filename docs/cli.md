@@ -25,6 +25,9 @@ reader failures show **ERR**.
 
 ## Commands and Options
 
+Choose separate paths for the input, HTML and JSON files. The CLI checks for
+collisions before writing, including links to the same file.
+
 ```
 noweda <file> [--mode {small,large}] [--sample ROWS] [--html OUTPUT] [--json OUTPUT]
 

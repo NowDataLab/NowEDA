@@ -7,6 +7,7 @@ All notable changes to NowEDA are documented here.
 ## Unreleased
 
 - Explain malformed XML and reject JSON arrays in chunked reads. Empty JSON Lines files now yield no rows.
+- Reject CLI output aliases and require reopening a changed large-mode source.
 
 ---
 
