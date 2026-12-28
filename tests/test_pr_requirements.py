@@ -73,9 +73,16 @@ def test_mixed_changes_keep_macos_required(path):
 
 
 @pytest.mark.parametrize(("changed", "body", "expected"), [
-    ("README.md\0docs/assets/report.png\0", BODY, "docs_only=true\n"),
-    ("README.md\0.github/workflows/ci.yml\0", BODY, "docs_only=false\n"),
-    ("README.md\0", "", None),
+    (":100644 100644 aaaaaaa bbbbbbb M\0README.md\0"
+     ":000000 100644 0000000 ccccccc A\0docs/assets/report.png\0"
+     ":100644 000000 ddddddd 0000000 D\0docs/retired.md\0", BODY, "docs_only=true\n"),
+    (":100644 100644 aaaaaaa bbbbbbb M\0README.md\0"
+     ":100644 100644 ccccccc ddddddd M\0.github/workflows/ci.yml\0", BODY, "docs_only=false\n"),
+    (":100644 120000 aaaaaaa bbbbbbb T\0README.md\0", BODY, "docs_only=false\n"),
+    (":000000 120000 0000000 aaaaaaa A\0docs/linked-guide.md\0", BODY, "docs_only=false\n"),
+    (":120000 000000 aaaaaaa 0000000 D\0docs/linked-guide.md\0", BODY, "docs_only=false\n"),
+    (":000000 160000 0000000 aaaaaaa A\0docs/component.md\0", BODY, "docs_only=false\n"),
+    (":100644 100644 aaaaaaa bbbbbbb M\0README.md\0", "", None),
 ])
 def test_pr_requirements_reports_scope_of_validated_diff(monkeypatch, tmp_path, changed, body, expected):
     event = tmp_path / "event.json"
@@ -86,7 +93,7 @@ def test_pr_requirements_reports_scope_of_validated_diff(monkeypatch, tmp_path, 
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     git_output = {
-        ("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"): changed,
+        ("diff", "--raw", "--no-renames", "-z", "HEAD^1", "HEAD"): changed,
         ("show", "HEAD^1:docs/changelog.md"): BASE_CHANGELOG,
     }
     monkeypatch.setattr(pr_requirements.subprocess, "check_output", lambda args, **_: git_output[tuple(args[1:])])
@@ -277,8 +284,8 @@ def test_dependabot_run_cannot_bump_noweda_version(monkeypatch, tmp_path, capsys
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
 
     def git_output(args, **_):
-        if "--name-only" in args:
-            return "noweda/_version.py\0"
+        if "--raw" in args:
+            return ":100644 100644 aaaaaaa bbbbbbb M\0noweda/_version.py\0"
         assert "--summary" in args
         return ""
 
