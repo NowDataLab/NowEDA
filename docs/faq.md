@@ -279,7 +279,9 @@ Yes. The HTML generator is in `noweda/report/html.py`. All CSS is inline. Modify
 
 **Q: What happens when I open my first pull request?**
 
-GitHub Actions posts a welcome when GitHub requests or starts the PR checks.
+Until you’ve had a PR merged, the daily Repository Health workflow welcomes you
+once on your earliest open PR targeting `main`, including drafts. If you close
+it without merging, a new PR can receive its own welcome.
 It invites you to introduce yourself and links to the
 [Code of Conduct](https://github.com/NowDataLab/NowEDA/blob/main/CODE_OF_CONDUCT.md),
 [Contributing guide](https://github.com/NowDataLab/NowEDA/blob/main/CONTRIBUTING.md),
