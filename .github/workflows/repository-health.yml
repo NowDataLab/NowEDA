@@ -48,6 +48,13 @@ jobs:
           MPLBACKEND: Agg
         run: python "$GITHUB_WORKSPACE/scripts/check_quickstart.py"
 
+  welcome:
+    name: Welcome first-time contributors
+    if: github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main'
+    permissions:
+      pull-requests: write
+    uses: ./.github/workflows/welcome-contributor.yml
+
   pypi:
     name: Smoke-test the published PyPI package
     runs-on: ubuntu-latest
