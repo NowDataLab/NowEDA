@@ -6,6 +6,9 @@ NowEDA ships with a command-line tool installed as `noweda`. After `pip install 
 
 ## Basic Usage
 
+Only load trusted pickle and HDF5 files. Pickled objects can execute code
+when loaded, including objects in fixed-format HDF5 stores.
+
 ```bash
 noweda <file>
 ```

@@ -46,6 +46,10 @@ JSON (`.json`, `.jsonl`). Additional reader options go to pandas. With
 `concat=True`, the combined DataFrame must fit in memory. Wrap a
 `concat=False` iterator in `contextlib.closing()` if the loop may stop early.
 
+For chunked JSON, put one object on each line. For a top-level array,
+use `read_eda("data.json")` or `read_eda("data.jsonl", lines=False)`.
+An empty JSON Lines file yields no chunks or an empty DataFrame with `concat=True`.
+
 ```python
 from contextlib import closing
 from noweda import read_chunked_eda

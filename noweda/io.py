@@ -24,6 +24,9 @@ def read_eda(file_path, mode="small", chunksize=_DEFAULT_LARGE_SAMPLE, **kwargs)
     large-mode dataset.
     Small mode returns a pandas DataFrame, which must fit in memory.
 
+    Load pickle and HDF5 only from trusted sources. Deserializing pickled
+    objects can execute code, including objects in fixed-format HDF5 stores.
+
     Supported formats
     -----------------
     No extra deps required:
@@ -115,7 +118,7 @@ def read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs):
     Supported formats for chunked reading
     ----------
     .csv  .csv.gz  .tsv  .tab  .txt  — delimited text (any delimiter)
-    .json  .jsonl           — JSON and newline-delimited JSON
+    .json  .jsonl           — one JSON object per line (use read_eda for arrays)
 
     Other formats (Excel, Parquet, XML, etc.) do not support chunked iteration
     and must be read with `read_eda()`.
@@ -179,13 +182,25 @@ def read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs):
 
     def _pandas_iterator():
         if ext in (".json", ".jsonl"):
-            kwargs.setdefault("lines", True)
+            if not kwargs.setdefault("lines", True):
+                raise ValueError("Chunked JSON requires one object per line. Use read_eda() for arrays.")
+            # Inspect only the leading whitespace and first token, even for a large array.
+            with open(file_path, encoding=kwargs.get("encoding") or "utf-8-sig") as source:
+                for block in iter(lambda: source.read(4096), ""):
+                    token = block.lstrip("\ufeff \t\r\n")
+                    if token:
+                        if token.startswith("["):
+                            raise ValueError("Chunked JSON requires one object per line. Use read_eda() for arrays.")
+                        break
+                else:
+                    return (row for row in ())
         return _LOADERS[ext](file_path, chunksize=chunksize, **kwargs)
 
     if concat:
         with loading(f"NowEDA · Reading {os.path.basename(file_path)} in chunks"):
             with closing(_pandas_iterator()) as iterator:
-                return pd.concat(list(iterator), ignore_index=True)
+                chunks = list(iterator)
+                return pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
 
     def _chunk_generator():
         with loading(f"NowEDA · Reading {os.path.basename(file_path)} in chunks"):

@@ -42,7 +42,7 @@ def main():
             "  noweda data.csv.gz --mode large --sample 5000 --html report.html\n"
         ),
     )
-    parser.add_argument("file", help="Path to the dataset file")
+    parser.add_argument("file", help="Dataset path. Only load pickle and HDF5 files from trusted sources.")
     parser.add_argument("--mode", choices=("small", "large"), default="small",
                         help="Load into pandas (default) or analyze a disk-backed file")
     parser.add_argument("--sample", type=int, metavar="ROWS",
@@ -74,6 +74,15 @@ def main():
         else:
             df = data
             report = df.noweda.report()
+    except SyntaxError as error:
+        # lxml is only required for XML here. Keep unrelated SyntaxErrors visible.
+        if not args.file.lower().endswith(".xml"):
+            raise
+        from lxml.etree import XMLSyntaxError
+        if not isinstance(error, XMLSyntaxError):
+            raise
+        line, column = error.position
+        parser.exit(2, f"noweda: Invalid XML in {args.file!r} at line {line}, column {column}: {error.msg}\n")
     except FileNotFoundError as error:
         parser.exit(2, f"noweda: {error}. Check the path or run the command from the file's folder.\n")
     except input_errors as error:

@@ -1,17 +1,19 @@
 # Example: Working with Multiple Formats
 
-NowEDA supports 29 file extensions. Some formats need an optional dependency
-extra. See the [format reference](../user-guide/reading-data.md#complete-format-reference).
+NowEDA selects a reader from the file extension. Some formats need an optional dependency. See the [format reference](../user-guide/reading-data.md#complete-format-reference).
 
 ---
 
 ## Loading Different Formats
+
+For ordinary data exchange, choose CSV or Parquet.
 
 Install `noweda[excel]` if you want to try the OpenDocument example.
 
 ```python
 from noweda import read_eda
 csv_df   = read_eda("sales.csv")
+gzip_df  = read_eda("sales.csv.gz")
 tsv_df   = read_eda("events.tsv")
 
 # Spreadsheets
@@ -31,7 +33,7 @@ feather_df = read_eda("cache.feather")
 stata_df  = read_eda("survey.dta")
 sas_df    = read_eda("results.sas7bdat")
 
-# Python
+# Only load a pickle from a trusted source. Loading it can execute code.
 pickle_df = read_eda("model_data.pkl")
 ```
 
