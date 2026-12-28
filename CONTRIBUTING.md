@@ -16,8 +16,8 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md), then use the
 [Quick Start](https://nowdatalab.github.io/NowEDA/quickstart/) to try the
 package. Open a focused PR against `main` and complete the PR template.
 
-GitHub Actions posts one welcome comment on your first PR when GitHub requests
-or starts its checks. The comment links to this guide, the Code of Conduct, the
+GitHub Actions posts one welcome comment when you open your first PR against
+`main`. The comment links to this guide, the Code of Conduct, the
 PR checklist, and the Quick Start. Reply with a short introduction and share
 what brought you to NowEDA if you’d like.
 
