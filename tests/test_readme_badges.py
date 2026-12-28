@@ -49,7 +49,7 @@ def test_downloads_svg_accepts_numeric_totals(total):
     check_badge_svg(
         "downloads",
         f'<svg xmlns="http://www.w3.org/2000/svg" aria-label="downloads: {total}">'
-        '<path fill="#7858b2"/></svg>'
+        f'<path fill="#7858b2"/><text>downloads</text><text>{total}</text></svg>'
     )
 
 
@@ -62,7 +62,7 @@ def test_downloads_svg_rejects_a_service_error_or_wrong_color(total, color, mess
         check_badge_svg(
             "downloads",
             f'<svg xmlns="http://www.w3.org/2000/svg" aria-label="downloads: {total}">'
-            f'<path fill="{color}"/></svg>'
+            f'<path fill="{color}"/><text>downloads</text><text>{total}</text></svg>'
         )
 
 
@@ -77,6 +77,18 @@ def test_metadata_svg_check_requires_the_expected_badge_and_value(label, filenam
         check_badge_svg(label, f'<svg xmlns="http://www.w3.org/2000/svg"><title>{label}</title></svg>')
 
 
+@pytest.mark.parametrize(("label", "value"), [
+    ("pypi version", "0.3.6"), ("python", "3.8 - 3.13"), ("license", "MIT"), ("downloads", "11k"),
+])
+def test_svg_check_rejects_values_that_exist_only_in_metadata(label, value):
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" aria-label="{label}: {value}">'
+        f'<title>{label} {value}</title><path fill="#7858b2"/></svg>'
+    )
+    with pytest.raises(AssertionError, match="must display"):
+        check_badge_svg(label, svg)
+
+
 def test_python_version_badge_uses_blue():
     badge = ElementTree.parse(ROOT / "docs/assets/python-versions.svg").getroot()
-    assert any(element.get("fill") == "#007ec6" for element in badge.iter())
+    assert any(element.get("fill") == "#0079bd" for element in badge.iter())

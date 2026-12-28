@@ -48,16 +48,21 @@ def check_readme_badges(html):
 def check_badge_svg(label, svg):
     badge = ElementTree.fromstring(svg)
     assert badge.tag == f"{SVG_NAMESPACE}svg", f"The {label} badge must be an SVG image."
+    displayed_text = {"".join(text.itertext()).strip() for text in badge.iter(f"{SVG_NAMESPACE}text")}
     if label != "downloads":
         title = badge.findtext(f"{SVG_NAMESPACE}title", default="")
         prefix = f"{label} "
-        assert title.startswith(prefix) and title[len(prefix):].strip(), f"Missing value on the {label} badge."
+        value = title[len(prefix):].strip()
+        assert title.startswith(prefix) and value, f"Missing value on the {label} badge."
+        assert {label, value} <= displayed_text, f"The {label} badge must display its label and value."
         return
 
     accessible_label = badge.get("aria-label", "")
-    assert re.fullmatch(r"downloads: \d+(?:[.,]\d+)*[kMGTPE]?", accessible_label, flags=re.IGNORECASE), (
+    count = re.fullmatch(r"downloads: (\d+(?:[.,]\d+)*[kMGTPE]?)", accessible_label, flags=re.IGNORECASE)
+    assert count, (
         f"The downloads badge did not report a numeric total: {accessible_label!r}."
     )
+    assert {"downloads", count[1]} <= displayed_text, "The downloads badge must display its label and total."
     assert any(element.get("fill") == f"#{DOWNLOADS_COLOR}" for element in badge.iter()), (
         "The downloads badge must use lavender for the count."
     )
