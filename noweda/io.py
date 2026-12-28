@@ -9,6 +9,7 @@ in the standard install; HDF5 and SPSS retain optional dependencies. Explicit
 import os
 from contextlib import closing
 import pandas as pd
+from pandas.io.common import get_handle
 from noweda.ui import loading
 
 _DEFAULT_LARGE_SAMPLE = 10_000
@@ -185,8 +186,15 @@ def read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs):
             if not kwargs.setdefault("lines", True):
                 raise ValueError("Chunked JSON requires one object per line. Use read_eda() for arrays.")
             # Inspect only the leading whitespace and first token, even for a large array.
-            with open(file_path, encoding=kwargs.get("encoding") or "utf-8-sig") as source:
-                for block in iter(lambda: source.read(4096), ""):
+            # Use the same decoding and compression options as the JSON reader.
+            with get_handle(
+                file_path, "r",
+                encoding=kwargs.get("encoding") or "utf-8-sig",
+                errors=kwargs.get("encoding_errors", "strict"),
+                compression=kwargs.get("compression", "infer"),
+                storage_options=kwargs.get("storage_options"),
+            ) as handles:
+                for block in iter(lambda: handles.handle.read(4096), ""):
                     token = block.lstrip("\ufeff \t\r\n")
                     if token:
                         if token.startswith("["):

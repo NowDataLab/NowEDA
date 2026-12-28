@@ -1,3 +1,4 @@
+import gzip
 import sys
 
 import pytest
@@ -38,3 +39,18 @@ def test_chunked_json_contract(tmp_path, name):
     path.write_text('{"x":1}\n{"x":2}\n')
     assert read_chunked_eda(path, chunksize=1)["x"].tolist() == [1, 2]
     assert len(list(read_chunked_eda(path, concat=False, chunksize=1))) == 2
+
+
+def test_chunked_json_respects_compression(tmp_path):
+    path = tmp_path / "compressed.jsonl"
+    path.write_bytes(gzip.compress(b'{"x":1}\n{"x":2}\n'))
+    assert read_chunked_eda(path, chunksize=1, compression="gzip")["x"].tolist() == [1, 2]
+    reader = read_chunked_eda(path, chunksize=1, concat=False, compression="gzip")
+    assert [chunk["x"].iloc[0] for chunk in reader] == [1, 2]
+
+    path.write_bytes(gzip.compress(b' [{"x":1}]'))
+    with pytest.raises(ValueError, match="read_eda"):
+        read_chunked_eda(path, compression="gzip")
+
+    path.write_bytes(gzip.compress(b" "))
+    assert read_chunked_eda(path, compression="gzip").empty
