@@ -1,62 +1,71 @@
 name: Welcome first pull request
 
 on:
-  pull_request_target:
-    types: [opened]
+  workflow_call:
 
 permissions: {}
 
-concurrency:
-  group: noweda-welcome-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   welcome:
-    if: >-
-      github.repository == 'NowDataLab/NowEDA' &&
-      github.event.pull_request.user.type == 'User' &&
-      github.event.pull_request.base.ref == github.event.repository.default_branch
+    if: github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       pull-requests: write
     steps:
-      - name: Welcome the author of their first PR
+      - name: Welcome contributors awaiting their first merge
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            // Use PR metadata only. This job must not check out or execute PR code.
-            const base = context.payload.repository;
-            const pr = context.payload.pull_request;
+            const { data: repository } = await github.rest.repos.get(context.repo);
+            const open = (await github.paginate(github.rest.pulls.list, {
+              ...context.repo,
+              state: "open",
+              base: repository.default_branch,
+              per_page: 100,
+            })).filter(pr => pr.user?.type === "User");
+            if (!open.length) return;
 
-            // A closed, unmerged PR still counts as that person's first PR.
+            const pendingByAuthor = new Map();
+            for (const pr of open) {
+              const firstOpen = pendingByAuthor.get(pr.user.id);
+              if (!firstOpen || pr.number < firstOpen.number) pendingByAuthor.set(pr.user.id, pr);
+            }
+
             for await (const { data: page } of github.paginate.iterator(github.rest.pulls.list, {
               ...context.repo,
-              state: "all",
-              sort: "created",
-              direction: "asc",
+              state: "closed",
+              sort: "updated",
+              direction: "desc",
               per_page: 100,
             })) {
-              if (page.some(previous => previous.number < pr.number && previous.user?.id === pr.user.id)) return;
-              if (page.some(previous => previous.created_at > pr.created_at)) break;
+              for (const pr of page) {
+                if (pr.merged_at) pendingByAuthor.delete(pr.user?.id);
+              }
+              if (!pendingByAuthor.size) return;
             }
 
             const marker = "<!-- noweda:first-pr-welcome -->";
-            const commentTarget = { ...context.repo, issue_number: pr.number };
-            const comments = await github.paginate(github.rest.issues.listComments, commentTarget);
-            if (comments.some(comment =>
-              comment.user?.login === "github-actions[bot]" && comment.body?.includes(marker)
-            )) return;
-
-            const docs = `${base.html_url}/blob/${base.default_branch}`;
+            const docs = `${repository.html_url}/blob/${repository.default_branch}`;
             const body = [
               marker,
-              "Welcome to NowEDA, and thanks for opening your first PR!",
+              "Welcome to NowEDA, and thanks for opening a pull request!",
               "Please introduce yourself in a reply and share what brought you to NowEDA.",
               "",
               `- Read the [Code of Conduct](${docs}/CODE_OF_CONDUCT.md).`,
               `- Read the [Contributing guide](${docs}/CONTRIBUTING.md) for the workflow and local checks.`,
               `- Fill in the [required PR details](${docs}/CONTRIBUTING.md#before-requesting-review).`,
               "- Try the package with the [NowEDA Quick Start](https://nowdatalab.github.io/NowEDA/quickstart/).",
+              "",
+              "Welcome messages stop after your first merged PR.",
             ].join("\n");
-            await github.rest.issues.createComment({ ...commentTarget, body });
+            for (const pr of pendingByAuthor.values()) {
+              const commentTarget = { ...context.repo, issue_number: pr.number };
+              const comments = await github.paginate(github.rest.issues.listComments, commentTarget);
+              if (comments.some(comment =>
+                comment.user?.login === "github-actions[bot]" && comment.body?.includes(marker)
+              )) continue;
+              const { data: current } = await github.rest.pulls.get({ ...context.repo, pull_number: pr.number });
+              if (current.state !== "open" || current.base.ref !== repository.default_branch) continue;
+              await github.rest.issues.createComment({ ...commentTarget, body });
+            }

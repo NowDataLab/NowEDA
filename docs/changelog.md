@@ -12,8 +12,8 @@ All notable changes to NowEDA are documented here.
   runs them through the required PR checks.
 - Codecov shows coverage of changed Python lines on contributor PRs using the
   existing CI coverage report.
-- The first-PR welcome runs when a contributor opens a PR and skips bot authors
-  before starting a runner.
+- The daily repository health workflow welcomes contributors on open PRs until
+  their first merge. A replacement PR can receive its own welcome.
 
 ---
 
