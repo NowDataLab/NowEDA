@@ -29,6 +29,8 @@ jobs:
     name: PR requirements
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.requirements.outputs.docs_only }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +40,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Check the PR against the base branch policy
+        id: requirements
         run: |
           git show HEAD^1:scripts/check_pr_requirements.py > "$RUNNER_TEMP/check_pr_requirements.py"
           python "$RUNNER_TEMP/check_pr_requirements.py"
@@ -279,8 +282,8 @@ jobs:
 
   macos-smoke:
     name: macOS wheel and notebook smoke test
-    if: github.event_name == 'pull_request'
-    needs: build
+    if: github.event_name == 'pull_request' && needs.pr-requirements.outputs.docs_only != 'true'
+    needs: [build, pr-requirements]
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -327,11 +330,18 @@ jobs:
           BROWSER_RESULT: ${{ needs.browser-demo.result }}
           WINDOWS_RESULT: ${{ needs.windows-smoke.result }}
           MACOS_RESULT: ${{ needs.macos-smoke.result }}
+          DOCS_ONLY: ${{ needs.pr-requirements.outputs.docs_only }}
           DEPENDENCY_RESULT: ${{ needs.dependency-review.result }}
         run: |
-          for job in REQUIREMENTS_RESULT LINT_RESULT TEST_RESULT BUILD_RESULT DOCS_AND_LINUX_RESULT BROWSER_RESULT WINDOWS_RESULT MACOS_RESULT DEPENDENCY_RESULT; do
+          for job in REQUIREMENTS_RESULT LINT_RESULT TEST_RESULT BUILD_RESULT DOCS_AND_LINUX_RESULT BROWSER_RESULT WINDOWS_RESULT DEPENDENCY_RESULT; do
             if [ "${!job}" != success ]; then
               echo "::error::$job finished with ${!job}. See the job log for details."
               exit 1
             fi
           done
+          if [[ "$MACOS_RESULT" == skipped && "$DOCS_ONLY" == true ]]; then
+            echo "macOS smoke test skipped for documentation-only changes."
+          elif [[ "$MACOS_RESULT" != success ]]; then
+            echo "::error::MACOS_RESULT finished with $MACOS_RESULT. See the job log for details."
+            exit 1
+          fi

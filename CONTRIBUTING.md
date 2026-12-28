@@ -125,9 +125,11 @@ its draft status, labels, assignees, or review requests. A newer run cancels
 the older run for that PR. The required checks cover Ruff, the Linux test matrix,
 the package and documentation build, dependency review, and the installed
 wheel on Windows and macOS. CI builds the distributions once at the start.
-The Windows and macOS jobs can start as soon as that wheel is available, while
-the other checks continue. Both jobs execute the beginner playground notebook
-and the full tutorial. The browser demo runs in Chromium, Firefox,
+The Windows and macOS jobs test the built wheel, the beginner playground
+notebook, and the full tutorial. CI skips only the macOS job when every changed
+file is `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, or a Markdown or
+image file under `docs/`. Any other file in the PR keeps macOS required. The
+browser demo runs in Chromium, Firefox,
 and WebKit on PRs, releases, and the weekly main-branch check. One Linux job
 publishes the Python coverage report in its Actions summary and saves it as an
 artifact. Codecov uses that same report for an informational check on changed

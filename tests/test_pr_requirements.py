@@ -54,6 +54,50 @@ def test_documentation_only_pr_can_explain_why_it_needs_no_changelog():
     ]
 
 
+def test_docs_only_scope_includes_guides_and_documentation_images():
+    assert pr_requirements.is_documentation_only([
+        "README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
+        "docs/user-guide/reports.md", "docs/assets/report preview.PNG",
+    ])
+    assert not pr_requirements.is_documentation_only([])
+
+
+@pytest.mark.parametrize("path", [
+    "noweda/io.py", "pyproject.toml", "requirements-quality.txt", ".github/workflows/ci.yml",
+    ".github/PULL_REQUEST_TEMPLATE.md", "mkdocs.yml", "scripts/check_pr_requirements.py",
+    "docs/assets/javascripts/sandbox.js", "docs/tutorials/assets/customers-report.html",
+    "playground.ipynb", "examples/customers.csv", "tests/test_readme_badges.py",
+])
+def test_mixed_changes_keep_macos_required(path):
+    assert not pr_requirements.is_documentation_only(["docs/quickstart.md", path])
+
+
+@pytest.mark.parametrize(("changed", "body", "expected"), [
+    ("README.md\0docs/assets/report.png\0", BODY, "docs_only=true\n"),
+    ("README.md\0.github/workflows/ci.yml\0", BODY, "docs_only=false\n"),
+    ("README.md\0", "", None),
+])
+def test_pr_requirements_reports_scope_of_validated_diff(monkeypatch, tmp_path, changed, body, expected):
+    event = tmp_path / "event.json"
+    output = tmp_path / "output"
+    event.write_text(json.dumps({"pull_request": {
+        "user": {"id": 42}, "head": {}, "base": {"repo": {"id": 100}}, "body": body,
+    }}), encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    git_output = {
+        ("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"): changed,
+        ("show", "HEAD^1:docs/changelog.md"): BASE_CHANGELOG,
+    }
+    monkeypatch.setattr(pr_requirements.subprocess, "check_output", lambda args, **_: git_output[tuple(args[1:])])
+
+    assert pr_requirements.main() is (expected is None)
+    if expected is None:
+        assert not output.exists()
+    else:
+        assert output.read_text(encoding="utf-8") == expected
+
+
 @pytest.mark.parametrize("path", ["noweda/io.py", "pyproject.toml", "setup.py", "MANIFEST.in"])
 def test_package_changes_require_an_unreleased_entry(path):
     assert "Package changes require" in check(paths=(path,))[0]
