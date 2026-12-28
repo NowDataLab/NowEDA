@@ -24,13 +24,18 @@ Reply with a short introduction if you’d like.
 
 ## Before requesting review
 
-- **Summary** describes the change and why it matters.
-- **Related issue** links a GitHub issue or says `None`. Use `Fixes #123` when
-  the PR resolves that issue.
-- **User impact** describes what users will notice, including any compatibility
-  changes. Use `None` for an internal change.
-- **Testing** lists the commands, manual checks, or CI checks you used. Explain
-  any checks you could not run.
+- **Change type** is one of Bug fix, Feature, Documentation, Maintenance, or
+  Release. Choose the primary purpose of the PR.
+- **Problem** explains why the change is needed. **Summary** describes what
+  changed and any deliberate limits.
+- **Related issue** links issues or PRs and explains how they relate. Write
+  `No existing issue` when the PR stands on its own.
+- **Change details** uses the headings for the selected type from the table below.
+- **User impact** describes what users will notice. Include changes to APIs,
+  defaults, output, or supported versions and give migration steps where needed.
+  For an internal change, explain why user behavior stays the same.
+- **Testing** includes **Checks** you ran and **Results** that say what they
+  confirmed. If a check could not run, include the reason and any other evidence.
 - **Documentation** names updated docs, examples, or notebooks, or explains why
   updates are unnecessary.
 - **Changelog** uses `Status: Added` for a new bullet under `Unreleased` in
@@ -46,13 +51,25 @@ Reply with a short introduction if you’d like.
   displays no model at all, write `model not disclosed`. Review and verify
   the changes you submit.
 
-CI checks these fields on contributor pull requests, including release and
-maintenance PRs. Maintainers review the accuracy of the descriptions,
-changelog, testing summary, and AI disclosure.
+| Change type | Required headings under Change details |
+| --- | --- |
+| Bug fix | **Reproduction** with inputs or steps, **Before** with the observed behavior, and **Expected behavior** after the fix. Use these even without a filed issue. |
+| Feature | **Use case** with the task it helps users complete and **Usage example** with a small example and its expected output. |
+| Documentation | **Review notes** naming what to review. For visual changes, include screenshots where useful and mention tested themes and screen sizes. |
+| Maintenance | **Affected workflow** identifying the job, dependency, build, or internal process and what changes. |
+| Release | **Release version** and **Release highlights**. Use the version from `noweda/_version.py` when bumping the package. |
+
+Use `Fixes #123` when merging the PR should close the issue. Use `Related to #123`
+for context or partial work, `Builds on PR #123` for related changes, and
+`Depends on PR #123` when another PR must merge first. Use a closing keyword for
+each issue the PR fully resolves. GitHub interprets closing keywords in the PR
+description when the PR targets the repository's default branch.
+
+CI requires these sections for every human author, including maintainers.
+Reviewers check that the description and evidence explain the actual change.
 
 If a field is missing, open the PR’s **Checks** tab and read the
-**PR requirements** output. Edit the PR description and save it to rerun
-that check.
+**PR requirements** output. Edit and save the PR description to rerun the check.
 
 ## Automated dependency updates
 
@@ -64,38 +81,70 @@ reviews and merges each update.
 
 ## Example PR description
 
-This example is for a documentation change without an associated issue. Use
-your own testing results and AI disclosure in your PR.
+This fictional example shows how to write a PR that closes an issue. Use your
+own issue number, reproduction steps, test results, and AI disclosure.
 
 ```markdown
+## Change type
+
+Bug fix
+
+## Problem
+
+NowEDA’s `missing_eda()` table rounds missing-value percentages to whole numbers. Users can lose detail when comparing columns with similar rates.
+
 ## Summary
 
-Clarify where to put the CSV file used in the Quick Start.
+Show missing-value percentages to one decimal place, matching the format in the NowEDA guide.
 
 ## Related issue
 
-None
+Fixes #99999
+
+## Change details
+
+### Reproduction
+
+Save `customers.csv` with three rows and two columns, `name` and `email`. Fill in all three names and leave one email blank. Import `read_eda` from `noweda` and run `read_eda("customers.csv").missing_eda()`.
+
+### Before
+
+The `email` row shows `33%` missing.
+
+### Expected behavior
+
+The `email` row shows `33.3%` missing, since one out of three emails is blank.
 
 ## User impact
 
-First-time users can see where to put their CSV before running the example.
+Notebook users get a more precise view of missing data. Scripts that read the percentage as text should expect the decimal place.
 
 ## Testing
 
-Ran `python -m mkdocs build --strict` and reviewed the Quick Start page.
+### Checks
+
+Ran `python -m pytest tests/test_dataframe_methods.py -k missing`. Checked the sample CSV in a notebook with both percentage and count output.
+
+### Results
+
+The tests passed. The table showed `33.3%` for the blank email and `0.0%` for a complete column. With `format="number"`, the email count was `1`.
 
 ## Documentation
 
-Updated the CSV loading instructions in `docs/quickstart.md`.
+Updated the missing-values guide to show the same CSV and explain when to use percentage or count output.
 
 ## Changelog
 
-Status: Not needed
-Reason: Clarifies an existing example without changing the package.
+Status: Added
+
+The Unreleased entry reads “Show one decimal place in `missing_eda()` percentages.”
 
 ## AI assistance
 
-Used AI: No
+Used AI: Yes
+Tools: OpenAI Codex
+Models: GPT-6 Sol
+Scope: Helped draft the regression test. I ran it and verified both output formats in a notebook.
 ```
 
 ## Run checks locally

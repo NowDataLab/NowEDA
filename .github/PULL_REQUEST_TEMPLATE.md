@@ -1,18 +1,72 @@
+## Change type
+
+<!-- Write one of: Bug fix, Feature, Documentation, Maintenance, Release. -->
+
+## Problem
+
+<!-- Explain what prompted the change and who or what it affects. -->
+
 ## Summary
 
-<!-- What changed, and why? -->
+<!-- Describe the main changes and any deliberate limits. -->
 
 ## Related issue
 
-<!-- Link an issue such as #123, or write None. Use Fixes #123 if this PR resolves it. -->
+<!-- Use Fixes #123 for an issue this PR fully resolves. Use Related to #123,
+Builds on PR #123, or Depends on PR #123 for context or merge order.
+Write No existing issue if there is no related work. -->
+
+## Change details
+
+<!-- Uncomment the block for your change type and fill in the headings.
+Bug fix: Show how to reproduce the bug and what should happen afterward.
+Feature: Include a short example and what users should see.
+Documentation: Include screenshots or the tested themes and screen sizes if relevant.
+Maintenance: Name the affected job, dependency, build, or internal process.
+Release: Enter the version number and summarize the main changes users will get. -->
+
+<!-- Bug fix (with or without a filed issue)
+### Reproduction
+
+### Before
+
+### Expected behavior
+-->
+
+<!-- Feature
+### Use case
+
+### Usage example
+-->
+
+<!-- Documentation
+### Review notes
+-->
+
+<!-- Maintenance
+### Affected workflow
+-->
+
+<!-- Release
+### Release version
+
+### Release highlights
+-->
 
 ## User impact
 
-<!-- Describe what users will notice, including any compatibility changes. Write None for an internal change. -->
+<!-- Describe what users will notice. Cover changed APIs, defaults, output, or supported versions
+when relevant and include migration steps if needed. For internal changes, explain why user behavior stays the same. -->
 
 ## Testing
 
-<!-- List the commands you ran, what you verified manually, or the relevant CI checks. If you could not test it, explain why. -->
+### Checks
+
+<!-- List the commands, manual checks, or CI jobs you used. -->
+
+### Results
+
+<!-- State what the checks confirmed. Name any checks you could not run and explain why. -->
 
 ## Documentation
 
