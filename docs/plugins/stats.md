@@ -66,9 +66,9 @@ Skewness measures how asymmetric a distribution is.
 |---|---|
 | Close to `0` | Roughly symmetric (normal-like) |
 | `> 1` | Moderately right-skewed (long tail on the right) |
-| `> 2` | Heavily right-skewed — NowEDA flags this in insights |
+| `> 2` | Heavily right-skewed |
 | `< -1` | Moderately left-skewed (long tail on the left) |
-| `< -2` | Heavily left-skewed — NowEDA flags this in insights |
+| `< -2` | Heavily left-skewed |
 
 **Right-skewed example (salary data):**
 ```
@@ -77,6 +77,31 @@ A few executives earn $500k+
 → Skewness ≈ 2.3 (right-skewed)
 → Insight: "Column 'salary' is heavily right-skewed — log transform may help"
 ```
+
+### Skewness for 0/1 indicators
+
+A rare `1` can give a yes/no flag a high skewness. NowEDA reports the statistic
+and skips the skew insight and model-readiness penalty for a column whose two
+observed values are `0` and `1`. Check the balance of the two values for these
+flags. A two-valued measurement with other values still follows the usual
+[scoring rule](../scoring.md#model_readiness-how-its-calculated).
+
+```python
+import pandas as pd
+import noweda
+
+for name, values in {"flag": [0] * 19 + [1], "amount": [2] * 19 + [9]}.items():
+    report = pd.DataFrame({name: values}).report_eda()
+    skew = report["results"]["stats"][name]["skewness"]
+    rule = next(row for row in report["score_breakdown"] if row["rule"] == "stats")
+    penalty = rule["contributions"]["model_readiness"]
+    print(f"{name}: skewness={skew:.2f}, readiness change from skew={penalty}")
+
+# flag: skewness=4.47, readiness change from skew=0
+# amount: skewness=4.47, readiness change from skew=-5
+```
+
+Only `amount` gets the heavily right-skewed insight.
 
 ---
 
@@ -91,10 +116,10 @@ for col, s in stats.items():
     if "mean" in s:
         print(f"{col}: mean={s['mean']:.2f}, std={s['std']:.2f}")
 
-# Find heavily skewed columns
+# List raw statistics above the absolute skewness threshold
 skewed = [(col, s["skewness"]) for col, s in stats.items()
           if "skewness" in s and abs(s["skewness"]) > 2]
-print("Heavily skewed:", skewed)
+print("Absolute skewness above 2:", skewed)
 
 # Check top values for categorical columns
 for col, s in stats.items():
@@ -127,5 +152,5 @@ print(result["category"]["top_value"])
 
 ## Relationship to Other Plugins
 
-- **StatsPlugin → InsightGenerator**: Columns with `abs(skewness) > 2` trigger a "heavily skewed" insight
-- **StatsPlugin → Scorer**: High-skew columns reduce `model_readiness` score (-5 per column)
+- **StatsPlugin → InsightGenerator**: Non-indicator columns with `abs(skewness) > 2` trigger a "heavily skewed" insight.
+- **StatsPlugin → Scorer**: Each of those columns reduces `model_readiness` by 5 points.
