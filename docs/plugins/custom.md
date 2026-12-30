@@ -73,7 +73,6 @@ Flag datetime columns that contain dates in the future (useful for transaction d
 
 ```python
 import pandas as pd
-from datetime import datetime
 from noweda.plugins.base import BasePlugin
 
 class FutureDatePlugin(BasePlugin):
@@ -81,16 +80,27 @@ class FutureDatePlugin(BasePlugin):
 
     def run(self, df):
         result = {}
-        now = pd.Timestamp(datetime.utcnow())
+        now_utc = pd.Timestamp.now(tz="UTC")
 
         for col in df.columns:
-            if df[col].dtype.kind == "M":    # datetime dtype
-                future = (df[col] > now).sum()
+            if pd.api.types.is_datetime64_any_dtype(df[col]):
+                tz = df[col].dt.tz
+                cutoff = (
+                    now_utc.tz_convert(tz)
+                    if tz is not None
+                    else now_utc.tz_localize(None)
+                )
+                future = int((df[col] > cutoff).sum())
                 if future > 0:
-                    result[col] = {"future_dates": int(future)}
+                    result[col] = {"future_dates": future}
 
         return result
 ```
+
+Timezone-aware columns are compared against the current instant converted to the
+column's timezone. Timezone-naive columns are assumed to represent UTC and are
+compared against `now_utc.tz_localize(None)`. Missing values (`NaT`) evaluate to
+`False` and are not counted as future dates.
 
 ---
 
