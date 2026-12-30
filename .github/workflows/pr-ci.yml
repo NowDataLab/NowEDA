@@ -1,0 +1,42 @@
+name: Test and build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+concurrency:
+  # A title or description edit must never cancel a running test suite.
+  group: noweda-ci-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && github.event.changes.base == null && 'metadata' || 'code' }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: Code checks
+    # GitHub also sends "edited" when a PR changes its target branch.
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/ci.yml
+
+  result:
+    # Keep the required check at the top level. Text edits must never replace it.
+    name: ${{ github.event.action == 'edited' && github.event.changes.base == null && 'PR text updated' || 'PR CI' }}
+    if: always()
+    needs: suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Report check status
+        env:
+          TEXT_ONLY: ${{ github.event.action == 'edited' && github.event.changes.base == null }}
+          RESULT: ${{ needs.suite.result }}
+        run: |
+          if [[ "$TEXT_ONLY" == true ]]; then
+            echo "Only PR text changed. See **PR requirements** for the updated checklist. The existing **PR CI** result still applies to this commit." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$RESULT" != success ]]; then
+            echo "::error::Code checks finished with $RESULT. Check the test suite above."
+            exit 1
+          fi
