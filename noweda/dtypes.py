@@ -1,4 +1,5 @@
 """Shared column predicates for pandas 1.x, 2.x and 3.x."""
+import numpy as np
 import pandas as pd
 from pandas.api.types import is_object_dtype, is_string_dtype
 
@@ -11,6 +12,13 @@ def numeric_for_reductions(series):
         return pd.Series(series.to_numpy(dtype=float, na_value=float("nan")),
                          name=series.name, index=series.index)
     return series
+
+
+def infinite_count(series):
+    """Count infinite observations separately from missing values and undefined statistics."""
+    if series.dtype.kind != "f":
+        return 0
+    return int(np.isinf(numeric_for_reductions(series)).sum())
 
 
 def is_textual(series):

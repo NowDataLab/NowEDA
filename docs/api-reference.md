@@ -93,6 +93,10 @@ Shows findings to review, quality and readiness scores, column roles,
 descriptive statistics, temporal signals, plugin findings, and preprocessing
 suggestions.
 
+Positive and negative infinity trigger a column warning. The `infinite`
+count appears in the column's statistics when present. Infinite values
+remain in the data and are counted separately from missing values.
+
 #### `df.viz_eda()`
 
 With `target=None`, NowEDA chooses general plots such as distributions,

@@ -269,6 +269,40 @@ def test_printed_nullable_report(capsys):
     assert "Missing Data Strategy" in output
 
 
+@pytest.mark.parametrize("values, dtype, count, missing", [
+    ([0., np.inf, 2., -np.inf], "float64", 2, 0),
+    ([1., np.inf, None], "Float64", 1, 1),
+    ([-np.inf, 2.], "float64", 1, 0),
+])
+def test_infinities_are_flagged_separately_from_nulls(values, dtype, count, missing, capsys, tmp_path):
+    frame = pd.DataFrame({"amount": pd.Series(values, dtype=dtype)})
+    before = frame.copy(deep=True)
+    frame.stats_eda()
+    review = capsys.readouterr().out.split("Column Quality Summary")[1].split("Temporal Data Analysis")[0]
+    assert "amount" in review and "Good" not in review
+    assert f"{count} infinite value" in review
+    report = frame.report_eda()
+    assert report["results"]["stats"]["amount"]["infinite"] == count
+    assert report["results"]["stats"]["amount"]["missing"] == missing
+    assert report["results"]["missing"]["amount"] == pytest.approx(missing / len(frame))
+    assert any("amount" in msg and f"{count} infinite value" in msg for msg in frame.insights_eda())
+    assert all("looks clean" not in msg for msg in frame.insights_eda())
+    path = tmp_path / "review.html"
+    generate_html_report(report, path)
+    page = lxml_html.parse(str(path))
+    assert f"{count} infinite value" in page.xpath("string(//*[@id='findings'])")
+    pd.testing.assert_frame_equal(frame, before)
+
+
+def test_undefined_skew_and_nulls_do_not_trigger_infinity_warnings(capsys):
+    frame = pd.DataFrame({"finite": [1., 2.], "nullable": [None, 4.]})
+    frame.stats_eda()
+    output = capsys.readouterr().out
+    assert "infinite value" not in output
+    assert "Good" in output.split("Column Quality Summary")[1].split("nullable")[0]
+    assert all("infinite value" not in msg for msg in frame.insights_eda())
+
+
 def test_statsall_lists_every_scaling_recommendation(capsys):
     df = pd.DataFrame({
         "feature_{}".format(index): np.linspace(0, 1_000, 20) + index

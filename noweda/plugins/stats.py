@@ -1,4 +1,4 @@
-from noweda.dtypes import is_textual, numeric_for_reductions
+from noweda.dtypes import infinite_count, is_textual, numeric_for_reductions
 import pandas as pd
 from .base import BasePlugin
 
@@ -37,6 +37,9 @@ class StatsPlugin(BasePlugin):
                     "skewness": _stat_float(series.skew()),
                     "kurtosis": _stat_float(series.kurt()),
                 })
+                infinite = infinite_count(series)
+                if infinite:
+                    col_stats["infinite"] = infinite
             elif is_textual(series):
                 top = series.value_counts()
                 if not top.empty and top.iloc[0] > 0:

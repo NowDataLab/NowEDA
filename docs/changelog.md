@@ -6,6 +6,7 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
+- Flag infinite values in column reviews and insights without treating them as missing.
 - Show True and False counts and observed-value percentages when profiling boolean columns.
 - Keep numeric column names such as years out of the data rows when reading delimited files in large mode.
 - Check regression coverage on bug fixes, run documentation examples, and verify both package formats before publishing.
