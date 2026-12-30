@@ -83,7 +83,7 @@ class FutureDatePlugin(BasePlugin):
         now_utc = pd.Timestamp.now(tz="UTC")
 
         for col in df.columns:
-            if pd.api.types.is_datetime64_any_dtype(df[col]):
+            if pd.api.types.is_datetime64_any_dtype(df[col].dtype):
                 tz = df[col].dt.tz
                 cutoff = (
                     now_utc.tz_convert(tz)
@@ -99,8 +99,8 @@ class FutureDatePlugin(BasePlugin):
 
 Timezone-aware columns are compared against the current instant converted to the
 column's timezone. Timezone-naive columns are assumed to represent UTC and are
-compared against `now_utc.tz_localize(None)`. Missing values (`NaT`) evaluate to
-`False` and are not counted as future dates.
+compared against `now_utc.tz_localize(None)`. The plugin ignores missing
+timestamps (`NaT` or `<NA>`) when counting future dates.
 
 ---
 

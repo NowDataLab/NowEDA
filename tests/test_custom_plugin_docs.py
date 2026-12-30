@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 DOC_PATH = Path(__file__).resolve().parents[1] / "docs" / "plugins" / "custom.md"
 
@@ -72,3 +73,14 @@ def test_future_date_plugin_past_utc_returns_empty():
     plugin = _load_future_date_plugin()
     df = pd.DataFrame({"ts": pd.to_datetime(["2025-01-01"], utc=True)})
     assert plugin.run(df) == {}
+
+
+def test_future_date_plugin_detects_pyarrow_timestamps():
+    pytest.importorskip("pandas", minversion="2.0", reason="dtype_backend requires pandas 2.0+")
+    now = pd.Timestamp.now(tz="UTC")
+    df = pd.DataFrame(
+        {"ts": [now + pd.Timedelta(days=2), now - pd.Timedelta(days=2), pd.NaT]}
+    ).convert_dtypes(dtype_backend="pyarrow")
+
+    assert isinstance(df["ts"].dtype, pd.ArrowDtype)
+    assert _load_future_date_plugin().run(df) == {"ts": {"future_dates": 1}}
