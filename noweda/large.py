@@ -88,14 +88,14 @@ class LargeDataset:
             )
         quoted_path = str(self._source).replace("'", "''")
         if ext == ".parquet":
-            source = f"read_parquet('{quoted_path}')"
+            source = f"read_parquet('{quoted_path}', hive_partitioning=false)"
         else:
             options = {
                 ".tsv": ", delim='\\t'",
                 ".tab": ", delim='\\t'",
                 ".csv.gz": ", compression='gzip'",
             }
-            source = f"read_csv_auto('{quoted_path}'{options.get(ext, '')})"
+            source = f"read_csv_auto('{quoted_path}', hive_partitioning=false{options.get(ext, '')})"
         self._connection.execute(f"CREATE VIEW noweda_source AS SELECT * FROM {source}")
 
     @property
