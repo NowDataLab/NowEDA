@@ -1,14 +1,18 @@
 """Fail closed on an incomplete release before any upload is attempted."""
+import ast
 from email.parser import BytesParser
 from functools import partial
 import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
 from tarfile import open as open_tar
 from urllib.error import HTTPError
 from urllib.request import urlopen
 from zipfile import ZipFile
+
+from packaging.version import Version
 
 
 def checked_files(dist, version, check_description=None):
@@ -53,6 +57,28 @@ def already_published(version, expected):
     return True
 
 
+def is_release_commit(version):
+    """Compare the checked-out commit to its first parent, also on a rerun."""
+    previous = subprocess.check_output(
+        ["git", "show", "HEAD^1:noweda/_version.py"], text=True,
+    )
+    # Read the parent version without executing code from another revision.
+    assignment, = [
+        node for node in ast.parse(previous).body
+        if isinstance(node, ast.Assign) and len(node.targets) == 1
+        and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "__version__"
+    ]
+    return Version(version) > Version(ast.literal_eval(assignment.value))
+
+
+def publication_status(version, expected, output):
+    """The build and the serialized upload both consult PyPI independently."""
+    published = already_published(version, expected)
+    print(f"published={str(published).lower()}", file=output)
+    if not published and is_release_commit(version):
+        print(f"release_version={version}", file=output)
+
+
 if __name__ == "__main__":
     from check_readme import release_assets, render_pypi_readme
 
@@ -60,6 +86,5 @@ if __name__ == "__main__":
     asset_root, tracked = release_assets()
     check_description = partial(render_pypi_readme, asset_root=asset_root, tracked=tracked)
     expected = checked_files(Path("dist"), version, check_description)
-    published = already_published(version, expected)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
-        print(f"published={str(published).lower()}", file=handle)
+        publication_status(version, expected, handle)

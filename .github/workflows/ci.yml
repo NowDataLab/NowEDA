@@ -13,6 +13,8 @@ on:
     outputs:
       publish:
         value: ${{ jobs.pr-check.outputs.publish }}
+      release_version:
+        value: ${{ jobs.build.outputs.release_version }}
 
 permissions:
   contents: read
@@ -140,6 +142,7 @@ jobs:
     outputs:
       skip_macos: ${{ steps.scope.outputs.skip_macos }}
       published: ${{ steps.pypi.outputs.published }}
+      release_version: ${{ steps.pypi.outputs.release_version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -357,6 +360,7 @@ jobs:
           MACOS_RESULT: ${{ needs.macos-smoke.result }}
           SKIP_MACOS: ${{ needs.build.outputs.skip_macos }}
           PUBLISHED: ${{ needs.build.outputs.published }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
           DEPENDENCY_RESULT: ${{ needs.dependency-review.result }}
         run: |
           required=(LINT_RESULT TEST_RESULT BUILD_RESULT DOCS_AND_LINUX_RESULT BROWSER_RESULT)
@@ -374,6 +378,6 @@ jobs:
               exit 1
             fi
           done
-          if [[ "$PUBLISHED" == false && "$EVENT" != pull_request ]]; then
+          if [[ "$PUBLISHED" == false && -n "$RELEASE_VERSION" && "$EVENT" != pull_request ]]; then
             echo 'publish=true' >> "$GITHUB_OUTPUT"
           fi
