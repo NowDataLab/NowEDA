@@ -8,6 +8,7 @@ All notable changes to NowEDA are documented here.
 
 - Show True and False counts and observed-value percentages when profiling boolean columns.
 - Keep numeric column names such as years out of the data rows when reading delimited files in large mode.
+- Base supervised model rankings and predictor preparation on labeled rows while reporting full target coverage.
 - Check regression coverage on bug fixes, run documentation examples, and verify both package formats before publishing.
 - Skip K-Means preview candidates when the silhouette sample has an invalid number of distinct cluster labels.
 - Group repository health advisories into one issue per dependency and refresh it when findings change.
