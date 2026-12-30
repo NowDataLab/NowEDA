@@ -36,6 +36,56 @@ def test_compare_explains_changes_without_revealing_contact_values(capsys):
     assert "private@example.com" not in output
 
 
+@pytest.mark.parametrize("dtype, low", [
+    ("int64", 2**53),
+    ("Int64", -(2**53) - 1),
+    ("uint64", 2**64 - 2),
+])
+def test_integer_range_survives_report_and_exports(dtype, low, tmp_path):
+    import json
+    from noweda.report.json import generate_json_report
+
+    frame = pd.DataFrame({"amount": pd.Series([low, low + 1], dtype=dtype)})
+    report = frame.report_eda()
+    path = tmp_path / "range.json"
+    generate_json_report(report, path)
+    for result in (report, json.loads(path.read_text())):
+        stats = result["results"]["stats"]["amount"]
+        assert (stats["min"], stats["max"]) == (low, low + 1)
+        assert stats["max"] - stats["min"] == 1
+
+    page = tmp_path / "range.html"
+    generate_html_report(report, page)
+    html = page.read_text()
+    assert "Constant value" not in html
+    assert f"Min {low:,}" in html
+    assert f"Max {low + 1:,}" in html
+    assert 'class="range-plot"' not in html
+
+
+def test_large_integer_endpoints_in_printed_statistics(capsys):
+    frame = pd.DataFrame({"amount": [2**53, 2**53 + 1]})
+    frame.stats_eda()
+    stats = capsys.readouterr().out.split("Descriptive Statistics")[1].split("Insights")[0]
+    frame.profile_column_eda("amount")
+    profile = capsys.readouterr().out
+    for text in (stats, profile):
+        assert str(2**53) in text and str(2**53 + 1) in text
+
+
+def test_constant_and_missing_integer_ranges(tmp_path):
+    value = 2**53 + 1
+    frame = pd.DataFrame({
+        "constant": pd.Series([value, value, None], dtype="Int64"),
+        "empty": pd.Series([None] * 3, dtype="Int64"),
+    })
+    report = frame.report_eda()
+    assert pd.isna(report["results"]["stats"]["empty"]["min"])
+    path = tmp_path / "constant.html"
+    generate_html_report(report, path)
+    assert f"Constant value {value:,}" in path.read_text()
+
+
 def test_html_shows_priority_findings_dimensions_and_aggregate_distributions(tmp_path):
     df = pd.DataFrame({
         "amount <USD>": [1.0, 2.0, 3.0, None],
