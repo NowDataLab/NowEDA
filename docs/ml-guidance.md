@@ -87,9 +87,10 @@ supervised readiness, unsupervised readiness, and ranked directions for clusteri
 anomaly detection, and dimensionality reduction. Potential targets are name- and
 value-based hints only. NowEDA does not select one for you.
 
-Likely identifiers and possible target columns are excluded from the automatic
-unsupervised feature set. If fewer than two usable features remain, NowEDA explains
-why it cannot give meaningful unsupervised guidance.
+Automatic unsupervised guidance excludes likely identifiers and possible targets.
+Each remaining feature needs at least two distinct observed values. Only finite
+numeric values count. If fewer than two features qualify, NowEDA reports low
+readiness, explains the exclusions, and skips the rankings.
 
 ## Supported problem types
 

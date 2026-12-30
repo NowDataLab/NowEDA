@@ -57,6 +57,60 @@ def test_mlall_default_prints_without_returning_a_plan(capsys):
     assert "Dataset ML assessment" in output
 
 
+@pytest.mark.parametrize(
+    "data, usable",
+    [
+        ({"x": [], "y": []}, []),
+        ({"x": [np.nan] * 4, "y": [None] * 4}, []),
+        ({"x": [1] * 4, "y": ["a", None] * 2}, []),
+        ({"x": range(4), "y": [1, None, None, None]}, ["x"]),
+    ],
+)
+def test_automatic_assessment_needs_two_varying_features(data, usable, capsys):
+    result = _plan(pd.DataFrame(data))
+    output = capsys.readouterr().out
+
+    assert result["features"] == result["assessment"]["usable_features"] == usable
+    assert result["assessment"]["unsupervised_readiness"] == "low"
+    assert result["assessment"]["directions"] == []
+    assert result["recommendations"] == []
+    assert "fewer than two distinct usable values" in output
+    assert "Estimated fit:" not in output
+
+
+def test_automatic_assessment_profiles_only_varying_features():
+    df = pd.DataFrame({
+        "amount": range(40),
+        "missing": [np.nan] * 40,
+        "constant": ["a"] * 40,
+        "region": ["north", "south"] * 20,
+    })
+
+    result = _plan(df)
+
+    assert result["features"] == ["amount", "region"]
+    assert result["assessment"]["unsupervised_readiness"] == "high"
+    assert result["assessment"]["directions"]
+    assert result["recommendations"] == _plan(df[["amount", "region"]])["recommendations"]
+
+
+def test_automatic_assessment_requires_distinct_finite_numeric_values():
+    df = pd.DataFrame({
+        "x": [np.inf, -np.inf, np.nan, np.nan],
+        "y": pd.Series([1, 1, np.inf, None], dtype="Float64"),
+        "z": [1, 2, -np.inf, np.nan],
+        "object_values": pd.Series([np.inf, -np.inf, pd.NA, None], dtype=object),
+        "categories": pd.Categorical([1, 1, np.inf, None]),
+    })
+
+    with np.errstate(invalid="ignore"):
+        result = _plan(df)
+
+    assert result["features"] == ["z"]
+    assert result["assessment"]["unsupervised_readiness"] == "low"
+    assert result["recommendations"] == []
+
+
 def test_automatic_assessment_lists_only_possible_targets_not_selected_ones():
     df = pd.DataFrame({
         "amount": np.arange(40, dtype=float),

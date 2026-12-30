@@ -11,6 +11,7 @@ All notable changes to NowEDA are documented here.
 - Pin PyPI README images and downloads to the release commit so they survive later asset cleanups.
 - Require fontTools 4.60.2 and scikit-learn 1.5 or later on Python 3.9 and later to pick up upstream security fixes.
 - Use one downloadable CSV across the README quick start and link the changelog in PyPI package metadata.
+- Skip automatic unsupervised model rankings when fewer than two features have distinct usable values.
 
 ---
 
