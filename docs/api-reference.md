@@ -193,7 +193,8 @@ Numeric summary fields include `mean`, `median`, `std`, `min`, `max`,
 `top_value` and `top_freq`. Fields depend on the available data and any
 personal data signals.
 
-Missingness and outlier percentages are returned as formatted text.
+Missingness and outlier percentages are returned as formatted text. For both
+tables, any `format` other than `"number"` or `"percentage"` raises a `ValueError`.
 Encoding confidence is the fraction of sampled values that matched a
 [Base64 signal](plugins/encoding.md). An empty PII or encoding table means
 the corresponding check produced no findings.
