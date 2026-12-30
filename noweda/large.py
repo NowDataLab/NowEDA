@@ -9,6 +9,7 @@ Every method that uses that sample announces it before returning a result.
 from __future__ import annotations
 
 from pathlib import Path
+from glob import escape as escape_glob
 from typing import Any, Optional
 
 import pandas as pd
@@ -86,7 +87,9 @@ class LargeDataset:
                 "Reader options are not yet supported in large mode "
                 f"({unsupported}). Configure the file delimiter or use mode='small'."
             )
-        quoted_path = str(self._source).replace("'", "''")
+        # DuckDB scans accept glob patterns. The source snapshot refers to one
+        # literal file, including when a directory name contains brackets.
+        quoted_path = escape_glob(self._source.as_posix()).replace("'", "''")
         if ext == ".parquet":
             source = f"read_parquet('{quoted_path}')"
         else:
