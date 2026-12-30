@@ -1,13 +1,24 @@
 name: Welcome first pull request
 
 on:
+  workflow_run:
+    workflows: ["Test and build"]
+    types: [requested]
+  # Repository health also checks open PRs daily in case an event was missed.
   workflow_call:
 
 permissions: {}
 
 jobs:
   welcome:
-    if: github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'))
+    # Serialize the comment check and write across CI requests and the daily sweep.
+    concurrency:
+      group: noweda-welcome-comments
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -17,6 +28,11 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
+            // Use GitHub metadata only. Never load code or artifacts from the PR.
+            const run = context.payload.workflow_run;
+            if (context.eventName === "workflow_run" && !run?.head_repository?.id) return;
+            const matchesRun = pr => pr.head.repo?.id === run.head_repository.id &&
+              pr.head.ref === run.head_branch && pr.head.sha === run.head_sha;
             const { data: repository } = await github.rest.repos.get(context.repo);
             const open = (await github.paginate(github.rest.pulls.list, {
               ...context.repo,
@@ -30,6 +46,15 @@ jobs:
             for (const pr of open) {
               const firstOpen = pendingByAuthor.get(pr.user.id);
               if (!firstOpen || pr.number < firstOpen.number) pendingByAuthor.set(pr.user.id, pr);
+            }
+
+            if (run) {
+              // A fork run can have an empty pull_requests array. Match its source
+              // to the current PR so a stale run cannot act on an unrelated PR.
+              for (const [author, pr] of pendingByAuthor) {
+                if (!matchesRun(pr)) pendingByAuthor.delete(author);
+              }
+              if (!pendingByAuthor.size) return;
             }
 
             for await (const { data: page } of github.paginate.iterator(github.rest.pulls.list, {
@@ -67,5 +92,6 @@ jobs:
               )) continue;
               const { data: current } = await github.rest.pulls.get({ ...context.repo, pull_number: pr.number });
               if (current.state !== "open" || current.base.ref !== repository.default_branch) continue;
+              if (run && !matchesRun(current)) continue;
               await github.rest.issues.createComment({ ...commentTarget, body });
             }

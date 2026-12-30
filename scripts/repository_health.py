@@ -144,7 +144,8 @@ def findings_for_run(
     if compatibility_result == "failure":
         findings.append(Finding(
             "python-compatibility", "[Repo health] Supported Python smoke test failed",
-            "A Python compatibility job failed. Its steps cover Python setup, package installation, and the installed examples.",
+            "A Python compatibility job failed. Check the failed step for setup, installed examples, "
+            "pandas compatibility, optional readers or large-file measurements.",
         ))
     if pypi_result == "failure":
         if smoke_result == "success":

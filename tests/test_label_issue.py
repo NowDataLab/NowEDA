@@ -27,6 +27,18 @@ def test_blank_issue_gets_triage_only():
     assert label_issue.issue_labels({"body": None}) == ["needs-triage"]
 
 
+def test_beginner_issue_does_not_go_back_to_triage():
+    assert label_issue.issue_labels({"labels": [{"name": "Good first issue"}]}) == []
+    events = [
+        {"event": "unlabeled", "actor": {"type": "Bot"}, "label": {"name": "needs-triage"}},
+        {"event": "unlabeled", "actor": {"type": "User"}, "label": {"name": "Help Wanted"}},
+        {"event": "labeled", "actor": {"type": "Bot"}, "label": {"name": "help wanted"}},
+    ]
+    assert label_issue.manually_removed_labels(events) == {"needs-triage", "help wanted"}
+    events.append({"event": "labeled", "actor": {"type": "User"}, "label": {"name": "help wanted"}})
+    assert label_issue.manually_removed_labels(events) == {"needs-triage"}
+
+
 def test_apply_labels_handles_concurrent_label_creation(monkeypatch):
     repo = "NowDataLab/NowEDA"
     names = iter([set(), {"needs-triage"}])
@@ -99,7 +111,7 @@ def test_issue_open_event_labels_the_new_issue_directly(monkeypatch, tmp_path):
     assert called == [(repo, issue)]
 
 
-def test_scheduled_issue_sweep_backfills_only_repo_health_issues(monkeypatch):
+def test_scheduled_issue_sweep_backfills_only_bot_authored_health_findings(monkeypatch):
     repo = "NowDataLab/NowEDA"
     advisory = {"number": 65, "body": "<!-- noweda-health:advisory:pillow -->",
                 "user": {"login": "github-actions[bot]"}}
@@ -118,3 +130,27 @@ def test_scheduled_issue_sweep_backfills_only_repo_health_issues(monkeypatch):
     label_issue.main()
 
     assert called == [(repo, advisory)]
+
+
+@pytest.mark.parametrize("trigger", ["schedule", "workflow_dispatch"])
+def test_refresh_backfills_missing_areas_without_overwriting_or_retriaging(monkeypatch, trigger):
+    repo = "NowDataLab/NowEDA"
+    bug = {"name": "bug"}
+    report = {
+        "number": 40, "labels": [bug],
+        "body": "### Where did you run into the problem?\n\nCharts",
+    }
+    items = [
+        report,
+        dict(report, number=41, labels=[bug, {"name": "area: io"}]),
+        dict(report, number=42, labels=[bug, {"name": "area: charts"}]),
+        dict(report, number=43, pull_request={}),
+        dict(report, number=44, labels=[]),
+    ]
+    monkeypatch.setenv("GITHUB_REPOSITORY", repo)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", trigger)
+    monkeypatch.setattr(label_issue, "list_repo_items", lambda *_: items)
+    calls = []
+    monkeypatch.setattr(label_issue, "add_labels", lambda *args: calls.append(args))
+    label_issue.main()
+    assert calls == [(repo, 40, ["area: charts"])]

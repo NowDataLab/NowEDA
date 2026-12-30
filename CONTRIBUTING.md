@@ -16,11 +16,13 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md), then use the
 [Quick Start](https://nowdatalab.github.io/NowEDA/quickstart/) to try the
 package. Open a focused PR against `main` and complete the PR template.
 
-Until your first PR merges, the daily Repository Health workflow welcomes you
-once on your earliest open PR targeting `main`, including drafts. If you close
-that PR without merging it, a new PR can receive its own welcome. The comment
-links to this guide, the Code of Conduct, the PR checklist, and the Quick Start.
-Reply with a short introduction if you’d like.
+When GitHub requests CI, the welcome bot checks your earliest open PR against
+`main`, including drafts. Until your first merge, it posts once on that PR.
+Closing it without merging lets a replacement PR receive its own welcome.
+The daily Repository Health check catches missed welcomes.
+
+The comment links to this guide, the Code of Conduct, the PR checklist, and the
+Quick Start. Reply with a short introduction if you’d like.
 
 ## Before requesting review
 
@@ -81,16 +83,28 @@ reviews and merges each update.
 
 ## Automatic labels
 
-New issues get `needs-triage`. The bug report form adds `bug`, and its
-area dropdown can add a label such as `area: io` or `area: charts`.
-The [Label issues and pull requests workflow](.github/workflows/label-issues-and-pull-requests.yml)
-checks open PRs twice an hour against [the changed-file rules](.github/pr-labels.json).
-It also labels open repository health issues during that refresh. Dependency
-advisories get `dependencies` and `security`, docs failures get
-`documentation`, and other health failures get `ci`.
-If a person removes a label from an issue or PR, the bot leaves that label off
-future automatic updates for that item. Maintainers can run **Actions → Label
-issues and pull requests → Run workflow** on `main` for an immediate refresh.
+Looking for a first contribution? Start with the
+[open beginner issues](https://github.com/NowDataLab/NowEDA/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
+Check for an assignee or an existing PR before you start.
+
+- New reports get `needs-triage` while a maintainer reviews them. Marking
+  one `good first issue` clears triage and adds `help wanted`.
+- Link your PR with `Fixes #123` or the Development sidebar. While a linked
+  NowEDA PR is open, even as a draft, the bot hides both availability labels.
+  A mention such as `Related to #123` leaves the issue available.
+- If the last linked PR closes without a merge and the issue stays open,
+  the bot restores the labels it hid. Labels a person removed stay off until
+  someone adds them back. Other labels stay in place.
+
+The [label workflow](.github/workflows/label-issues-and-pull-requests.yml)
+responds to issue and PR activity. It also checks open items twice an hour
+to catch missed events and links added later. Maintainers can refresh them
+anytime from **Actions → Label issues and pull requests → Run workflow** on `main`.
+
+Bug reports get an area from the form, such as `area: charts`. PRs use
+[changed-file rules](.github/pr-labels.json). Repository health advisories
+get `dependencies` and `security`, docs failures get `documentation`, and
+other health failures get `ci`.
 
 ## Example PR description
 
@@ -183,6 +197,10 @@ download on first use. On Linux, run `python -m playwright install --with-deps`
 if system libraries are missing. Failed browser checks retain screenshots and
 traces under `build/browser-check-results/`.
 
+CI starts automatically for most fork contributions. GitHub may ask a maintainer
+to approve the run when someone is new to both GitHub and NowEDA. You can
+leave the PR open while you wait.
+
 Two required checks protect `main`.
 
 - **PR requirements** validates the checklist on every PR update, including
@@ -220,8 +238,17 @@ test HTML and JSON exports. It audits the same release on Python 3.11 and
 3.8 and groups the advisory matches from both installs by dependency.
 Each night at 07:23 UTC it also builds `main`, tests the wheel on
 Linux, Windows, and macOS, and checks the installed quick starts and tutorial
-on Python 3.9, 3.10, and 3.12. A macOS failure gets its own issue when GitHub
-makes job details available.
+on Python 3.9, 3.10, and 3.12. Python 3.10 also checks pandas 1.5 with NumPy
+1.x. Python 3.12 reads real HDF5 and SPSS fixtures and measures a large-mode
+report on one million synthetic rows. The job summary shows elapsed time
+and peak memory growth. The check flags runs over 45 seconds or 256 MiB
+of additional peak memory. These measurements run outside PR checks.
+A macOS failure gets its own issue when GitHub makes job details available.
+
+To repeat the large-file check on Linux or macOS, run
+`python -m scripts.check_large_data` from the repo root. To run all optional
+reader tests locally, install `python -m pip install -e ".[test,hdf,spss]"`
+and run `python -m pytest tests/test_optional_readers.py -q`.
 
 Manual documentation and package runs validate any selected branch.
 Only `main` can deploy the docs or publish a package. When PyPI already
