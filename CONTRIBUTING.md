@@ -225,6 +225,12 @@ Two required checks protect `main`.
   Each build checks both archives against the package version and validates
   the README in each one without contacting PyPI.
 
+Editing only the title or description reruns **PR requirements**. **PR CI**
+waits for any active tests and checks the previous result for the same PR,
+commit and target branch revision. If it can verify a pass, **Code checks**
+is skipped and the **PR CI** summary links to that run. Otherwise the full
+suite runs again. If a job fails, open that run and retry the failed job.
+
 The Windows and macOS jobs run the CLI, beginner playground and full tutorial
 against the same built wheel. The Windows installation measurement stays
 uncached. For changes limited to guides, images, Python tests, or selected
@@ -237,7 +243,9 @@ PRs, manual workflow runs, and new-release checks use the GitHub-hosted
 on `macos-26`.
 
 The browser demo runs in Chromium, Firefox, and WebKit on code runs,
-releases, and nightly checks. One Linux job
+releases, and nightly checks. Each browser job has 20 minutes. If browser
+installation fails or takes longer than seven minutes, CI retries setup
+once. Test failures still fail the check. One Linux job
 publishes the Python coverage report in its Actions summary and saves it as an
 artifact. Codecov uses that same report for an informational check on changed
 lines in contributor PRs. Pushes to `main` supply the coverage baseline. The

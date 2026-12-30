@@ -20,7 +20,7 @@ WELCOME = {"user": {"login": "github-actions[bot]"}, "body": MARKER + "\nWelcome
 
 
 def test_requested_pr_checks_and_daily_sweep_share_a_queue():
-    ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    ci = (WORKFLOWS / "pr-ci.yml").read_text(encoding="utf-8")
     health = (WORKFLOWS / "repository-health.yml").read_text(encoding="utf-8")
     assert ci.startswith("name: Test and build\n")
     assert '  workflow_run:\n    workflows: ["Test and build"]\n    types: [requested]' in WORKFLOW
