@@ -222,6 +222,16 @@ def test_profile_column_handles_empty_boolean_dataframe(capsys):
     assert "Boolean Distribution:" not in output
 
 
+def test_profile_column_preserves_summary_for_boolean_categories(capsys):
+    flags = pd.Categorical([True, True, None], categories=[True, False])
+    pd.DataFrame({"flag": flags}).profile_column_eda("flag")
+
+    output = " ".join(capsys.readouterr().out.split())
+    assert "Top Value : True" in output
+    assert "Frequency : 2 (100.0% of observed values)" in output
+    assert "False :" not in output
+
+
 def test_profile_column_warns_about_high_cardinality(capsys):
     data = pd.DataFrame({"label": [f"category {index}" for index in range(51)]})
     data.profile_column_eda("label")

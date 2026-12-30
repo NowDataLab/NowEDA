@@ -872,7 +872,7 @@ class NowEDAAccessor:
                     print(f"  Recommendation  : Consider {suggestion}")
 
         # Boolean-specific analysis
-        elif pd.api.types.is_bool_dtype(col.dtype):
+        elif col.dtype.kind == "b":
             print(f"\n{_BOLD}Boolean Distribution:{_RESET}")
             observed = col.dropna()
             value_counts = observed.value_counts()
