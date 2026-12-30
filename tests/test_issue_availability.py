@@ -98,6 +98,33 @@ def test_explicit_return_to_triage_is_different_from_labels_set_together():
     assert bot.availability_changes(REPO, current) == ([], [])
 
 
+def test_return_to_triage_blocks_restoration_until_a_new_approval():
+    history = [
+        dict(event(BEGINNER, added=True), createdAt="2026-01-01T00:00:00Z"),
+        event(HELP, ACTIONS, added=True),
+        event(BEGINNER, ACTIONS),
+        event(HELP, ACTIONS),
+        dict(event(TRIAGE, added=True), createdAt="2026-01-02T00:00:00Z"),
+    ]
+    for state in ("OPEN", "CLOSED"):
+        current = issue([TRIAGE], [state], history)
+        assert bot.availability_changes(REPO, current) == ([], [])
+
+    history.append(dict(event(BEGINNER, added=True), createdAt="2026-01-03T00:00:00Z"))
+    approved = issue([BEGINNER, TRIAGE], ["CLOSED"], history)
+    assert bot.availability_changes(REPO, approved) == ([HELP], [TRIAGE])
+    history.extend([event(HELP, ACTIONS, added=True), event(TRIAGE, ACTIONS)])
+    refreshed = issue([BEGINNER, HELP], ["CLOSED"], history)
+    assert bot.availability_changes(REPO, refreshed) == ([], [])
+
+
+def test_return_to_triage_with_only_help_hidden_respects_manual_edits():
+    history = [event(HELP, ACTIONS), event(TRIAGE, added=True)]
+    assert bot.availability_changes(REPO, issue([TRIAGE], ["CLOSED"], history)) == ([], [])
+    history.append(event(TRIAGE))
+    assert bot.availability_changes(REPO, issue([], ["CLOSED"], history)) == ([HELP], [])
+
+
 def test_closed_issues_and_foreign_prs_do_not_claim_work():
     current = issue([BEGINNER, HELP], ["OPEN"])
     current["state"] = "CLOSED"

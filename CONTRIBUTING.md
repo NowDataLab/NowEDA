@@ -103,8 +103,10 @@ Check for an assignee or an existing PR before you start.
   NowEDA PR is open, even as a draft, the bot hides both availability labels.
   A mention such as `Related to #123` leaves the issue available.
 - If the last linked PR closes without a merge and the issue stays open,
-  the bot restores the labels it hid. Labels a person removed stay off until
-  someone adds them back. Other labels stay in place.
+  the bot restores the labels it hid. If a maintainer adds `needs-triage`
+  while the labels are hidden, the bot waits for triage to end or for a new
+  `good first issue` approval. Labels a person removed stay off until someone
+  adds them back. Other labels stay in place.
 
 The [label workflow](.github/workflows/label-issues-and-pull-requests.yml)
 responds to issue and PR activity. It also checks open items twice an hour

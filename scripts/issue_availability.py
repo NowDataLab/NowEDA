@@ -125,11 +125,14 @@ def availability_changes(repository, issue):
         elif not ours:
             if name == BEGINNER:
                 approved_at = event.get("createdAt")
+                # A new explicit approval supersedes an earlier return to triage.
+                keep.discard(TRIAGE)
             # Respect a maintainer who explicitly sends an approved task back
             # to triage. Labels set together on creation share a timestamp.
-            if name in removed or (
-                name == TRIAGE and approved_at and event.get("createdAt", "") > approved_at
-            ):
+            if name in removed or (name == TRIAGE and (
+                BEGINNER in hidden or HELP in hidden
+                or (approved_at and event.get("createdAt", "") > approved_at)
+            )):
                 keep.add(name)
 
     claimed = any(
@@ -142,7 +145,7 @@ def availability_changes(repository, issue):
         remove.append(TRIAGE)
     if claimed:
         remove.extend(name for name in (BEGINNER, HELP) if name in labels and name not in keep)
-    else:
+    elif TRIAGE not in keep:
         if BEGINNER in hidden and BEGINNER not in labels:
             add.append(BEGINNER)
         if HELP not in labels and (HELP in hidden or (beginner and HELP not in removed)):
