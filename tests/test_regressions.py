@@ -294,13 +294,18 @@ def test_infinities_are_flagged_separately_from_nulls(values, dtype, count, miss
     pd.testing.assert_frame_equal(frame, before)
 
 
-def test_undefined_skew_and_nulls_do_not_trigger_infinity_warnings(capsys):
-    frame = pd.DataFrame({"finite": [1., 2.], "nullable": [None, 4.]})
+@pytest.mark.parametrize("dtype", ["float64", "Float32", "Float64"])
+def test_undefined_skew_and_nulls_do_not_trigger_infinity_warnings(dtype, capsys):
+    frame = pd.DataFrame({
+        "finite": [1., 2.],
+        "nullable": pd.Series([None, 4.], dtype=dtype),
+    })
     frame.stats_eda()
     output = capsys.readouterr().out
     assert "infinite value" not in output
     assert "Good" in output.split("Column Quality Summary")[1].split("nullable")[0]
     assert all("infinite value" not in msg for msg in frame.insights_eda())
+    assert "infinite" not in frame.report_eda()["results"]["stats"]["nullable"]
 
 
 def test_statsall_lists_every_scaling_recommendation(capsys):

@@ -18,7 +18,12 @@ def infinite_count(series):
     """Count infinite observations separately from missing values and undefined statistics."""
     if series.dtype.kind != "f":
         return 0
-    return int(np.isinf(numeric_for_reductions(series)).sum())
+    values = numeric_for_reductions(series)
+    # pandas 1.3 can turn <NA> into True when applying isinf to nullable floats.
+    # Ordinary NumPy floats already handle NaN correctly without a copy.
+    if isinstance(values.dtype, pd.api.extensions.ExtensionDtype):
+        values = values.dropna()
+    return int(np.isinf(values).sum())
 
 
 def is_textual(series):
