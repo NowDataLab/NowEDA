@@ -871,6 +871,17 @@ class NowEDAAccessor:
                 if suggestion:
                     print(f"  Recommendation  : Consider {suggestion}")
 
+        # Boolean-specific analysis
+        elif pd.api.types.is_bool_dtype(col.dtype):
+            print(f"\n{_BOLD}Boolean Distribution:{_RESET}")
+            observed = col.dropna()
+            value_counts = observed.value_counts()
+
+            for value in (True, False):
+                count = int(value_counts.get(value, 0))
+                pct = count / len(observed) * 100
+                print(f"  {str(value):<20} : {count:>5} ({pct:>5.1f}%)")
+
         # Categorical-specific analysis
         elif is_textual(col):
             print(f"\n{_BOLD}Categorical Statistics:{_RESET}")
