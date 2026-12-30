@@ -842,15 +842,19 @@ def _clustering_diagnostic(plt, df, diagnostics, tools):
         working = working.sample(n=3_000, random_state=42)
     scaled = tools["StandardScaler"]().fit_transform(working)
     projection = tools["PCA"](n_components=2, random_state=42).fit_transform(scaled)
+    # Inspect the same deterministic sample that silhouette_score would use.
+    sample_indices = np.random.RandomState(42).permutation(len(working))[:1_000]
+    sampled = scaled[sample_indices]
     scores = {}
     fitted = {}
     upper_k = min(6, len(working) - 1)
     for clusters in range(2, upper_k + 1):
         model = tools["KMeans"](n_clusters=clusters, n_init=10, random_state=42)
         labels = model.fit_predict(scaled)
-        score = float(tools["silhouette_score"](
-            scaled, labels, sample_size=min(1_000, len(working)), random_state=42
-        ))
+        sample_labels = labels[sample_indices]
+        if not 2 <= np.unique(sample_labels).size < len(sample_labels):
+            continue
+        score = float(tools["silhouette_score"](sampled, sample_labels))
         scores[clusters] = score
         fitted[clusters] = labels
     if not scores:
