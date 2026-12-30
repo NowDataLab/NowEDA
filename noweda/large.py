@@ -8,6 +8,7 @@ Every method that uses that sample announces it before returning a result.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Optional
 
@@ -44,6 +45,7 @@ class LargeDataset:
         self._cached_sample = None
         self._row_count: Optional[int] = None
         self._columns: Optional[list[str]] = None
+        self._decimal_columns: list[str] = []
         self._accessor: Optional[LargeEDAAccessor] = None
 
         self._duckdb = self._require_duckdb()
@@ -98,12 +100,34 @@ class LargeDataset:
             source = f"read_csv_auto('{quoted_path}'{options.get(ext, '')})"
         self._connection.execute(f"CREATE VIEW noweda_source AS SELECT * FROM {source}")
 
+    def _load_schema(self) -> None:
+        if self._columns is None:
+            schema = self._connection.execute("DESCRIBE noweda_source").fetchall()
+            self._columns = [row[0] for row in schema]
+            self._decimal_columns = [
+                name for name, dtype, *_ in schema
+                if dtype.startswith("DECIMAL(") and dtype.endswith(")")
+            ]
+
     @property
     def columns(self) -> list[str]:
         self._check_source()
-        if self._columns is None:
-            self._columns = list(self._connection.execute("DESCRIBE noweda_source").fetchdf()["column_name"])
+        self._load_schema()
         return self._columns
+
+    def _fetch_frame(self, query, params=None) -> pd.DataFrame:
+        # fetchdf() rounds DECIMAL to float64. Transfer only those columns
+        # as exact text so other columns retain DuckDB's pandas dtypes.
+        self._load_schema()
+        decimals = self._decimal_columns
+        if decimals:
+            quoted = ['"' + name.replace('"', '""') + '"' for name in decimals]
+            casts = ", ".join(f"{name}::VARCHAR AS {name}" for name in quoted)
+            query = f"SELECT * REPLACE ({casts}) FROM ({query})"
+        frame = self._connection.execute(query, params).fetchdf()
+        for name in decimals:
+            frame[name] = frame[name].map(lambda value: None if pd.isna(value) else Decimal(value))
+        return frame
 
     @property
     def row_count(self) -> int:
@@ -130,9 +154,9 @@ class LargeDataset:
             raise TypeError("n must be an integer")
         if n < 0:
             n = max(self.row_count + n, 0)
-        preview = self._connection.execute(
+        preview = self._fetch_frame(
             "SELECT * FROM noweda_source LIMIT ?", [n]
-        ).fetchdf()
+        )
         self._check_source()
         return preview
 
@@ -148,11 +172,11 @@ class LargeDataset:
                 names = {name.lower() for name in self.columns}
                 while ordinal in names:
                     ordinal += "_"
-                self._cached_sample = self._connection.execute(
+                self._cached_sample = self._fetch_frame(
                     f"SELECT * EXCLUDE ({ordinal}) FROM "
                     f"(SELECT *, row_number() OVER () AS {ordinal} FROM noweda_source) "
                     f"USING SAMPLE reservoir({rows} ROWS) REPEATABLE (42) ORDER BY {ordinal}"
-                ).fetchdf()
+                )
         self._check_source()
         return self._cached_sample
 

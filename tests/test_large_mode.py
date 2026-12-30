@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pandas as pd
 import pytest
 
@@ -152,3 +154,33 @@ def test_gzip_csv_works_in_small_large_and_chunked_modes(tmp_path):
     chunks = list(eda.read_chunked_eda(path, chunksize=3, concat=False))
     assert [len(chunk) for chunk in chunks] == [3, 1]
     pd.testing.assert_frame_equal(pd.concat(chunks, ignore_index=True), expected)
+
+
+@pytest.mark.parametrize("rows", [2, 5])
+def test_large_parquet_keeps_distinct_decimals_in_reports(tmp_path, rows):
+    path = tmp_path / "amounts.parquet"
+    amounts = [Decimal(f"1234567890123456.0{i}") for i in range(1, 6)]
+    pd.DataFrame({"amount": amounts}).to_parquet(path, index=False)
+
+    data = eda.read(path, mode="large", chunksize=rows)
+    assert data.head(2)["amount"].tolist() == amounts[:2]
+    report = data.report_eda()
+    assert report["dimensions"]["rows"] == rows
+    assert report["results"]["duplicates"]["duplicate_rows"] == 0
+    assert report["results"]["duplicates"]["constant_columns"] == []
+    assert set(data._sample()["amount"]).issubset(amounts)
+
+
+def test_large_parquet_preserves_nullable_decimals_and_other_dtypes(tmp_path):
+    path = tmp_path / "mixed.parquet"
+    expected = pd.DataFrame({
+        'unit "price"': [Decimal("-1234567890123456.01"), None],
+        "units": pd.Series([2**60 + 1, None], dtype="Int64"),
+        "discount": [None, Decimal("0.00000000000000000001")],
+        "rate": [1.5, 2.5],
+    })
+    expected.to_parquet(path, index=False)
+
+    data = eda.read(path, mode="large")
+    pd.testing.assert_frame_equal(data.head(), expected)
+    assert list(data.head(0).columns) == list(expected.columns)
