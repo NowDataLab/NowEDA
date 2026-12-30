@@ -8,6 +8,12 @@ from noweda.dtypes import _is_likely_identifier
 _MIN_CORRELATION_PAIRS = 10
 
 
+def _finite_mask(series):
+    if series.dtype.kind == "m":
+        return series.notna().to_numpy()
+    return np.isfinite(series.to_numpy(dtype=float, na_value=np.nan))
+
+
 def _strong_correlation_pairs(correlation, schema, df=None):
     """Yield strong correlations worth highlighting in a report."""
     if df is not None and len(df) < _MIN_CORRELATION_PAIRS:
@@ -29,9 +35,7 @@ def _strong_correlation_pairs(correlation, schema, df=None):
                 continue
             seen.add(pair)
             if df is not None:
-                left_values = df[left].to_numpy(dtype=float, na_value=np.nan)
-                right_values = df[right].to_numpy(dtype=float, na_value=np.nan)
-                paired = np.isfinite(left_values) & np.isfinite(right_values)
+                paired = _finite_mask(df[left]) & _finite_mask(df[right])
                 if paired.sum() < _MIN_CORRELATION_PAIRS:
                     continue
             yield left, right, value

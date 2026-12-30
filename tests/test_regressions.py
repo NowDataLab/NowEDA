@@ -100,6 +100,28 @@ def test_correlation_findings_check_column_roles_and_finite_paired_rows(capsys):
     assert "1 strong pair(s): amount ↔ balance (-1.00)" in capsys.readouterr().out
 
 
+def test_duration_correlations_exclude_nat_from_values_and_pair_count(capsys):
+    df = pd.DataFrame({
+        "duration": pd.to_timedelta([None, *range(1, 11)], unit="h"),
+        "value": [999.0, *range(1, 11)],
+        "elapsed": pd.to_timedelta([*range(10), None], unit="m"),
+    })
+    original = df.copy()
+
+    matrix = df.correlation_eda()
+    assert matrix.loc["duration", "value"] == pytest.approx(1.0)
+    # Both durations have ten observations, but only nine overlap.
+    assert matrix.loc["duration", "elapsed"] == pytest.approx(1.0)
+    assert matrix.loc["elapsed", "value"] == pytest.approx(
+        np.corrcoef(range(10), df["value"].iloc[:10])[0, 1]
+    )
+    correlations = [insight for insight in df.insights_eda() if "correlation" in insight]
+    assert correlations == ["Very strong correlation (1.00) between 'duration' and 'value'."]
+    df.stats_eda()
+    assert "1 strong pair(s): duration ↔ value (1.00)" in capsys.readouterr().out
+    pd.testing.assert_frame_equal(df, original)
+
+
 @pytest.mark.parametrize("dtype", ["object", "string", "category"])
 def test_text_dtypes_detect_pii_and_profile_categories(dtype):
     df = pd.DataFrame({"email": pd.Series(["a@example.com", "b@example.org", None], dtype=dtype)})

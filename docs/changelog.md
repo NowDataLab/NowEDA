@@ -9,6 +9,7 @@ All notable changes to NowEDA are documented here.
 - Group repository health advisories into one issue per dependency and refresh it when findings change.
 - Label new issues and backfill labels on open repository health issues while respecting manual removals.
 - Pin PyPI README images and downloads to the release commit so they survive later asset cleanups.
+- Exclude missing durations from correlations and count only valid pairs when highlighting strong relationships.
 - Require fontTools 4.60.2 and scikit-learn 1.5 or later on Python 3.9 and later to pick up upstream security fixes.
 - Use one downloadable CSV across the README quick start and link the changelog in PyPI package metadata.
 

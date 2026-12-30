@@ -14,7 +14,7 @@ import noweda
 
 ## What It Does
 
-The Correlation plugin computes the **Pearson correlation coefficient** between every pair of numeric columns. It only operates on columns with a numeric dtype — string, datetime, and boolean columns are excluded.
+The Correlation plugin computes the **Pearson correlation coefficient** between pairs of numeric columns, including durations (`timedelta`). It measures durations in seconds and skips rows with missing values (including `NaT`) separately for each pair. String, datetime, and boolean columns are excluded.
 
 ---
 
