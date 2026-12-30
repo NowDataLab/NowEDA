@@ -226,10 +226,11 @@ Two required checks protect `main`.
   Each build checks both archives against the package version and validates
   the README in each one without contacting PyPI.
 
-Editing only the title or description reruns **PR requirements**. The
-**PR text updated** check explains why **Code checks** is skipped on that
-edit. The original **PR CI** run still applies to the commit. If a job
-fails, open that run and retry the failed job.
+Editing only the title or description reruns **PR requirements**. **PR CI**
+waits for any active tests and checks the previous result for the same PR,
+commit and target branch revision. If it can verify a pass, **Code checks**
+is skipped and the **PR CI** summary links to that run. Otherwise the full
+suite runs again. If a job fails, open that run and retry the failed job.
 
 The Windows and macOS jobs run the CLI, beginner playground and full tutorial
 against the same built wheel. The Windows installation measurement stays
