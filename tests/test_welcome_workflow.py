@@ -16,6 +16,7 @@ RUN = {
     "head_branch": "fix-5", "head_sha": "abc123",
 }
 MARKER = "<!-- noweda:first-pr-welcome -->"
+WELCOME = {"user": {"login": "github-actions[bot]"}, "body": MARKER + "\nWelcome!"}
 
 
 def test_requested_pr_checks_and_daily_sweep_share_a_queue():
@@ -79,9 +80,8 @@ def welcome(pulls, *, run=RUN, comments=None, current=None):
 def test_fork_draft_gets_one_welcome_even_with_an_empty_run_pr_list():
     pulls = [pull(8, author=2), pull(draft=True)]
     human = {"user": {"login": "contributor"}, "body": MARKER}
-    bot = {"user": {"login": "github-actions[bot]"}, "body": MARKER + "\nWelcome!"}
     assert welcome(pulls, comments={5: [human]}) == [5]
-    assert welcome(pulls, comments={5: [human, bot]}) == []
+    assert welcome(pulls, comments={5: [human, WELCOME]}) == []
 
 
 @pytest.mark.parametrize("change", [
@@ -92,10 +92,24 @@ def test_run_requires_the_same_repository_branch_and_commit(change):
     assert welcome([pull()], run={**RUN, **change}) == []
 
 
-def test_only_the_earliest_open_pr_per_author_is_eligible():
-    pulls = [pull(), pull(4, author=2), pull(3)]
+def test_second_open_pr_gets_its_own_welcome_before_the_first_merge():
+    pulls = [pull(), pull(3, draft=True)]
+    assert welcome(pulls) == [5]  # The CI request only covers PR 5.
+    assert welcome(pulls, comments={3: [WELCOME]}) == [5]
+    assert welcome(pulls, comments={3: [WELCOME], 5: [WELCOME]}) == []
+
+
+def test_daily_sweep_retries_only_missing_welcomes_per_pr():
+    pulls = [pull(3), pull(4, author=2), pull(draft=True), pull(6, base={"ref": "release"})]
+    assert welcome(pulls, run=None) == [3, 4, 5]
+    assert welcome(pulls, run=None, comments={3: [WELCOME], 4: [WELCOME]}) == [5]
+    assert welcome(pulls, run=None, comments={n: [WELCOME] for n in (3, 4, 5)}) == []
+
+
+def test_first_merge_stops_all_welcomes_for_only_that_author():
+    pulls = [pull(3), pull(4, author=2), pull(), pull(2, state="closed", merged_at="2026-01-02")]
     assert welcome(pulls) == []
-    assert welcome(pulls, run=None) == [3, 4]
+    assert welcome(pulls, run=None) == [4]
 
 
 def test_only_a_previous_merge_stops_welcomes_on_replacements():

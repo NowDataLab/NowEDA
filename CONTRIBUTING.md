@@ -17,9 +17,8 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md), then use the
 [Quick Start](https://nowdatalab.github.io/NowEDA/quickstart/) to try the
 package. Open a focused PR against `main` and complete the PR template.
 
-When GitHub requests CI, the welcome bot checks your earliest open PR against
-`main`, including drafts. Until your first merge, it posts once on that PR.
-Closing it without merging lets a replacement PR receive its own welcome.
+Until your first PR is merged, the bot welcomes you once on each PR you
+open against `main`, including drafts. It checks when GitHub requests CI.
 The daily Repository Health check catches missed welcomes.
 
 The comment links to this guide, the Code of Conduct, the PR checklist, and the

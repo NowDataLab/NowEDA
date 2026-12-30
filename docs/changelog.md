@@ -15,7 +15,7 @@ All notable changes to NowEDA are documented here.
 - Refresh beginner issue labels when maintainers finish triage or linked pull requests open and close.
 - Pin PyPI README images and downloads to the release commit so they survive later asset cleanups.
 - Require fontTools 4.60.2 and scikit-learn 1.5 or later on Python 3.9 and later to pick up upstream security fixes.
-- Welcome new contributors when GitHub requests PR checks and retry missed welcomes daily.
+- Welcome contributors once on each open PR, including drafts, until their first merge. Retry missed welcomes daily.
 - Use one downloadable CSV across the README quick start and link the changelog in PyPI package metadata.
 
 ---

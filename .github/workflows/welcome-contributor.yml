@@ -1,4 +1,4 @@
-name: Welcome first pull request
+name: Welcome new contributors
 
 on:
   workflow_run:
@@ -34,29 +34,18 @@ jobs:
             const matchesRun = pr => pr.head.repo?.id === run.head_repository.id &&
               pr.head.ref === run.head_branch && pr.head.sha === run.head_sha;
             const { data: repository } = await github.rest.repos.get(context.repo);
-            const open = (await github.paginate(github.rest.pulls.list, {
+            // Fork runs can omit pull_requests. Match the exact source for CI,
+            // and consider every open PR during the daily sweep.
+            const candidates = (await github.paginate(github.rest.pulls.list, {
               ...context.repo,
               state: "open",
               base: repository.default_branch,
               per_page: 100,
-            })).filter(pr => pr.user?.type === "User");
-            if (!open.length) return;
+            })).filter(pr => pr.user?.type === "User" && (!run || matchesRun(pr)));
+            if (!candidates.length) return;
 
-            const pendingByAuthor = new Map();
-            for (const pr of open) {
-              const firstOpen = pendingByAuthor.get(pr.user.id);
-              if (!firstOpen || pr.number < firstOpen.number) pendingByAuthor.set(pr.user.id, pr);
-            }
-
-            if (run) {
-              // A fork run can have an empty pull_requests array. Match its source
-              // to the current PR so a stale run cannot act on an unrelated PR.
-              for (const [author, pr] of pendingByAuthor) {
-                if (!matchesRun(pr)) pendingByAuthor.delete(author);
-              }
-              if (!pendingByAuthor.size) return;
-            }
-
+            // Merge history applies to the author. A welcome applies to one PR.
+            const pendingAuthors = new Set(candidates.map(pr => pr.user.id));
             for await (const { data: page } of github.paginate.iterator(github.rest.pulls.list, {
               ...context.repo,
               state: "closed",
@@ -65,9 +54,9 @@ jobs:
               per_page: 100,
             })) {
               for (const pr of page) {
-                if (pr.merged_at) pendingByAuthor.delete(pr.user?.id);
+                if (pr.merged_at) pendingAuthors.delete(pr.user?.id);
               }
-              if (!pendingByAuthor.size) return;
+              if (!pendingAuthors.size) return;
             }
 
             const marker = "<!-- noweda:first-pr-welcome -->";
@@ -84,7 +73,8 @@ jobs:
               "",
               "Welcome messages stop after your first merged PR.",
             ].join("\n");
-            for (const pr of pendingByAuthor.values()) {
+            for (const pr of candidates) {
+              if (!pendingAuthors.has(pr.user.id)) continue;
               const commentTarget = { ...context.repo, issue_number: pr.number };
               const comments = await github.paginate(github.rest.issues.listComments, commentTarget);
               if (comments.some(comment =>
