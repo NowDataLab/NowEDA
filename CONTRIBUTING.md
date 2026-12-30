@@ -8,7 +8,8 @@ that exercises the normal entry point when the existing tests miss the bug.
 For a new feature or behavior change, update the relevant example and docs.
 
 Maintainers handle version bumps in separate release PRs and publish to PyPI.
-PR CI checks that version changes come from the release maintainer.
+PR CI checks that the release maintainer increased the version and that the
+PR description matches the version in `noweda/_version.py`.
 
 ## Your first pull request
 
@@ -60,6 +61,16 @@ Quick Start. Reply with a short introduction if you’d like.
 | Documentation | **Review notes** naming what to review. For visual changes, include screenshots where useful and mention tested themes and screen sizes. |
 | Maintenance | **Affected workflow** identifying the job, dependency, build, or internal process and what changes. |
 | Release | **Release version** and **Release highlights**. Use the version from `noweda/_version.py` when bumping the package. |
+
+For a **Bug fix**, add or update a test in `tests/test_*.py` or
+`browser_tests/test_*.py`. Reproduce the failure before the fix, rerun
+the test afterward, and report what happened under **Results**.
+
+If an existing test already covers the bug, include **### Regression coverage**
+under **Testing** instead. Start with the existing test file path and explain
+what it verifies. For example, “`tests/test_data_consistency.py` checks that
+numeric CSV headers stay out of the row count and mean.” CI checks the path
+and explanation. Reviewers check whether the test actually covers the bug.
 
 Use `Fixes #123` when merging the PR should close the issue. Use `Related to #123`
 for context or partial work, `Builds on PR #123` for related changes, and
@@ -150,11 +161,11 @@ Notebook users get a more precise view of missing data. Scripts that read the pe
 
 ### Checks
 
-Ran `python -m pytest tests/test_dataframe_methods.py -k missing`. Checked the sample CSV in a notebook with both percentage and count output.
+Added a test in `tests/test_dataframe_methods.py` for one missing email in three rows. Ran `python -m pytest tests/test_dataframe_methods.py -k missing` before and after the fix. Checked the sample CSV in a notebook with both percentage and count output.
 
 ### Results
 
-The tests passed. The table showed `33.3%` for the blank email and `0.0%` for a complete column. With `format="number"`, the email count was `1`.
+The new test failed on `33%` before the fix and passed afterward. The table showed `33.3%` for the blank email and `0.0%` for a complete column. With `format="number"`, the email count was `1`.
 
 ## Documentation
 
@@ -192,7 +203,9 @@ python scripts/check_all.py
 The command refreshes the badges, runs Ruff and the Python suite with coverage, builds the docs in
 strict mode, and checks the demo in Chromium, Firefox, and WebKit. It also
 checks the PyPI README, builds and validates the distributions, and runs the
-CLI, notebook, and tutorial checks against the built wheel. Browser binaries
+CLI, notebook, and tutorial checks against the built wheel. The docs check
+runs the installation example, six plugin examples and the CSV tutorial,
+then compares their results with the published examples. Browser binaries
 download on first use. On Linux, run `python -m playwright install --with-deps`
 if system libraries are missing. Failed browser checks retain screenshots and
 traces under `build/browser-check-results/`.
@@ -210,6 +223,8 @@ Two required checks protect `main`.
   or changes its base branch. A new code run cancels the previous code run
   for that PR. Checks cover Ruff, the Linux test matrix, dependency review,
   documentation, browser tests, packaging, and the installed wheel on Windows.
+  Each build checks both archives against the package version and validates
+  the README in each one without contacting PyPI.
 
 The Windows and macOS jobs run the CLI, beginner playground and full tutorial
 against the same built wheel. The Windows installation measurement stays
@@ -254,6 +269,8 @@ Manual documentation and package runs validate any selected branch.
 Only `main` can deploy the docs or publish a package. When PyPI already
 lists both expected distribution filenames, the release workflow skips
 Windows, macOS and upload. A new release must pass all three platform checks.
+Before upload, CI installs the wheel and source archive in separate clean
+environments, runs `pip check`, and verifies that both import the intended version.
 
 The release build pins the PyPI README's images and repository downloads to
 the exact commit being built. CI checks that those files exist in that commit

@@ -1,5 +1,6 @@
 """Check the pull request checklist against the change GitHub is testing."""
 
+import ast
 import json
 import os
 import re
@@ -30,6 +31,11 @@ ISSUE_REFERENCE = re.compile(
     r"(?<![\w#])(?:[\w.-]+/[\w.-]+)?#[1-9]\d*\b"
     r"|https://github\.com/[\w.-]+/[\w.-]+/(?:issues|pull)/[1-9]\d*\b",
     re.IGNORECASE,
+)
+TEST_FILE = re.compile(r"(?:browser_tests|tests)/(?:[\w-]+/)*test_[\w-]+\.py")
+TEST_REFERENCE = re.compile(
+    rf"`?({TEST_FILE.pattern})(?:::[\w.-]+)*(?:\[[^\n\]]+\]|:\d+)?`?:?\s+(.+)",
+    re.DOTALL,
 )
 PLACEHOLDER_ANSWERS = {"", "none", "n/a", "na", "tbd", "todo", "-", "—", "not run", "not tested", "pending"}
 CHANGE_DETAILS = {
@@ -92,8 +98,58 @@ def changelog_entries(changelog, heading):
 
 
 def _release_version(source):
-    match = re.search(r"""^__version__[ \t]*=[ \t]*["'](\d+\.\d+\.\d+)["'][ \t]*$""", source, re.M)
-    return tuple(map(int, match[1].split("."))) if match else None
+    """Read one literal version without executing code from the pull request."""
+    try:
+        statements = ast.parse(source).body
+    except SyntaxError:
+        return None
+    if len(statements) != 1 or not isinstance(statements[0], ast.Assign):
+        return None
+    assignment = statements[0]
+    if len(assignment.targets) != 1 or not isinstance(assignment.targets[0], ast.Name):
+        return None
+    if assignment.targets[0].id != "__version__" or not isinstance(assignment.value, ast.Constant):
+        return None
+    value = assignment.value.value
+    if isinstance(value, str) and re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", value):
+        return tuple(map(int, value.split(".")))
+    return None
+
+
+def _test_cases(source):
+    """Compare test code and parametrization without running a contributor's files."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return set()
+    cases = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            if ast.get_docstring(node) is not None:
+                node.body = node.body[1:]
+            cases.add(ast.dump(node))
+    return cases
+
+
+def has_regression_coverage(testing, changed_paths, base=None):
+    """A regression test can be part of the fix or already in the suite."""
+    tests = [
+        path for path in changed_paths
+        if TEST_FILE.fullmatch(path) and Path(path).is_file() and not Path(path).is_symlink()
+    ]
+    for path in tests:
+        if base is None:
+            return True
+        previous = subprocess.run(
+            ["git", "show", f"{base}:{path}"], capture_output=True, text=True,
+        )
+        if _test_cases(Path(path).read_text(encoding="utf-8")) - _test_cases(previous.stdout):
+            return True
+    explanation = testing.get("regression coverage", "")
+    match = TEST_REFERENCE.fullmatch(explanation)
+    if not match or not Path(match[1]).is_file() or Path(match[1]).is_symlink():
+        return False
+    return has_description(match[2].strip(" \t\n`:-–—."))
 
 
 def check_release_ownership(pull_request, changed_paths):
@@ -168,7 +224,7 @@ def check_dependabot_changes(base, changed_paths):
     return errors
 
 
-def check_requirements(body, changed_paths, base_changelog, candidate_changelog, *, release_version=None):
+def check_requirements(body, changed_paths, base_changelog, candidate_changelog, *, release_version=None, base=None):
     errors = []
     content = sections(body)
     change_type = content.get("change type", "").casefold()
@@ -196,6 +252,11 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog,
     for label in ("Checks", "Results"):
         if not has_description(testing.get(label.lower(), "")):
             errors.append(f"Add a '### {label}' answer under Testing.")
+    if change_type == "bug fix" and not has_regression_coverage(testing, changed_paths, base):
+        errors.append(
+            "Add or update a regression test for this bug fix, or add '### Regression coverage' "
+            "under Testing with an existing test file path followed by what it checks."
+        )
 
     changelog = fields(content.get("changelog", ""))
     status = changelog.get("status", "").lower()
@@ -249,14 +310,18 @@ def check_contributor_pr(pull_request, base, changed_paths):
     changelog = Path(CHANGELOG)
     candidate_changelog = changelog.read_text(encoding="utf-8") if changelog.is_file() else ""
     release_version = None
-    if VERSION_FILE in changed_paths and Path(VERSION_FILE).is_file():
+    if VERSION_FILE in changed_paths:
         previous = _release_version(subprocess.check_output(["git", "show", f"{base}:{VERSION_FILE}"], text=True))
-        candidate = _release_version(Path(VERSION_FILE).read_text(encoding="utf-8"))
-        if previous and candidate and candidate > previous:
-            release_version = ".".join(map(str, candidate))
+        path = Path(VERSION_FILE)
+        candidate = _release_version(path.read_text(encoding="utf-8")) if path.is_file() and not path.is_symlink() else None
+        if not previous or not candidate:
+            return [f"Keep one literal __version__ assignment in {VERSION_FILE} using major.minor.patch."]
+        if candidate <= previous:
+            return [f"The release version in {VERSION_FILE} must increase."]
+        release_version = ".".join(map(str, candidate))
     return check_requirements(
         pull_request["body"], changed_paths, base_changelog, candidate_changelog,
-        release_version=release_version,
+        release_version=release_version, base=base,
     )
 
 

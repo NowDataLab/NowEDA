@@ -27,6 +27,8 @@ guide](user-guide/reading-data.md) lists every supported extension and its
 dependencies.
 
 Large mode supports CSV, gzip-compressed CSV, TSV, TAB, TXT, and Parquet.
+Delimited files in large mode use the first row as column names. For a
+headerless file, pass `header=None` in small mode or to `read_chunked_eda()`.
 Pass a positive integer for `chunksize` to set the default analysis sample limit.
 Extra reader options raise `ValueError`. Missing files raise
 `FileNotFoundError`, and unsupported extensions or modes raise `ValueError`.

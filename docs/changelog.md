@@ -15,6 +15,8 @@ All notable changes to NowEDA are documented here.
 - Require fontTools 4.60.2 and scikit-learn 1.5 or later on Python 3.9 and later to pick up upstream security fixes.
 - Welcome new contributors when GitHub requests PR checks and retry missed welcomes daily.
 - Use one downloadable CSV across the README quick start and link the changelog in PyPI package metadata.
+- Keep numeric column names such as years out of the data rows when reading delimited files in large mode.
+- Check regression coverage on bug fixes, run documentation examples, and verify both package formats before publishing.
 
 ---
 
