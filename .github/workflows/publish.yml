@@ -20,9 +20,15 @@ jobs:
   publish:
     needs: checks
     if: needs.checks.outputs.publish == 'true' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: noweda-pypi-${{ needs.checks.outputs.release_version }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -31,8 +37,15 @@ jobs:
           name: distributions
           path: dist
       - name: Install publishing tools
-        run: python -m pip install twine
+        run: python -m pip install twine 'readme_renderer[md]'
+      - name: Recheck the release commit, downloaded artifacts and PyPI
+        id: recheck
+        run: python scripts/check_release.py
       - name: Publish checked distributions
+        if: >-
+          steps.recheck.outputs.published == 'false' &&
+          steps.recheck.outputs.release_version != '' &&
+          steps.recheck.outputs.release_version == needs.checks.outputs.release_version
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
