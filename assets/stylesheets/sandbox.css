@@ -1,0 +1,71 @@
+.noweda-sandbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.sandbox-editor,
+.sandbox-results {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: .55rem;
+}
+
+.noweda-sandbox label,
+.noweda-sandbox h2 {
+  margin: 0;
+  font-size: .8rem;
+  line-height: 1.6;
+  font-weight: 650;
+}
+
+.noweda-sandbox textarea,
+.noweda-sandbox pre {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: .35rem;
+  padding: .7rem;
+  background: var(--md-code-bg-color);
+  color: var(--md-code-fg-color);
+  font: .76rem/1.55 var(--md-code-font-family, ui-monospace), monospace;
+  tab-size: 4;
+}
+
+.noweda-sandbox textarea {
+  display: block;
+  min-height: 10rem;
+  resize: vertical;
+}
+
+.noweda-sandbox pre {
+  min-height: 5rem;
+  max-height: 25rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.noweda-sandbox textarea:focus-visible,
+.noweda-sandbox pre:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+
+.sandbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem 1rem;
+}
+
+.sandbox-actions p {
+  margin: 0;
+  font-size: .72rem;
+}
+
+.sandbox-actions button:disabled {
+  opacity: .65;
+}

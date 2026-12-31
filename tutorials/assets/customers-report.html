@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer churn data review | NowEDA</title>
+<style>
+:root {
+    color-scheme: light;
+    --page: #faf9f6;
+    --text: #22232a;
+    --muted: #545761;
+    --rule: #d9d7d1;
+    --strong-rule: #9b9890;
+    --wash: #eeece6;
+    --accent: #493480;
+    --warning: #8a571c;
+    --alert: #a13b48;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #1c1d21;
+      --text: #f2f1ee;
+      --muted: #bdbfc6;
+      --rule: #3f4148;
+      --strong-rule: #777984;
+      --wash: #292b30;
+      --accent: #c6b7f3;
+      --warning: #e8b874;
+      --alert: #f0a6af;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; }
+  .container { max-width: 68rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 3rem); }
+  h1, h2, h3, p, ul { margin: 0; }
+  h1 {
+    margin: 1.25rem 0 .5rem;
+    font: 500 clamp(2rem, 5.5vw, 3.5rem)/1.08 Georgia, "Times New Roman", serif;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+  }
+  h2 { font-size: 1.2rem; line-height: 1.3; }
+  .masthead {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: .25rem 1rem; padding-bottom: .65rem; border-bottom: 1px solid var(--strong-rule);
+  }
+  .brand { color: var(--accent); font-weight: 750; }
+  .meta { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+  .scope, .empty { color: var(--muted); }
+  #findings, #report-details { margin-top: 2rem; }
+  #findings h2, #report-details h2 { margin-bottom: .75rem; }
+  .insight-list { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
+  .insight-item { padding: .65rem 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+  .check-list { border-top: 1px solid var(--strong-rule); }
+  .check { border-bottom: 1px solid var(--rule); }
+  summary {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+    padding: .7rem .15rem; cursor: pointer; font-weight: 650; list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  .disclosure::before { content: "+"; color: var(--muted); font-weight: 400; }
+  .check[open] > summary .disclosure::before { content: "−"; }
+  summary:hover, .check:target > summary { background: var(--wash); }
+  summary:focus-visible, a:focus-visible, .section-body:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  a { color: var(--accent); text-underline-offset: .16em; }
+  .section-body { overflow-x: auto; padding: .15rem 0 .85rem; }
+  .section-body h3 { margin: .9rem 0 .35rem; font-size: 1rem; }
+  .section-body > p { margin-bottom: .55rem; color: var(--muted); font-size: .9rem; }
+  .section-body > p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; vertical-align: top; padding: .46rem .55rem; border-bottom: 1px solid var(--rule); }
+  thead th { border-bottom-color: var(--strong-rule); color: var(--muted); font-weight: 650; }
+  tbody th { font-weight: 550; }
+  td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  th.number, td.number { text-align: right; white-space: nowrap; }
+  .pct-bar { background: var(--wash); height: .375rem; width: 5rem; display: inline-block; vertical-align: middle; margin-inline-start: .35rem; }
+  .pct-fill { display: block; height: 100%; }
+  .range-plot { position: relative; display: block; min-width: 6rem; height: 1rem; margin: .15rem 0; }
+  .range-line { position: absolute; top: 7px; width: 100%; height: 1px; background: var(--strong-rule); }
+  .quartile { position: absolute; top: 4px; height: 7px; background: var(--accent); }
+  .median { position: absolute; top: 1px; width: 2px; height: 13px; background: var(--warning); }
+  .range-labels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .65rem; font-size: .8125rem; }
+
+  .review-list .insight-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: .25rem 1.25rem; }
+  .review-list p, .sample-panel p { color: var(--muted); font-size: .9rem; }
+  .sample-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start; gap: 1.5rem 2rem; margin-top: 1.75rem;
+  }
+  .sample-panel { border-top: 1px solid var(--strong-rule); padding-top: .7rem; min-width: 0; }
+  .sample-panel h2, .sample-panel p, .sample-panel table { margin-bottom: .5rem; }
+  .sample-panel p:last-child { margin-bottom: 0; }
+  .sample-panel th, .sample-panel td { padding: .32rem .35rem; }
+  .sample-panel th:first-child { padding-inline-start: 0; }
+  .histogram-table td { text-align: right; white-space: nowrap; }
+  .histogram-table tbody th { white-space: nowrap; }
+  .histogram-cell { display: grid; grid-template-columns: minmax(0, 1fr) 5ch; gap: .35rem; align-items: center; }
+  .histogram-track { position: relative; height: .5rem; background: var(--wash); }
+  .histogram-bar, .histogram-flagged { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+  .histogram-flagged { background: var(--warning); }
+  .histogram-key::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-inline-end: .25rem; background: var(--warning); }
+  @media (max-width: 46rem) {
+    .review-list .insight-item, .sample-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main class="container">
+
+  <header>
+    <div class="masthead">
+      <span class="brand">NowEDA</span>
+      <p class="meta">Example report</p></div>
+    <h1>Customer churn data review</h1>
+    <p class="scope">5,000 rows and 5 columns analyzed. Synthetic customer data.</p>
+  </header>
+
+  <section id="findings" aria-labelledby="findings-title">
+    <h2 id="findings-title">Findings to review</h2>
+    <ul class="insight-list review-list" role="list">
+      <li class="insight-item">
+        <strong>264 missing login times (5.3%)</strong>
+        <p>Find out why login times are missing before using login recency as a predictor.</p>
+      </li>
+      <li class="insight-item">
+        <strong>25 repeated rows (0.5%)</strong>
+        <p>Compare the original records before dropping exact copies.</p>
+      </li>
+      <li class="insight-item">
+        <strong>25 flagged satisfaction scores</strong>
+        <p>Review the flagged values in the distribution below.</p>
+      </li>
+    </ul></section>
+
+  <div class="sample-grid"><section class="sample-panel" aria-labelledby="cleanup-title">
+  <h2 id="cleanup-title">Before and after cleanup</h2>
+  <p>After confirming the 25 rows were exact copies, remove them and rerun the checks.</p>
+  <table aria-label="Customer data checks before and after removing exact duplicates">
+    <thead><tr><th scope="col">Check</th><th scope="col" class="number">Before</th><th scope="col" class="number">After</th></tr></thead>
+    <tbody><tr><th scope="row">Rows</th><td class="number">5,000</td><td class="number">4,975</td></tr><tr><th scope="row">Exact duplicates</th><td class="number">25</td><td class="number">0</td></tr><tr><th scope="row">Missing login times</th><td class="number">264</td><td class="number">262</td></tr></tbody>
+  </table>
+  <p>Investigate the remaining missing login times before using time since last login
+     to predict churn.</p>
+</section><section class="sample-panel" aria-labelledby="satisfaction-title">
+  <h2 id="satisfaction-title">Customer satisfaction scores</h2>
+  <p>The distribution check flagged 25 scores between 1.2 and 1.7 for review.</p>
+  <table class="histogram-table" aria-label="Number of customers in each satisfaction score range">
+    <thead><tr><th scope="col">Score range</th><th scope="col" class="number">Rows</th>
+      <th scope="col" class="number"><span class="histogram-key">Flagged</span></th></tr></thead>
+    <tbody><tr>
+      <th scope="row">1.0–&lt;1.5</th>
+      <td>
+        <span class="histogram-cell">
+          <span class="histogram-track" aria-hidden="true">
+            <span class="histogram-bar" style="width:0.2%"></span>
+            <span class="histogram-flagged" style="width:0.2%"></span>
+          </span>
+          <span>2</span>
+        </span>
+      </td>
+      <td>2</td>
+    </tr><tr>
+      <th scope="row">1.5–&lt;2.0</th>
+      <td>
+        <span class="histogram-cell">
+          <span class="histogram-track" aria-hidden="true">
+            <span class="histogram-bar" style="width:3.3%"></span>
+            <span class="histogram-flagged" style="width:1.7%"></span>
+          </span>
+          <span>44</span>
+        </span>
+      </td>
+      <td>23</td>
+    </tr><tr>
+      <th scope="row">2.0–&lt;2.5</th>
+      <td>
+        <span class="histogram-cell">
+          <span class="histogram-track" aria-hidden="true">
+            <span class="histogram-bar" style="width:18.9%"></span>
+            <span class="histogram-flagged" style="width:0.0%"></span>
+          </span>
+          <span>250</span>
+        </span>
+      </td>
+      <td>0</td>
+    </tr><tr>
+      <th scope="row">2.5–&lt;3.0</th>
+      <td>
+        <span class="histogram-cell">
+          <span class="histogram-track" aria-hidden="true">
+            <span class="histogram-bar" style="width:53.3%"></span>
+            <span class="histogram-flagged" style="width:0.0%"></span>
+          </span>
+          <span>707</span>
+        </span>
+      </td>
+      <td>0</td>
+    </tr><tr>
+      <th scope="row">3.0–&lt;3.5</th>
+      <td>
+        <span class="histogram-cell">
+          <span class="histogram-track" aria-hidden="true">
+            <span class="histogram-bar" style="width:95.6%"></span>
+            <span class="histogram-flagged" style="width:0.0%"></span>
+          </span>
+          <span>1,268</span>
+        </span>
+      </td>
+      <td>0</td>
+    </tr><tr>
+      <th scope="row">3.5–&lt;4.0</th>
+      <td>
+        <span class="histogram-cell">
+          <span class="histogram-track" aria-hidden="true">
+            <span class="histogram-bar" style="width:100.0%"></span>
+            <span class="histogram-flagged" style="width:0.0%"></span>
+          </span>
+          <span>1,326</span>
+        </span>
+      </td>
+      <td>0</td>
+    </tr><tr>
+      <th scope="row">4.0–&lt;4.5</th>
+      <td>
+        <span class="histogram-cell">
+          <span class="histogram-track" aria-hidden="true">
+            <span class="histogram-bar" style="width:74.5%"></span>
+            <span class="histogram-flagged" style="width:0.0%"></span>
+          </span>
+          <span>988</span>
+        </span>
+      </td>
+      <td>0</td>
+    </tr><tr>
+      <th scope="row">4.5–5.0</th>
+      <td>
+        <span class="histogram-cell">
+          <span class="histogram-track" aria-hidden="true">
+            <span class="histogram-bar" style="width:31.3%"></span>
+            <span class="histogram-flagged" style="width:0.0%"></span>
+          </span>
+          <span>415</span>
+        </span>
+      </td>
+      <td>0</td>
+    </tr></tbody>
+  </table>
+  <p>Check low scores against the survey scale. Keep valid low ratings when studying churn.</p>
+</section></div><section id="report-details" aria-labelledby="checks-title">
+    <h2 id="checks-title">Detailed checks</h2>
+    <div class="check-list"><details class="check" id="missing">
+  <summary id="missing-title">Missing Values<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="missing-title" tabindex="0">
+    <table>
+    <thead><tr><th>Column</th><th class="number">Missing %</th></tr></thead>
+    <tbody><tr><td>last_login_timestamp</td><td class="number">5.3% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:5%;background:var(--warning)"></span></span></td></tr><tr><td>record_id</td><td class="number">0.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:0%;background:var(--warning)"></span></span></td></tr><tr><td>transaction_count</td><td class="number">0.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:0%;background:var(--warning)"></span></span></td></tr><tr><td>satisfaction_score</td><td class="number">0.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:0%;background:var(--warning)"></span></span></td></tr><tr><td>churned</td><td class="number">0.0% <span class="pct-bar" aria-hidden="true"><span class="pct-fill" style="width:0%;background:var(--warning)"></span></span></td></tr></tbody>
+  </table>
+  </div>
+</details>
+<details class="check" id="duplicates">
+  <summary id="duplicates-title">Duplicates &amp; Constants<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="duplicates-title" tabindex="0">
+    <table>
+    <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Duplicate rows</td><td>25 (0.5%)</td></tr>
+      <tr><td>Constant columns</td><td>None</td></tr>
+    </tbody>
+  </table>
+  </div>
+</details>
+<details class="check" id="numeric">
+  <summary id="numeric-title">Numeric Distributions<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="numeric-title" tabindex="0">
+
+  <p>The shaded segment shows the middle half of the values. The vertical line marks the median.</p>
+  <table>
+    <thead><tr><th>Column</th><th class="number">Observed</th><th class="number">25%</th><th class="number">Median</th><th class="number">75%</th><th>Range</th></tr></thead>
+    <tbody><tr><td>transaction_count</td><td class="number">5000</td><td class="number">50</td><td class="number">116</td><td class="number">153</td><td><span class="range-plot" aria-hidden="true"><span class="range-line"></span><span class="quartile" style="left:14.33%;width:29.51%"></span><span class="median" style="left:33.24%"></span></span><span class="range-labels"><span>Min 0</span><span>Max 349</span></span></td></tr><tr><td>satisfaction_score</td><td class="number">5000</td><td class="number">3.1</td><td class="number">3.5</td><td class="number">4</td><td><span class="range-plot" aria-hidden="true"><span class="range-line"></span><span class="quartile" style="left:50.00%;width:23.68%"></span><span class="median" style="left:60.53%"></span></span><span class="range-labels"><span>Min 1.2</span><span>Max 5</span></span></td></tr></tbody>
+  </table>
+  </div>
+</details>
+<details class="check" id="columns">
+  <summary id="columns-title">Column Schema<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="columns-title" tabindex="0">
+    <table>
+    <thead><tr><th>Column</th><th>Dtype</th><th>Role</th><th class="number">Unique values</th><th class="number">Uniqueness</th></tr></thead>
+    <tbody><tr><td>record_id</td><td>object</td><td>ID</td><td class="number">4975</td><td class="number">99.50%</td></tr><tr><td>transaction_count</td><td>int64</td><td>Numeric</td><td class="number">309</td><td class="number">6.18%</td></tr><tr><td>satisfaction_score</td><td>float64</td><td>Numeric</td><td class="number">38</td><td class="number">0.76%</td></tr><tr><td>last_login_timestamp</td><td>object</td><td>Datetime</td><td class="number">4599</td><td class="number">91.98%</td></tr><tr><td>churned</td><td>object</td><td>Categorical</td><td class="number">2</td><td class="number">0.04%</td></tr></tbody>
+  </table>
+  </div>
+</details>
+<details class="check" id="outliers">
+  <summary id="outliers-title">Outliers (IQR Method)<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="outliers-title" tabindex="0">
+    <table>
+    <thead><tr><th>Column</th><th>Outlier Count</th></tr></thead>
+    <tbody><tr><td>satisfaction_score</td><td>25</td></tr><tr><td>transaction_count</td><td>12</td></tr></tbody>
+  </table>
+  </div>
+</details>
+<details class="check" id="insights">
+  <summary id="insights-title">All insights<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="insights-title" tabindex="0">
+    <ul class="insight-list" role="list"><li class="insight-item">Likely identifier column(s) detected: record_id. Consider excluding from modelling.</li><li class="insight-item">Column(s) with low cardinality (likely categorical): churned.</li><li class="insight-item">Datetime column(s) detected: last_login_timestamp. Temporal features may be valuable.</li><li class="insight-item">Minor missing values in: 'last_login_timestamp'.</li><li class="insight-item">25 duplicate row(s) detected (0.5% of data). Confirm they are duplicate records before removing them.</li><li class="insight-item">Column 'transaction_count' has 12 outlier(s) (IQR method). Review before modelling.</li><li class="insight-item">Column 'satisfaction_score' has 25 outlier(s) (IQR method). Review before modelling.</li><li class="insight-item">Data quality score is excellent (&gt;=90). Dataset looks clean.</li><li class="insight-item">No risk signals detected.</li></ul>
+  </div>
+</details>
+<details class="check" id="scores">
+  <summary id="scores-title">Score details<span class="disclosure" aria-hidden="true"></span></summary>
+  <div class="section-body" role="region" aria-labelledby="scores-title" tabindex="0">
+    <p>These scores summarize automated data checks. Evaluate model performance
+    on held-out data for your chosen target.</p>
+    <table><thead><tr><th>Measure</th><th class="number">Score</th><th>Scale</th></tr></thead>
+      <tbody><tr><th scope="row">Data quality</th><td class="number">95</td><td>Out of 100</td></tr><tr><th scope="row">Risk score</th><td class="number">0</td><td>0 = no signals detected</td></tr><tr><th scope="row">Model readiness</th><td class="number">97</td><td>Out of 100</td></tr></tbody>
+    </table>
+    <h3>Score Contributions</h3>
+  <p>The starting values are 100 for quality, 100 for readiness, and 0 for risk.
+  Each check contributes the points shown below.</p>
+  <table><thead><tr><th>Rule</th><th>Quality</th><th>Readiness</th><th>Risk</th></tr></thead>
+    <tbody><tr><td>Missing-value penalties per column</td><td>-2</td><td>-3</td><td>0</td></tr><tr><td>Duplicate rows and constant columns</td><td>-3</td><td>0</td><td>0</td></tr><tr><td>IQR outliers as a fraction of observed numeric values; observed rate: 0.37%</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Readiness penalty for columns with absolute skewness &gt; 2</td><td>0</td><td>0</td><td>0</td></tr><tr><td>15 risk points per column with PII signals</td><td>0</td><td>0</td><td>0</td></tr><tr><td>10 risk points per column with encoding signals</td><td>0</td><td>0</td><td>0</td></tr><tr><td>3 readiness points deducted per text or unknown column</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Keep quality and readiness within 0–100</td><td>0</td><td>0</td><td>0</td></tr></tbody>
+  </table>
+  </div>
+</details></div>
+  </section>
+
+</main>
+</body>
+</html>

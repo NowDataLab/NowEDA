@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 212" role="img" aria-labelledby="title">
+  <title id="title">NowEDA</title>
+
+  <g transform="translate(10 10)">
+    <circle cx="96" cy="96" r="86" fill="#1b0b73" stroke="#b8a8ff" stroke-width="4"/>
+    <path d="M53 136V65Q68 57 81 58L114 94V58h25v67l-23 11-39-44v44z" fill="#ffffff"/>
+    <path d="M113 94l26 31-23 11z" fill="#d9c5ff"/>
+    <path d="M42 44h24v6H48v16h-6z" fill="#ffc928"/>
+    <path d="M150 148h-24v-6h18v-16h6z" fill="#ff1493"/>
+  </g>
+
+  <text x="194" y="152" fill="#f4f0ff"
+        font-family="Inter, Avenir Next, Avenir, system-ui, sans-serif"
+        font-size="118" font-weight="800" letter-spacing="-4">owEDA</text>
+</svg>

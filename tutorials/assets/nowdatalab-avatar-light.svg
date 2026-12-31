@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-labelledby="title">
+  <title id="title">NowDataLab monogram</title>
+  <rect width="192" height="192" rx="34" fill="#f3e9ff"/>
+  <rect x="8" y="8" width="176" height="176" rx="27" fill="none" stroke="#7046bd" stroke-width="3"/>
+  <path d="M51 147V45h24l42 57V45h25v102h-25L75 89v58z" fill="#240d50"/>
+</svg>
