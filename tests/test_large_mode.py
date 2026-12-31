@@ -86,6 +86,32 @@ def test_small_mode_uses_all_rows_unless_sample_is_requested(capsys):
     assert "5 of 20 rows" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("header, separator, suffix", [
+    ("x,X", ",", ".csv"), ("x,X_1", ",", ".csv"), ("x,X,X_1", ",", ".csv"), ('"x,y";"X,Y"', ";", ".csv"),
+    ("Total\tTOTAL\ttotal", "\t", ".tsv"), ("x,X", ",", ".parquet"),
+])
+def test_headers_that_differ_only_in_case_keep_their_names(tmp_path, header, separator, suffix):
+    labels = [label.strip('"') for label in header.split(separator)]
+    rows = [[10 * row + position for position in range(len(labels))] for row in range(8)]
+    path = tmp_path / f"orders{suffix}"
+    if suffix == ".parquet":
+        pd.DataFrame(rows, columns=labels).to_parquet(path)
+    else:
+        lines = [header] + [separator.join(map(str, row)) for row in rows]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    data = eda.read(path, mode="large")
+
+    assert data.columns == labels
+    assert data.head(2).to_dict("list") == {
+        label: [position, 10 + position] for position, label in enumerate(labels)
+    }
+    report = data.report_eda(sample=3)
+    assert list(report["results"]["schema"]) == labels
+    assert report["large_mode"]["sample_rows"] == 3
+    assert data.profile_column_eda(labels[1]) is None
+
+
 def test_ordered_file_sample_includes_later_rows_and_html_scope(tmp_path):
     from noweda.report.html import generate_html_report
 

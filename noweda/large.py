@@ -11,6 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Optional
 
+import re
+
 import pandas as pd
 
 from noweda.io import _DEFAULT_LARGE_SAMPLE, _extension
@@ -101,6 +103,41 @@ class LargeDataset:
             }
             source = f"read_csv_auto('{quoted_path}'{options.get(ext, '')})"
         self._connection.execute(f"CREATE VIEW noweda_source AS SELECT * FROM {source}")
+        self._restored_columns = self._columns = self._restore_header_case(ext, quoted_path)
+
+    def _restore_header_case(self, ext, quoted_path):
+        """Return the source headers when DuckDB renamed some that differ only in case.
+
+        Column names ignore case in SQL, so DuckDB reads the headers x,X as x,X_1.
+        """
+        names = list(self._connection.execute("DESCRIBE noweda_source").fetchdf()["column_name"])
+        known = {name.lower() for name in names}
+        if not any(re.sub(r"_\d+$", "", name).lower() in known - {name.lower()} for name in names):
+            return None
+        if ext == ".parquet":
+            from pyarrow.parquet import read_schema
+            header = read_schema(self._source).names
+        else:
+            delimiter, quote = self._connection.execute(
+                f"SELECT Delimiter, Quote FROM sniff_csv('{quoted_path}')"
+            ).fetchone()
+            header = [str(label) for label in pd.read_csv(
+                self._source, nrows=0, sep="\t" if ext in {".tsv", ".tab"} else delimiter,
+                quotechar=quote if len(quote) == 1 and quote != "\0" else '"',
+            ).columns]
+        if len(header) != len(names):
+            return None
+        restored = [
+            label if re.fullmatch(re.escape(label) + r"(_\d+)+", name) else name
+            for name, label in zip(names, header)
+        ]
+        return restored if restored != names and len(set(restored)) == len(restored) else None
+
+    def _fetch(self, query, parameters=()):
+        frame = self._connection.execute(query, list(parameters)).fetchdf()
+        if self._restored_columns:
+            frame.columns = self._restored_columns
+        return frame
 
     @property
     def columns(self) -> list[str]:
@@ -134,9 +171,7 @@ class LargeDataset:
             raise TypeError("n must be an integer")
         if n < 0:
             n = max(self.row_count + n, 0)
-        preview = self._connection.execute(
-            "SELECT * FROM noweda_source LIMIT ?", [n]
-        ).fetchdf()
+        preview = self._fetch("SELECT * FROM noweda_source LIMIT ?", [n])
         self._check_source()
         return preview
 
@@ -152,11 +187,11 @@ class LargeDataset:
                 names = {name.lower() for name in self.columns}
                 while ordinal in names:
                     ordinal += "_"
-                self._cached_sample = self._connection.execute(
+                self._cached_sample = self._fetch(
                     f"SELECT * EXCLUDE ({ordinal}) FROM "
                     f"(SELECT *, row_number() OVER () AS {ordinal} FROM noweda_source) "
                     f"USING SAMPLE reservoir({rows} ROWS) REPEATABLE (42) ORDER BY {ordinal}"
-                ).fetchdf()
+                )
         self._check_source()
         return self._cached_sample
 

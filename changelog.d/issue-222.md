@@ -1,0 +1,1 @@
+- Keep the original headers in large mode when two of them differ only in case.
