@@ -1,3 +1,4 @@
+import re
 import subprocess
 import sys
 from textwrap import dedent
@@ -176,6 +177,59 @@ def test_profile_column_handles_no_observations(values, message, capsys):
     pd.DataFrame({"value": values}).profile_column_eda("value")
 
     assert message in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("dtype", ["bool", "boolean"])
+def test_profile_column_reports_boolean_distribution(dtype, capsys):
+    raw_values = [True, False, True, pd.NA] if dtype == "boolean" else [True, False, True]
+    values = pd.Series(raw_values, dtype=dtype)
+    pd.DataFrame({"flag": values}).profile_column_eda("flag")
+
+    output = capsys.readouterr().out
+    expected_missing = "Missing         : 1 (25.0%)" if dtype == "boolean" else "Missing         : 0 (0.0%)"
+    assert expected_missing in output
+    assert re.search(r"True\s*:\s*2\s*\(\s*66\.7%\)", output)
+    assert re.search(r"False\s*:\s*1\s*\(\s*33\.3%\)", output)
+
+
+@pytest.mark.parametrize(("values", "expected"), [
+    ([True, True], [("True", 2, "100.0%"), ("False", 0, "0.0%")]),
+    ([False, False], [("True", 0, "0.0%"), ("False", 2, "100.0%")]),
+])
+@pytest.mark.parametrize("dtype", ["bool", "boolean"])
+def test_profile_column_reports_single_observed_boolean_level(dtype, values, expected, capsys):
+    pd.DataFrame({"flag": pd.Series(values, dtype=dtype)}).profile_column_eda("flag")
+
+    output = capsys.readouterr().out
+    for value, count, percentage in expected:
+        assert re.search(rf"{value}\s*:\s*{count}\s*\(\s*{re.escape(percentage)}\)", output)
+
+
+def test_profile_column_handles_all_missing_nullable_boolean(capsys):
+    pd.DataFrame({"flag": pd.Series([pd.NA, pd.NA], dtype="boolean")}).profile_column_eda("flag")
+
+    output = capsys.readouterr().out
+    assert "Missing         : 2 (100.0%)" in output
+    assert "No observed values to profile." in output
+    assert "Boolean Distribution:" not in output
+
+
+def test_profile_column_handles_empty_boolean_dataframe(capsys):
+    pd.DataFrame({"flag": pd.Series([], dtype="bool")}).profile_column_eda("flag")
+
+    output = capsys.readouterr().out
+    assert "No rows to profile." in output
+    assert "Boolean Distribution:" not in output
+
+
+def test_profile_column_preserves_summary_for_boolean_categories(capsys):
+    flags = pd.Categorical([True, True, None], categories=[True, False])
+    pd.DataFrame({"flag": flags}).profile_column_eda("flag")
+
+    output = " ".join(capsys.readouterr().out.split())
+    assert "Top Value : True" in output
+    assert "Frequency : 2 (100.0% of observed values)" in output
+    assert "False :" not in output
 
 
 def test_profile_column_warns_about_high_cardinality(capsys):

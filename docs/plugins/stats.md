@@ -22,6 +22,10 @@ The Stats plugin computes descriptive statistics for every column. Numeric colum
 
 ### Numeric columns
 
+For integer columns, the report and JSON export preserve the exact minimum
+and maximum. Quartiles use floating-point estimates. The HTML report omits
+the range plot when rounding makes those positions unreliable.
+
 ```python
 {
     "salary": {

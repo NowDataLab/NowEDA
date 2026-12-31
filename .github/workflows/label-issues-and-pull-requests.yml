@@ -2,7 +2,11 @@ name: Label issues and pull requests
 
 on:
   issues:
-    types: [opened]
+    types: [opened, reopened, labeled, unlabeled]
+  # The requesting workflow is only a signal. Read live metadata from main.
+  workflow_run:
+    workflows: ["Validate pull request"]
+    types: [requested]
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
@@ -12,14 +16,20 @@ permissions: {}
 jobs:
   issues:
     name: Label issues
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request') &&
+      (github.event.label == null || github.event.label.name == 'good first issue' ||
+       github.event.label.name == 'help wanted' || github.event.label.name == 'needs-triage')
     concurrency:
-      group: label-issues-${{ github.event.issue.number || 'refresh' }}
-      cancel-in-progress: false
+      group: label-issues
+      queue: max
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,14 +37,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Label new issues and refresh open repository health issues
+      - name: Label new issues and refresh bug reports and repository health issues
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/label_issue.py
+      - name: Refresh availability from linked PRs and label history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.issue_availability --apply
 
   pull-requests:
     name: Label pull requests by changed files
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: >-
+      github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'))
     concurrency:
       group: label-open-pull-requests
       cancel-in-progress: false

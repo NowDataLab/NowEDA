@@ -148,6 +148,11 @@ It reports labeled rows, label coverage, and one of these readiness states:
 | Limited labels | Too few labeled rows or too few observations in a class for dependable validation |
 | No labels | The selected target has no observed values, so supervised training cannot begin |
 
+For classification and regression, NowEDA uses rows with observed targets
+to estimate model fit and suggest how to prepare predictors. Label coverage
+still refers to all analyzed rows. A blank row can lower coverage without
+creating a reason to fill in missing predictors for training.
+
 Partial labels can make semi-supervised learning worth investigating, but NowEDA
 does not claim it is appropriate without a user objective and a separate validation
 strategy. When no labels are available, `ml_eda()` presents unsupervised directions
