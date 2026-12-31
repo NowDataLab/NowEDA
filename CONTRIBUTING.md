@@ -272,6 +272,36 @@ artifact. Codecov uses that same report for an informational check on changed
 lines in contributor PRs. Pushes to `main` supply the coverage baseline. The
 Codecov upload runs separately from the required `PR CI` check.
 
+## Daily quality review
+
+The [daily review](.github/workflows/daily-review.yml) runs on `main` at
+11:17 UTC. It tries small synthetic tables with missing values, repeats
+and integer limits. Some inputs change each day. It checks missing and
+duplicate counts, reports after an edit, large-mode CSV previews, scaling
+advice and chart labels. Run `python -m scripts.review_probes` locally to
+see differences without contacting GitHub.
+
+Use **Actions → Daily quality review → Run workflow** on `main` for a
+preview. The summary lists matches and proposed issues. Leave **Open new
+issues** unchecked unless you want the workflow to file them. Scheduled
+runs can file issues automatically.
+
+The reviewer repeats each difference on fresh data and checks the current
+commit, open and closed issues, and pull requests before filing. It checks
+for existing markers and related wording. It files at most two issues per
+Eastern calendar day, counting previous reports with the same review marker
+format. A skipped match may still need human review. A failed setup or
+inconsistent result fails the run without filing a bug.
+
+The built-in cases run without an OpenAI key. Maintainers can optionally
+set the Actions secret `OPENAI_API_KEY` and repository variable
+`NOWEDA_CODEX_REVIEW=true` to enable [Codex](https://github.com/openai/codex-action).
+This uses separately billed API calls, including on manual previews.
+Codex can suggest up to five additional lists of small integers and missing
+values. Only the checked-in Python checks run on those inputs. The Codex
+job has read-only access and cannot file issues. Remove the variable to
+turn it off.
+
 ## Repository health issues
 
 The [Repository health workflow](.github/workflows/repository-health.yml)
