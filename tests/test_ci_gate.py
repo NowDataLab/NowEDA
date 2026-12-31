@@ -35,7 +35,8 @@ def test_release_requires_all_platforms_and_code_checks(tmp_path, job, result):
 
 @pytest.mark.parametrize(("event", "overrides", "success", "output"), [
     ("push", {"PUBLISHED": "false", "RELEASE_VERSION": "1.0.0"}, True, "publish=true\n"),
-    ("workflow_dispatch", {"PUBLISHED": "false", "RELEASE_VERSION": "1.0.0"}, True, "publish=true\n"),
+    ("workflow_dispatch", {"PUBLISHED": "false", "RELEASE_VERSION": "1.0.0"}, True, ""),
+    ("schedule", {"PUBLISHED": "false", "RELEASE_VERSION": "1.0.0"}, True, ""),
     ("push", {"PUBLISHED": "false"}, True, ""),
     ("workflow_dispatch", {"PUBLISHED": "false"}, True, ""),
     ("push", {}, True, ""),

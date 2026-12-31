@@ -162,6 +162,8 @@ jobs:
       - name: Check release version and publication status
         if: inputs.check_pypi
         id: pypi
+        env:
+          NOWEDA_BEFORE: ${{ github.event.before }}
         run: python scripts/check_release.py
       - uses: actions/upload-artifact@v4
         with:
@@ -176,6 +178,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -219,6 +223,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -383,6 +389,6 @@ jobs:
               exit 1
             fi
           done
-          if [[ "$PUBLISHED" == false && -n "$RELEASE_VERSION" && "$EVENT" != pull_request ]]; then
+          if [[ "$PUBLISHED" == false && -n "$RELEASE_VERSION" && "$EVENT" == push ]]; then
             echo 'publish=true' >> "$GITHUB_OUTPUT"
           fi

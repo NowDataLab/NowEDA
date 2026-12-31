@@ -9,6 +9,7 @@ edit_uri: edit/main/docs/
 
 hooks:
   - scripts/changelog.py
+  - scripts/generate_badges.py
 
 theme:
   name: material

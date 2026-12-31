@@ -92,6 +92,8 @@ Write one bullet on one line describing the change for users.
 ```
 
 Set `Status: Added` in your PR. Leave other notes and `docs/changelog.md` unchanged.
+After merge, GitHub Actions adds your note to the [published changelog](https://nowdatalab.github.io/NowEDA/changelog/).
+The file stays in Git to preserve release history.
 
 ### If a check fails
 

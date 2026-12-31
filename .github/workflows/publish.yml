@@ -3,13 +3,45 @@ name: Publish Package to PyPI
 on:
   push:
     branches: [main]
-  workflow_dispatch:
+    paths:
+      - noweda/_version.py
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    name: Check for a version increase
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      increased: ${{ steps.compare.outputs.increased }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /noweda/_version.py
+            /scripts/changelog.py
+      - id: compare
+        env:
+          NOWEDA_BEFORE: ${{ github.event.before }}
+        shell: python
+        run: |
+          import os
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, os.environ["GITHUB_WORKSPACE"])
+          from scripts.changelog import version_increased
+          if version_increased(Path.cwd()):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("increased=true", file=output)
+
   checks:
+    needs: version
+    if: needs.version.outputs.increased == 'true'
     permissions:
       contents: read
       id-token: write
@@ -19,7 +51,7 @@ jobs:
 
   publish:
     needs: checks
-    if: needs.checks.outputs.publish == 'true' && github.ref == 'refs/heads/main'
+    if: needs.checks.outputs.publish == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     concurrency:
       group: noweda-pypi-${{ needs.checks.outputs.release_version }}
       cancel-in-progress: false
@@ -40,6 +72,8 @@ jobs:
         run: python -m pip install twine 'readme_renderer[md]'
       - name: Recheck the release commit, downloaded artifacts and PyPI
         id: recheck
+        env:
+          NOWEDA_BEFORE: ${{ github.event.before }}
         run: python scripts/check_release.py
       - name: Publish checked distributions
         if: >-
