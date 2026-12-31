@@ -423,6 +423,21 @@ def test_undefined_skew_and_nulls_do_not_trigger_infinity_warnings(dtype, capsys
     assert "infinite" not in frame.report_eda()["results"]["stats"]["nullable"]
 
 
+@pytest.mark.parametrize("dtype", ["int8", "Int8", "int64"])
+@pytest.mark.filterwarnings("error:overflow encountered:RuntimeWarning")
+def test_integer_scaling_uses_full_range(dtype, capsys):
+    from noweda.ml_utils import get_scaling_recommendation
+
+    values = pd.Series([-100, -50, 0, 50, 100], dtype=dtype)
+    frame = pd.DataFrame({"temperature": values})
+    frame.stats_eda()
+    output = capsys.readouterr().out
+    assert "Scaling Recommended" in output
+    assert "temperature" in output.split("Scaling Recommended", 1)[1]
+    assert get_scaling_recommendation(values.iloc[1:-1]) == "optional"
+    pd.testing.assert_series_equal(frame["temperature"], values, check_names=False)
+
+
 def test_statsall_lists_every_scaling_recommendation(capsys):
     df = pd.DataFrame({
         "feature_{}".format(index): np.linspace(0, 1_000, 20) + index

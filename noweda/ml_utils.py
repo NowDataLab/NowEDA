@@ -115,6 +115,9 @@ def get_scaling_recommendation(col):
     if is_indicator(col_clean):
         return "optional"
     min_val, max_val = col_clean.min(), col_clean.max()
+    if col_clean.dtype.kind in ("i", "u"):
+        # The difference can exceed the column dtype even when both endpoints fit.
+        min_val, max_val = int(min_val), int(max_val)
     range_val = max_val - min_val
 
     # If range is very large or mean >> median, likely needs scaling
