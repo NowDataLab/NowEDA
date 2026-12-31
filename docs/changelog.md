@@ -6,8 +6,6 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
-- Read the exact file selected in large mode, even when a filename or folder contains brackets or wildcards.
-
 ---
 
 ## [0.3.9]
