@@ -236,6 +236,31 @@ def test_vizall_rejects_invalid_plot_budget(value):
         frame.eda.vizall(target="target", max_plots=value)
 
 
+@pytest.mark.parametrize("target", [[1] * 6, ["yes"] * 6, ["yes", None] * 3])
+def test_viz_eda_explains_a_target_with_one_class(target):
+    frame = pd.DataFrame({"x": [1, 4, 2, 1, 5, 3], "group": list("aabbab"), "y": target})
+
+    result = frame.viz_eda(target="y", problem_type="classification", max_plots=4)
+
+    assert result["target_summary"]["classes"] == 1
+    assert "Target class distribution" in result["plot_titles"]
+    rows = frame["y"].count()
+    assert len(result["model_signals"]) == 1
+    signal = result["model_signals"][0]
+    assert signal.startswith(f"All {rows} labeled rows have the same class: {target[0]}.")
+    assert "at least two classes" in signal
+    assert "stratified" not in " ".join(result["model_signals"] + result["observations"])
+
+
+def test_viz_eda_keeps_validation_advice_for_two_classes():
+    frame = pd.DataFrame({"x": range(40), "y": [0, 1] * 20})
+
+    signals = " ".join(frame.viz_eda(target="y", max_plots=1)["model_signals"])
+
+    assert "stratified validation" in signals
+    assert "same class" not in signals
+
+
 def test_vizall_rejects_missing_or_empty_target():
     frame = pd.DataFrame({"feature": [1, 2, 3], "target": [None, None, None]})
 

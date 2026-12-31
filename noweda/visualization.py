@@ -453,7 +453,14 @@ def build_visual_diagnostics(
             model_signals.append(
                 "The feature screen found limited univariate evidence. Interactions or additional features may warrant investigation."
             )
-        if problem_type == "classification":
+        if problem_type == "classification" and len(counts) < 2:
+            # Nothing can be compared or stratified yet, whatever the feature screen says.
+            model_signals[:] = [
+                f"All {target_summary['observed']:,} labeled rows have the same class: {_label(counts.index[0])}. "
+                "Check the target, or analyze more rows if this is a sample. "
+                "A classifier needs at least two classes."
+            ]
+        elif problem_type == "classification":
             model_signals.append(
                 "Choose between linear and nonlinear classifiers with stratified validation; visual separation alone is not decisive."
             )
