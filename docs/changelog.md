@@ -6,8 +6,6 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
-- Preserve fractional days when reporting intervals such as 36 or 180 hours.
-
 ---
 
 ## [0.3.9]
