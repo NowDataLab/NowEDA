@@ -1,0 +1,1 @@
+- Skip automatic unsupervised model rankings when fewer than two features have distinct usable values.
