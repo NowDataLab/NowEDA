@@ -30,7 +30,8 @@ The Missing Values plugin computes the fraction of null/NaN values in each colum
 }
 ```
 
-Values are floats in the range `[0.0, 1.0]`. Every column in the DataFrame
+Values are floats in the range `[0.0, 1.0]`. A table with headers but no rows
+has no rate to report, so its values are `NaN`. Every column in the DataFrame
 appears in the output. For a notebook table, use `df.missing_eda()` for
 formatted rates or `df.missing_eda(format="number")` for counts.
 
@@ -52,6 +53,8 @@ NowEDA uses these thresholds to generate insights and penalise scores:
 ## How to Use the Results
 
 ```python
+import math
+
 summary = df.summary_eda()
 missing = summary["missing"]
 
@@ -66,8 +69,11 @@ print("Consider dropping:", list(critical.keys()))
 # Sort by missing rate descending
 sorted_missing = sorted(missing.items(), key=lambda x: -x[1])
 for col, pct in sorted_missing:
+    if math.isnan(pct):  # the table has no rows
+        print(f"{str(col):20s} unavailable")
+        continue
     bar = "█" * int(pct * 20)
-    print(f"{col:20s} {pct:5.1%}  {bar}")
+    print(f"{str(col):20s} {pct:5.1%}  {bar}")
 ```
 
 **Example output:**
