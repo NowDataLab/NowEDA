@@ -126,6 +126,7 @@ noweda records.dta
 ## Redirecting Output
 
 You can redirect or filter the CLI report. Live progress is written separately.
+Color codes appear only in a terminal, so saved and piped reports are plain text.
 HTML and JSON exports use UTF-8. If your terminal uses an older character
 encoding, some characters may appear as Unicode escapes in the terminal log.
 

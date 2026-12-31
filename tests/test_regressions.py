@@ -228,6 +228,39 @@ def test_inferred_strings_detected():
     assert df.eda.pii_df()["Count"].tolist() == [2]
 
 
+def test_cli_uses_color_only_in_a_terminal(tmp_path, monkeypatch):
+    import io
+    import re
+
+    from noweda import cli
+
+    class Stream(io.StringIO):
+        def __init__(self, terminal):
+            super().__init__()
+            self.terminal = terminal
+
+        def isatty(self):
+            return self.terminal
+
+    path = tmp_path / "amounts.csv"
+    path.write_text("amount,note\n1,a\n1,\n1,b\n900,c\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["noweda", str(path)])
+    outputs = []
+    # The plain run in the middle must not change the one after it.
+    for terminal in (True, False, True):
+        stream = Stream(terminal)
+        monkeypatch.setattr(sys, "stdout", stream)
+        cli.main()
+        outputs.append(stream.getvalue())
+
+    colored, plain, again = outputs
+    assert "\033[1m" in colored and "\033[33m" in colored
+    assert again == colored
+    assert "\033" not in plain
+    assert "Data Quality" in plain and "Numeric Statistics" in plain
+    assert plain.split() == re.sub(r"\033\[\d+m", "", colored).split()
+
+
 @pytest.mark.parametrize("dtype", ["string", "category"])
 def test_encoded_extension_strings(dtype):
     df = pd.DataFrame({"encoded": pd.Series(["aGVsbG8gd29ybGQ="] * 10, dtype=dtype)})
