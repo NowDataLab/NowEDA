@@ -6,8 +6,6 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
-- Suggest a log transform in skew insights only for strictly positive, right-skewed data.
-
 ---
 
 ## [0.3.9]
