@@ -1,4 +1,5 @@
 """Regression coverage for the 0.1.3 release."""
+import re
 import subprocess
 import sys
 
@@ -522,3 +523,28 @@ def test_heatmap_calculation_failure_is_visible_as_unavailable(monkeypatch):
         assert labels.count(("N/A", "white")) == 2
     finally:
         plt.close("all")
+
+
+def test_html_missing_bars_keep_fractional_percentages(tmp_path):
+    from noweda.report.html import generate_html_report
+
+    rows = 200
+    frame = pd.DataFrame({
+        name: [None] * missing + list(range(rows - missing))
+        for name, missing in {"half_percent": 1, "eighth": 25, "none": 0, "all": rows}.items()
+    })
+    path = tmp_path / "missing.html"
+    generate_html_report(frame.report_eda(), str(path))
+    html = path.read_text(encoding="utf-8")
+    bars = {
+        name: (text, float(width), color)
+        for name, text, width, color in re.findall(
+            r'<td>(\w+)</td><td class="number">([\d.]+%) .*?width:([\d.]+)%;background:var\(--(\w+)\)', html
+        )
+    }
+    assert bars == {
+        "half_percent": ("0.5%", 0.5, "warning"),
+        "eighth": ("12.5%", 12.5, "warning"),
+        "none": ("0.0%", 0.0, "warning"),
+        "all": ("100.0%", 100.0, "alert"),
+    }

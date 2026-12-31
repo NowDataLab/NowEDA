@@ -1,0 +1,1 @@
+- Keep fractional percentages in the missing-value bars of HTML reports.
