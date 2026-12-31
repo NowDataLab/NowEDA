@@ -88,7 +88,7 @@ class LargeDataset:
             )
         quoted_path = str(self._source).replace("'", "''")
         if ext == ".parquet":
-            source = f"read_parquet('{quoted_path}')"
+            source = f"read_parquet('{quoted_path}', hive_partitioning=false)"
         else:
             # Match pandas even when column names look like data (e.g. years).
             header = ", header=true"
@@ -99,7 +99,7 @@ class LargeDataset:
                 ".tab": header + ", delim='\\t'",
                 ".csv.gz": header + ", compression='gzip'",
             }
-            source = f"read_csv_auto('{quoted_path}'{options.get(ext, '')})"
+            source = f"read_csv_auto('{quoted_path}', hive_partitioning=false{options.get(ext, '')})"
         self._connection.execute(f"CREATE VIEW noweda_source AS SELECT * FROM {source}")
 
     @property
