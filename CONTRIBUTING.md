@@ -43,10 +43,9 @@ to help others discover it.
   confirmed. If a check could not run, include the reason and any other evidence.
 - **Documentation** names updated docs, examples, or notebooks, or explains why
   updates are unnecessary.
-- **Changelog** uses `Status: Added` for a new bullet under `Unreleased` in
-  [docs/changelog.md](docs/changelog.md). Changes to `noweda/` or package
-  configuration require an entry. For maintenance-only changes outside the
-  package, use `Status: Not needed` and explain why in `Reason:`.
+- **Changelog** requires [a release note](#add-a-release-note) for changes to
+  `noweda/` or package configuration. For docs, tests, or maintenance alone,
+  use `Status: Not needed` and explain why in `Reason:`.
 - **AI assistance** answers `Used AI: Yes` or `Used AI: No`. If you used AI,
   name the tools and explain their role. Include the variant in the model
   label, as in `Models: GPT-6 Sol`. When several variants share a family,
@@ -55,6 +54,23 @@ to help others discover it.
   base label, write that label followed by `(variant not shown)`. If the tool
   displays no model at all, write `model not disclosed`. Review and verify
   the changes you submit.
+
+### Add a release note
+
+Create a new file in `changelog.d/` at the project root. Name it after the
+issue, such as `issue-99999.md`, or use a short name like `missing-percentages.md`.
+Use lowercase letters, numbers and hyphens. Put one bullet on one line.
+
+```markdown
+- Show one decimal place in `missing_eda()` percentages.
+```
+
+Set `Status: Added` in the PR. Each PR gets its own file so contributors can
+merge in any order. Leave existing notes and `docs/changelog.md` alone.
+The docs show pending notes under **Unreleased**. Maintainers collect them
+when preparing a release.
+
+### Change details by type
 
 | Change type | Required headings under Change details |
 | --- | --- |
@@ -179,7 +195,7 @@ Updated the missing-values guide to show the same CSV and explain when to use pe
 
 Status: Added
 
-The Unreleased entry reads “Show one decimal place in `missing_eda()` percentages.”
+Added `changelog.d/issue-99999.md` to explain the percentage display change.
 
 ## AI assistance
 
