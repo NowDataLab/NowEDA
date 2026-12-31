@@ -61,24 +61,24 @@ def infer_frequency(dt_series):
     if most_common_diff is None:
         return "unknown"
 
-    # Map to frequency
-    if most_common_diff == pd.Timedelta(days=1):
+    days = most_common_diff / pd.Timedelta(days=1)
+    if days == 1:
         return "daily"
     elif most_common_diff == pd.Timedelta(hours=1):
         return "hourly"
     elif most_common_diff == pd.Timedelta(minutes=1):
         return "minutely"
-    elif most_common_diff.days >= 28 and most_common_diff.days <= 31:
+    elif 28 <= days <= 31 and days.is_integer():
         return "monthly"
-    elif most_common_diff.days >= 7 and most_common_diff.days <= 7:
+    elif days == 7:
         return "weekly"
     elif most_common_diff < pd.Timedelta(hours=1):
         return "sub-hourly"
-    elif most_common_diff < pd.Timedelta(days=1):
+    elif days < 1:
         minutes = most_common_diff / pd.Timedelta(minutes=1)
         return f"{minutes / 60:g} hours" if minutes % 60 == 0 else f"{minutes:g} minutes"
     else:
-        return f"~{most_common_diff.days}d" if most_common_diff.days > 0 else "unknown"
+        return f"~{days:g}d"
 
 
 def stationarity_test(series):

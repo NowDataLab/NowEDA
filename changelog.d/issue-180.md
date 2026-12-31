@@ -1,0 +1,1 @@
+- Preserve fractional days when reporting intervals such as 36 or 180 hours.
