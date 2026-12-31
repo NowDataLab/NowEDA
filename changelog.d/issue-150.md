@@ -1,0 +1,1 @@
+- Keep one `Column` field in `schema_eda()` and `stats_table_eda()` for tables with multi-level columns.

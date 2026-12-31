@@ -293,3 +293,24 @@ def test_display_formats_and_their_defaults():
         assert table(format="percentage")[column].tolist() == ["16.7%"]
     assert frame.missing_eda()["Missing_Data"].tolist() == ["16.7%"]
     assert frame.outliers_eda()["Outliers"].tolist() == [1]
+
+
+@pytest.mark.parametrize("labels", [
+    ["total", "qty", "note"],
+    [("orders", "total"), ("sales", "qty"), ("sales", "note")],
+    [0, ("sales", "qty"), "note"],
+])
+def test_column_tables_share_one_column_field(labels):
+    frame = pd.DataFrame({0: [1, 2], 1: [2, 3], 2: ["a", None]})
+    frame.columns = pd.Index(labels, tupleize_cols=all(isinstance(label, tuple) for label in labels))
+
+    schema, stats, missing = frame.schema_eda(), frame.stats_table_eda(), frame.missing_eda()
+
+    for table in (schema, stats, missing):
+        assert list(table["Column"]) == labels
+        assert list(table.index) == [0, 1, 2]
+        assert table.columns[0] == "Column"
+    joined = missing.merge(schema, on="Column").merge(stats, on="Column")
+    assert list(joined["Column"]) == labels
+    assert list(joined["Missing_Data"]) == ["0.0%", "0.0%", "50.0%"]
+    assert list(joined["mean"][:2]) == [1.5, 2.5]

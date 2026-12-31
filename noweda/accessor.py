@@ -37,6 +37,13 @@ def _analysis_sample(df, sample, method_name):
     return df.sample(n=sample, random_state=42)
 
 
+def _column_table(details):
+    """Return one row per column. Tuple labels stay whole in the Column field."""
+    table = pd.DataFrame(dict(enumerate(details.values()))).T
+    table.insert(0, "Column", pd.Index(list(details), tupleize_cols=False))
+    return table
+
+
 def _check_display_format(value):
     """Reject a misspelled display format instead of silently using another unit."""
     if not isinstance(value, str) or value not in ("number", "percentage"):
@@ -160,9 +167,7 @@ class NowEDAAccessor:
         """Return Column, dtype, role, confidence, unique and uniqueness_ratio."""
         self._ensure_analyzed()
         schema = self._report["results"].get("schema", {})
-        df_result = pd.DataFrame(schema).T
-        df_result.index.name = "Column"
-        return df_result.reset_index()
+        return _column_table(schema)
 
     def stats_df(self):
         """Return per-column statistics with lowercase field names.
@@ -173,9 +178,7 @@ class NowEDAAccessor:
         """
         self._ensure_analyzed()
         stats = self._report["results"].get("stats", {})
-        df_result = pd.DataFrame(stats).T
-        df_result.index.name = "Column"
-        return df_result.reset_index()
+        return _column_table(stats)
 
     def missing_df(self, format="percentage"):
         """Return missing data rates per column as a DataFrame.
