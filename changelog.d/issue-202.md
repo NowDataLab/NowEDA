@@ -1,0 +1,1 @@
+- Suggest a log transform in skew insights only for strictly positive, right-skewed data.

@@ -26,6 +26,17 @@ def infinite_count(series):
     return int(np.isinf(values).sum())
 
 
+def format_rate(rate, digits=1):
+    """Format a share so that a few rows do not read as none, or nearly all as all."""
+    step = f"{10 ** -digits:.{digits}f}"
+    text = f"{rate:.{digits}%}"
+    if 0 < rate < 1 and float(text[:-1]) == 0:
+        return f"<{step}%"
+    if 0 < rate < 1 and float(text[:-1]) == 100:
+        return f">{100 - float(step):.{digits}f}%"
+    return text
+
+
 def is_textual(series):
     """Include object, extension strings, and categorical values."""
     dtype = series.dtype

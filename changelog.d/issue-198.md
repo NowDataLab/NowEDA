@@ -1,0 +1,1 @@
+- Allow DataFrame subclasses on either side of a comparison and show N/A for percentage growth from zero rows.

@@ -1,0 +1,1 @@
+- Accept `True` and `False` as feature names in `ml_eda()`.

@@ -28,6 +28,22 @@ def test_large_read_returns_disk_backed_dataset(tmp_path):
     assert len(preview) == 2
 
 
+def test_editing_the_returned_column_list_does_not_change_the_dataset(tmp_path):
+    path = tmp_path / "data.csv"
+    _write_csv(path)
+    data = eda.read(path, mode="large")
+    names = data.columns
+
+    names.remove("customer_id")
+    names.append("made_up")
+    names.reverse()
+
+    assert data.columns == ["customer_id", "amount", "churned"]
+    assert data.shape == (12, 3)
+    assert list(data.head().columns) == data.columns
+    assert data.report_eda()["large_mode"]["columns"] == 3
+
+
 def test_large_report_marks_sampled_results(tmp_path, capsys):
     path = tmp_path / "data.csv"
     _write_csv(path)

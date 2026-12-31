@@ -300,6 +300,12 @@ Windows, macOS and upload. A new release must pass all three platform checks.
 Before upload, CI installs the wheel and source archive in separate clean
 environments, runs `pip check`, and verifies that both import the intended version.
 
+Only the commit that raises the version relative to its first parent can publish.
+Later commits with the same version cannot upload their builds, even if they
+finish first. Uploads for a version run one at a time and check PyPI again
+before sending files. To retry a failed upload when neither file is on PyPI,
+rerun the original release workflow on the version-changing commit.
+
 The release build pins the PyPI README's images and repository downloads to
 the exact commit being built. CI checks that those files exist in that commit
 and verifies the links in the wheel and source distribution before publishing.

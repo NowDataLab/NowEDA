@@ -14,10 +14,11 @@ import noweda
 
 ## What It Does
 
-The Correlation plugin computes the **Pearson correlation coefficient** between
-pairs of dense numeric columns. String, datetime, and boolean columns are
-excluded. Sparse numeric columns are skipped because pandas would expand them
-into a dense array during correlation, which can increase memory use.
+The Correlation plugin computes the **Pearson correlation coefficient** for each
+pair of dense numeric columns. It measures durations (`timedelta`) in seconds
+and skips rows with missing values (including `NaT`) separately for each pair.
+It excludes strings, datetimes and booleans. It also skips sparse numeric
+columns because expanding them into a dense array can use a lot of memory.
 See [Sparse and Arrow columns](../api-reference.md#sparse-and-arrow-columns)
 for details.
 

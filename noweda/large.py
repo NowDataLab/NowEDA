@@ -88,7 +88,7 @@ class LargeDataset:
             )
         quoted_path = str(self._source).replace("'", "''")
         if ext == ".parquet":
-            source = f"read_parquet('{quoted_path}')"
+            source = f"read_parquet('{quoted_path}', hive_partitioning=false)"
         else:
             # Match pandas even when column names look like data (e.g. years).
             header = ", header=true"
@@ -99,7 +99,7 @@ class LargeDataset:
                 ".tab": header + ", delim='\\t'",
                 ".csv.gz": header + ", compression='gzip'",
             }
-            source = f"read_csv_auto('{quoted_path}'{options.get(ext, '')})"
+            source = f"read_csv_auto('{quoted_path}', hive_partitioning=false{options.get(ext, '')})"
         self._connection.execute(f"CREATE VIEW noweda_source AS SELECT * FROM {source}")
 
     @property
@@ -107,7 +107,7 @@ class LargeDataset:
         self._check_source()
         if self._columns is None:
             self._columns = list(self._connection.execute("DESCRIBE noweda_source").fetchdf()["column_name"])
-        return self._columns
+        return list(self._columns)  # a copy, so that editing it cannot change the dataset
 
     @property
     def row_count(self) -> int:
@@ -260,9 +260,17 @@ class LargeEDAAccessor:
 
     def mlall(self, target=None, problem_type=None, features=None, plan=False, sample=None):
         """Create ML guidance from the sample and identify it as estimated."""
-        return self._pandas_accessor("ml_eda()", sample).mlall(
+        result = self._pandas_accessor("ml_eda()", sample).mlall(
             target=target, problem_type=problem_type, features=features, plan=plan
         )
+        if plan:
+            sample_rows = result["scope"]["rows"]
+            result["scope"] = {
+                "rows": self._dataset.row_count,
+                "sample_rows": sample_rows,
+                "sample_based": self._dataset.row_count > sample_rows,
+            }
+        return result
 
     def profile_column(self, column_name, sample=None):
         """Profile a column from the sample."""

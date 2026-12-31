@@ -57,6 +57,60 @@ def test_mlall_default_prints_without_returning_a_plan(capsys):
     assert "Dataset ML assessment" in output
 
 
+@pytest.mark.parametrize(
+    "data, usable",
+    [
+        ({"x": [], "y": []}, []),
+        ({"x": [np.nan] * 4, "y": [None] * 4}, []),
+        ({"x": [1] * 4, "y": ["a", None] * 2}, []),
+        ({"x": range(4), "y": [1, None, None, None]}, ["x"]),
+    ],
+)
+def test_automatic_assessment_needs_two_varying_features(data, usable, capsys):
+    result = _plan(pd.DataFrame(data))
+    output = capsys.readouterr().out
+
+    assert result["features"] == result["assessment"]["usable_features"] == usable
+    assert result["assessment"]["unsupervised_readiness"] == "low"
+    assert result["assessment"]["directions"] == []
+    assert result["recommendations"] == []
+    assert "fewer than two distinct usable values" in output
+    assert "Estimated fit:" not in output
+
+
+def test_automatic_assessment_profiles_only_varying_features():
+    df = pd.DataFrame({
+        "amount": range(40),
+        "missing": [np.nan] * 40,
+        "constant": ["a"] * 40,
+        "region": ["north", "south"] * 20,
+    })
+
+    result = _plan(df)
+
+    assert result["features"] == ["amount", "region"]
+    assert result["assessment"]["unsupervised_readiness"] == "high"
+    assert result["assessment"]["directions"]
+    assert result["recommendations"] == _plan(df[["amount", "region"]])["recommendations"]
+
+
+def test_automatic_assessment_requires_distinct_finite_numeric_values():
+    df = pd.DataFrame({
+        "x": [np.inf, -np.inf, np.nan, np.nan],
+        "y": pd.Series([1, 1, np.inf, None], dtype="Float64"),
+        "z": [1, 2, -np.inf, np.nan],
+        "object_values": pd.Series([np.inf, -np.inf, pd.NA, None], dtype=object),
+        "categories": pd.Categorical([1, 1, np.inf, None]),
+    })
+
+    with np.errstate(invalid="ignore"):
+        result = _plan(df)
+
+    assert result["features"] == ["z"]
+    assert result["assessment"]["unsupervised_readiness"] == "low"
+    assert result["recommendations"] == []
+
+
 def test_automatic_assessment_lists_only_possible_targets_not_selected_ones():
     df = pd.DataFrame({
         "amount": np.arange(40, dtype=float),
@@ -312,6 +366,20 @@ def test_features_can_be_selected_and_must_not_include_target():
         _plan(df, target="label", features="keep")
 
 
+@pytest.mark.parametrize("label", [False, True])
+@pytest.mark.parametrize("explicit", [False, True])
+def test_boolean_feature_names_select_columns(label, explicit):
+    frame = pd.DataFrame({label: [2, 4, 5, 8, 1, 3, 4, 5] * 5, "y": [0, 0, 1, 0, 1, 1, 1, 0] * 5})
+    named = frame.rename(columns={label: "amount"})
+
+    plan = frame.ml_eda(target="y", plan=True, features=[label] if explicit else None)
+    expected = named.ml_eda(target="y", plan=True, features=["amount"] if explicit else None)
+
+    assert plan["features"] == [label]
+    assert plan["recommendations"] == expected["recommendations"]
+    assert plan["target_summary"] == expected["target_summary"]
+
+
 def test_non_string_column_labels_are_supported():
     df = pd.DataFrame({0: range(40), ("outcome", 1): [False, True] * 20})
     result = _plan(df, target=("outcome", 1), features=[0])
@@ -385,6 +453,25 @@ def test_unlabeled_target_without_features_reports_low_unsupervised_readiness():
     assert result["supervised_unavailable"] is True
     assert result["assessment"]["usable_features"] == []
     assert result["assessment"]["unsupervised_readiness"] == "low"
+
+
+def test_plan_names_the_rows_it_is_based_on(tmp_path):
+    frame = pd.DataFrame({"v": [1, 4, 5, 2, 7, 1, 3, 8, 2, 3], "y": [1, 1, 1, 0, 1, 0, 1, 0, 1, 1]})
+    path = tmp_path / "example.csv"
+    frame.to_csv(path, index=False)
+    large = noweda.read_eda(path, mode="large")
+
+    sampled = {"rows": 10, "sample_rows": 6, "sample_based": True}
+    for arguments in ({"target": "y"}, {"problem_type": "clustering"}, {}):
+        assert frame.ml_eda(plan=True, sample=6, **arguments)["scope"] == sampled
+        assert large.ml_eda(plan=True, sample=6, **arguments)["scope"] == sampled
+
+    assert frame.ml_eda(target="y", plan=True)["scope"] == {"rows": 10, "sample_based": False}
+    assert large.ml_eda(target="y", plan=True)["scope"] == {
+        "rows": 10, "sample_rows": 10, "sample_based": False,
+    }
+    assert frame.ml_eda(target="y", sample=6) is None
+    assert large.ml_eda(target="y", sample=6) is None
 
 
 def test_tiny_class_and_possible_target_leakage_are_reported():

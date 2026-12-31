@@ -194,6 +194,10 @@ want to filter findings, display them in a notebook, or export them to CSV.
 | `df.scores_table_eda()` | One `Value` column with score names as the index |
 | `df.insights_table_eda(full_line=True)` | One `Insight` column. Set `full_line=False` to shorten entries longer than 50 characters. |
 
+If the input has no columns, `schema_eda()` and `stats_table_eda()` return
+zero rows with the base columns listed above. An input with column names but
+no rows still produces one row per input column.
+
 Numeric summary fields include `mean`, `median`, `std`, `min`, `max`,
 `q25`, `q75`, `skewness`, and `kurtosis`. Text summaries can include
 `top_value` and `top_freq`. Fields depend on the available data and any

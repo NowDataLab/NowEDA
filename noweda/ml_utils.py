@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from noweda.dtypes import infinite_count, is_indicator, numeric_for_reductions
+from noweda.dtypes import format_rate, infinite_count, is_indicator, numeric_for_reductions
 
 
 def calculate_vif(df, numeric_cols=None):
@@ -115,6 +115,9 @@ def get_scaling_recommendation(col):
     if is_indicator(col_clean):
         return "optional"
     min_val, max_val = col_clean.min(), col_clean.max()
+    if col_clean.dtype.kind in ("i", "u"):
+        # The difference can exceed the column dtype even when both endpoints fit.
+        min_val, max_val = int(min_val), int(max_val)
     range_val = max_val - min_val
 
     # If range is very large or mean >> median, likely needs scaling
@@ -213,11 +216,11 @@ def assess_column_quality(col, role="unknown"):
 
     # Check for high missingness
     if missing_pct > 50:
-        issues.append(f"High missingness ({missing_pct:.0f}%)")
+        issues.append(f"High missingness ({format_rate(missing_pct / 100, digits=0)})")
     elif missing_pct > 20:
         issues.append(f"Moderate missingness ({missing_pct:.0f}%)")
     elif missing_pct > 0:
-        issues.append(f"Minor missingness ({missing_pct:.1f}%)")
+        issues.append(f"Minor missingness ({format_rate(missing_pct / 100)})")
 
     # Check for constant columns
     if col.nunique() <= 1:
@@ -250,12 +253,10 @@ def assess_column_quality(col, role="unknown"):
         Q1 = col_clean.quantile(0.25)
         Q3 = col_clean.quantile(0.75)
         IQR = Q3 - Q1
-        if IQR > 0:
-            outliers = col_clean[(col_clean < Q1 - 1.5*IQR) | (col_clean > Q3 + 1.5*IQR)]
-            if len(outliers) > 0:
-                outlier_pct = (len(outliers) / len(col_clean) * 100)
-                if outlier_pct > 10:
-                    issues.append(f"Outliers detected ({outlier_pct:.1f}%)")
+        outliers = (col_clean < Q1 - 1.5 * IQR) | (col_clean > Q3 + 1.5 * IQR)
+        outlier_pct = outliers.sum() / len(col_clean) * 100
+        if outlier_pct > 10:
+            issues.append(f"Outliers detected ({outlier_pct:.1f}%)")
 
     # Determine status
     if len(issues) == 0:

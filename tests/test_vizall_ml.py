@@ -236,6 +236,31 @@ def test_vizall_rejects_invalid_plot_budget(value):
         frame.eda.vizall(target="target", max_plots=value)
 
 
+@pytest.mark.parametrize("target", [[1] * 6, ["yes"] * 6, ["yes", None] * 3])
+def test_viz_eda_explains_a_target_with_one_class(target):
+    frame = pd.DataFrame({"x": [1, 4, 2, 1, 5, 3], "group": list("aabbab"), "y": target})
+
+    result = frame.viz_eda(target="y", problem_type="classification", max_plots=4)
+
+    assert result["target_summary"]["classes"] == 1
+    assert "Target class distribution" in result["plot_titles"]
+    rows = frame["y"].count()
+    assert len(result["model_signals"]) == 1
+    signal = result["model_signals"][0]
+    assert signal.startswith(f"All {rows} labeled rows have the same class: {target[0]}.")
+    assert "at least two classes" in signal
+    assert "stratified" not in " ".join(result["model_signals"] + result["observations"])
+
+
+def test_viz_eda_keeps_validation_advice_for_two_classes():
+    frame = pd.DataFrame({"x": range(40), "y": [0, 1] * 20})
+
+    signals = " ".join(frame.viz_eda(target="y", max_plots=1)["model_signals"])
+
+    assert "stratified validation" in signals
+    assert "same class" not in signals
+
+
 def test_vizall_rejects_missing_or_empty_target():
     frame = pd.DataFrame({"feature": [1, 2, 3], "target": [None, None, None]})
 
@@ -243,6 +268,16 @@ def test_vizall_rejects_missing_or_empty_target():
         frame.eda.vizall(target="missing")
     with pytest.raises(ValueError, match="has no observed values"):
         frame.eda.vizall(target="target")
+
+
+@pytest.mark.parametrize(("max_plots", "selected"), [(1, []), (2, ["x"])])
+def test_association_observation_does_not_claim_a_displayed_panel(max_plots, selected):
+    frame = pd.DataFrame({"x": [1, 4, 2, 1], "y": [0, 1, 0, 1]})
+    view = frame.viz_eda(target="y", max_plots=max_plots)
+    assert view["plots_generated"] == max_plots
+    assert view["selected_features"] == selected
+    assert "Strongest measured univariate association: x (0.41)." in view["observations"]
+    assert not any("displayed" in note for note in view["observations"])
 
 
 def test_vizall_sampling_scope_is_returned(capsys):
@@ -269,6 +304,28 @@ def test_vizall_preserves_the_notebook_plot_style(monkeypatch):
         with pytest.raises(RuntimeError, match="unable to create figure"):
             frame.viz_eda(target="fraud_flag", max_plots=1)
         assert plt.rcParams["axes.facecolor"] == caller_color
+
+
+@pytest.mark.parametrize("empty", [
+    [None, float("nan"), None], [np.inf, -np.inf, None], pd.array([None] * 3, dtype="Int64"),
+])
+def test_viz_eda_skips_histograms_without_finite_values(empty):
+    frame = pd.DataFrame({"empty": empty})
+    frame["empty"] = frame["empty"].astype("Int64" if hasattr(empty, "dtype") else float)
+
+    alone = frame.viz_eda()
+
+    assert alone["plot_titles"] == ["Missing values"]
+    assert alone["plots_generated"] == 1
+
+    frame["amount"] = [1.0, 2.0, 5.0]
+    both = frame.viz_eda()
+    histograms = both["figures"][both["plot_titles"].index("Selected numeric distributions")]
+    assert [axis.get_title() for axis in histograms.axes if axis.patches] == ["amount"]
+    assert both["plots_generated"] == sum(
+        sum(axis.get_label() != "<colorbar>" and axis.get_visible() for axis in figure.axes)
+        for figure in both["figures"]
+    )
 
 
 def test_vizall_can_override_integer_target_inference():
@@ -463,3 +520,22 @@ def test_bounded_classifier_diagnostics_keep_rare_observed_classes():
     model, = result["diagnostic_models"]
     assert model["model"] == "logistic_regression"
     assert model["rows"] == 2000
+
+
+@pytest.mark.parametrize(("frame", "title", "undefined"), [
+    ({"a": [1.0, 1.0, 1.0, 1.0], "b": [1.0, 3.0, 2.0, 1.0]}, "Correlation heatmap", 3),
+    ({"a": ["a"] * 4, "b": ["a", "b", "c", "c"]}, "Categorical association", 2),
+])
+def test_heatmaps_label_unavailable_values_in_a_readable_color(frame, title, undefined):
+    view = pd.DataFrame(frame).viz_eda()
+    axis = view["figures"][view["plot_titles"].index(title)].axes[0]
+    labels = {text.get_position(): text for text in axis.texts}
+    unavailable = [text for text in labels.values() if text.get_text() == "N/A"]
+    assert len(labels) == 4 and len(unavailable) == undefined
+    assert labels[(1, 0)] in unavailable and labels[(0, 1)] in unavailable
+    assert {text.get_text() for text in labels.values()} == {"N/A", "1.00"}
+    background = np.array(matplotlib.colors.to_rgb(axis.get_facecolor()))
+    for text in unavailable:
+        assert np.abs(np.array(matplotlib.colors.to_rgb(text.get_color())) - background).min() > 0.5
+    # The matrix keeps the undefined values.
+    assert np.ma.masked_invalid(axis.images[0].get_array()).mask.sum() == undefined

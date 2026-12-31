@@ -15,6 +15,16 @@ def _display(value, spec):
     return format(value, spec) if value is not None and isfinite(value) else "unavailable"
 
 
+def _display_change(old, new, style):
+    """Add digits only when two different values would otherwise read the same."""
+    for digits in range(1 if style == "%" else 6, 16):
+        spec = f".{digits}%" if style == "%" else f",.{digits}g"
+        texts = _display(old, spec), _display(new, spec)
+        if texts[0] != texts[1]:
+            break
+    return " → ".join(texts)
+
+
 def comparison_sections(before, after, left, right):
     """Build readable changes using existing reports and bounded category checks."""
     shared = [column for column in before.columns if column in after.columns]
@@ -65,7 +75,7 @@ def comparison_sections(before, after, left, right):
                 continue
             old, new = old_stats[key], new_stats[key]
             if _changed(old, new):
-                changes.append(f"{label} {_display(old, ',.6g')} → {_display(new, ',.6g')}")
+                changes.append(f"{label} {_display_change(old, new, 'g')}")
         if changes:
             numeric.append(f"{column}: {', '.join(changes)}")
 
@@ -83,7 +93,7 @@ def comparison_sections(before, after, left, right):
                 category = repr(value)
                 if len(category) > 44:
                     category = category[:41] + "..."
-                categorical.append(f"{column} ({category}): {old:.1%} → {new:.1%}")
+                categorical.append(f"{column} ({category}): {_display_change(old, new, '%')}")
 
     sections.extend((
         ("Numeric Summary Changes", numeric),
