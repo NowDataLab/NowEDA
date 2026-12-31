@@ -40,5 +40,6 @@ jobs:
           python-version: '3.11'
       - name: Check the PR against the base branch policy
         run: |
-          git show HEAD^1:scripts/check_pr_requirements.py > "$RUNNER_TEMP/check_pr_requirements.py"
-          python "$RUNNER_TEMP/check_pr_requirements.py"
+          # Use both the checker and its changelog helper from the trusted base.
+          git archive HEAD^1 scripts | tar -x -C "$RUNNER_TEMP"
+          python "$RUNNER_TEMP/scripts/check_pr_requirements.py"

@@ -104,6 +104,14 @@ def test_changelog_check_requires_a_new_unreleased_bullet():
     assert check(body, paths, updated) == []
 
 
+def test_package_change_with_a_separate_note_needs_added_status():
+    paths = ("noweda/io.py", "changelog.d/fix-csv.md")
+    body = BODY.replace("Status: Not needed", "Status: Added")
+    assert check_requirements(body, paths, BASE_CHANGELOG, BASE_CHANGELOG, added_notes=True) == []
+    assert check_requirements(BODY, paths, BASE_CHANGELOG, BASE_CHANGELOG, added_notes=True)
+    assert check(body, ("noweda/io.py",))
+
+
 def test_changelog_check_accepts_notes_under_the_new_package_version():
     paths = ("noweda/_version.py", "docs/changelog.md")
     changelog = BASE_CHANGELOG.replace("## Unreleased", "## [0.3.3]")
@@ -259,7 +267,8 @@ def test_bug_fix_cannot_pass_with_missing_or_unexplained_coverage(answer):
 ])
 def test_release_pr_checks_the_actual_version_file(tmp_path, monkeypatch, source, error):
     monkeypatch.chdir(tmp_path)
-    base_files = {"HEAD^1:docs/changelog.md": BASE_CHANGELOG, "HEAD^1:noweda/_version.py": '__version__ = "0.3.2"'}
+    base_files = {"HEAD^1:docs/changelog.md": BASE_CHANGELOG, "HEAD^1:noweda/_version.py": '__version__ = "0.3.2"',
+                  "changelog.d": ""}
     monkeypatch.setattr(pr_requirements.subprocess, "check_output", lambda args, **_: base_files[args[-1]])
     version = Path("noweda/_version.py")
     if source is not None:
@@ -324,11 +333,12 @@ def test_testing_can_explain_a_check_that_could_not_run():
 
 def test_contributing_example_passes_the_check():
     guide = (Path(__file__).resolve().parents[1] / "CONTRIBUTING.md").read_text(encoding="utf-8")
-    body = guide.split("```markdown\n", 1)[1].split("\n```", 1)[0]
-    paths = ("noweda/accessor.py", "docs/changelog.md", "docs/plugins/missing.md", "tests/test_dataframe_methods.py")
-    changelog = BASE_CHANGELOG.replace("- Existing note.", "- Existing note.\n- Show one decimal place in `missing_eda()` percentages.")
+    body = guide.split("```markdown\n## Change type", 1)[1].split("\n```", 1)[0]
+    body = "## Change type" + body
+    paths = ("noweda/accessor.py", "changelog.d/issue-99999.md", "docs/plugins/missing.md", "tests/test_dataframe_methods.py")
     assert "Fixes #99999" in body
-    assert check(body, paths, changelog) == []
+    assert paths[1] in body
+    assert check_requirements(body, paths, BASE_CHANGELOG, BASE_CHANGELOG, added_notes=True) == []
 
 
 def test_ai_use_requires_tools_model_and_scope():

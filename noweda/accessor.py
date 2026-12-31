@@ -37,6 +37,12 @@ def _analysis_sample(df, sample, method_name):
     return df.sample(n=sample, random_state=42)
 
 
+def _check_display_format(value):
+    """Reject a misspelled display format instead of silently using another unit."""
+    if not isinstance(value, str) or value not in ("number", "percentage"):
+        raise ValueError(f"format must be 'number' or 'percentage', got {value!r}")
+
+
 @pd.api.extensions.register_dataframe_accessor("noweda")
 @pd.api.extensions.register_dataframe_accessor("eda")
 class NowEDAAccessor:
@@ -196,7 +202,11 @@ class NowEDAAccessor:
             #        Column Missing_Data
             # 0         age            50
             # 1       salary          306
+
+        Raises:
+            ValueError: If format is not 'percentage' or 'number'.
         """
+        _check_display_format(format)
         if not self._df.columns.is_unique:
             raise ValueError("NowEDA requires unique column labels; rename duplicate columns before analysis.")
         rows = missing_counts(self._df).items()
@@ -290,7 +300,11 @@ class NowEDAAccessor:
             #      Column  Outliers
             # 0       age      0.6%
             # 1    salary      1.2%
+
+        Raises:
+            ValueError: If format is not 'number' or 'percentage'.
         """
+        _check_display_format(format)
         self._ensure_analyzed()
         outliers = self._report["results"].get("outliers", {})
         df_out = pd.DataFrame(list(outliers.items()), columns=["Column", "Outliers"])
