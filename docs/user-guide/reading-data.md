@@ -59,6 +59,39 @@ sample. If the source fits within the limit, the method uses all rows.
 Check the returned chart's `scope` or the report's `large_mode` metadata to
 see which rows the findings represent.
 
+### Check how the CSV reader interprets missing values
+
+A missing rate can change even when both modes read every row. For example,
+`NA` might be a region code rather than a missing value. Compare the previews
+before interpreting the report:
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from noweda import read_eda
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "regions.csv"
+    path.write_text("site,amount\nNA,1\nEU,2\nNA,3\n", encoding="utf-8")
+    for mode in ("small", "large"):
+        data = read_eda(str(path), mode=mode)
+        print(mode, data.head())
+        print(data.report_eda()["results"]["missing"]["site"])
+
+    codes = read_eda(str(path), mode="small", keep_default_na=False)
+    print(codes.head())
+```
+
+With pandas 2.2.3, small mode counted two of the three `site` values as
+missing. With DuckDB 1.5.5, large mode kept both `NA` strings and reported
+zero missing values. Reader versions and settings can affect these results.
+
+In small mode, `keep_default_na=False` disables **all** default pandas
+missing-value markers, including empty fields. Add `na_values=[""]` if
+empty fields should still count as missing. These pandas options do not
+apply to large mode.
+
 ### Process every row in batches
 
 `read_chunked_eda()` uses pandas to iterate over delimited text, including
