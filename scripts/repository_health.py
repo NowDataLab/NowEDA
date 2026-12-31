@@ -9,11 +9,24 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
+if __package__:
+    from .label_issue import health_issue_key
+else:
+    from label_issue import health_issue_key
+
 
 BOOTSTRAP_PACKAGES = {"pip", "setuptools", "wheel"}
 GITHUB_ADVISORY = re.compile(r"GHSA(?:-[a-z0-9]{4}){3}")
 ADVISORY_VALUE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.!+_-]*")
 FAILURE_CONCLUSIONS = {"failure", "timed_out"}
+RECOVERY_MESSAGES = {
+    "source-ci": "The main-branch test and build workflow passed.",
+    "macos-smoke": "The macOS wheel and notebook check passed.",
+    "python-compatibility": "The supported Python compatibility checks passed.",
+    "pypi-smoke": "The published package passed its install and export checks.",
+    "dependency-audit": "Both dependency audits completed successfully.",
+    "published-docs": "The published documentation and badge checks passed.",
+}
 CHECK_JOBS = {
     "macos-smoke": re.compile(r"Test and build main / macOS wheel and notebook smoke test"),
     "source-ci": re.compile(r"Test and build main / (?!Verify platform checks$).+"),
@@ -307,7 +320,73 @@ def issue_api_items(endpoint):
     return [item for page in pages for item in page]
 
 
-def update_advisory_issue(repository, issue, finding, evidence, path):
+def passed_checks(env, *, audits_complete):
+    """Require positive evidence for each check, including both dependency scans."""
+    passed = {
+        key for key, variable in (
+            ("source-ci", "CI_RESULT"), ("macos-smoke", "MACOS_RESULT"),
+            ("python-compatibility", "COMPATIBILITY_RESULT"), ("published-docs", "DOCS_RESULT"),
+        ) if env.get(variable) == "success"
+    }
+    # A later audit step can fail after a successful PyPI smoke test.
+    if env.get("PYPI_RESULT") in ("success", "failure") and env.get("SMOKE_RESULT") == "success":
+        passed.add("pypi-smoke")
+        if env["PYPI_RESULT"] == "success" and audits_complete:
+            passed.add("dependency-audit")
+    return passed
+
+
+def audit_output(raw):
+    """An absent output is different from an audit that explicitly returned []."""
+    if not raw:
+        return None
+    records = json.loads(raw)
+    if not isinstance(records, list):
+        raise ValueError("Expected a list of dependency advisories.")
+    return records
+
+
+def close_recovered_issues(repository, issues, passed, active, run_url, commit):
+    for issue in issues:
+        if issue.get("state") != "open" or "pull_request" in issue:
+            continue
+        key = health_issue_key(issue)
+        if not key or key in active:
+            continue
+        if key in passed:
+            message = RECOVERY_MESSAGES[key]
+        elif "dependency-audit" in passed and re.fullmatch(r"advisory:[a-z0-9][a-z0-9-]*", key):
+            package = key.split(":")[1]
+            message = f"Neither the Python 3.8 nor the Python 3.11 audit reported advisories for `{package}`."
+        else:
+            continue
+        comment = f"{message} [View the passing check]({run_url}) on `{commit}`."
+        subprocess.run(
+            ["gh", "issue", "close", str(issue["number"]), "--repo", repository,
+             "--reason", "completed", "--comment", comment],
+            check=True,
+        )
+
+
+def matching_issue(issues, finding):
+    # Older checks could have several closed reports. Reuse one thread even
+    # when its title was edited or a maintainer closed it manually.
+    tracked = max(
+        (issue for issue in issues if health_issue_key(issue) == finding.key),
+        key=lambda issue: (issue.get("state") == "open", issue["number"]),
+        default=None,
+    )
+    if tracked or finding.advisories:
+        return tracked
+    # Preserve deduplication for legacy open reports. A title alone never
+    # authorizes a comment or a state change.
+    return next((
+        issue for issue in issues if issue.get("state") != "closed"
+        and (issue["title"] == finding.title or finding.marker in (issue.get("body") or ""))
+    ), None)
+
+
+def advisory_update(repository, issue, finding):
     history = [issue.get("body") or ""]
     comments = issue_api_items(f"repos/{repository}/issues/{issue['number']}/comments?per_page=100")
     history.extend(
@@ -315,9 +394,29 @@ def update_advisory_issue(repository, issue, finding, evidence, path):
         if (comment.get("user") or {}).get("login") == "github-actions[bot]"
     )
     details = new_advisory_details(finding.advisories, "\n".join(history))
+    if not details and issue.get("state") != "closed":
+        return ""
     if not details:
+        details = "The audit found a previously reported advisory for this dependency again."
+    return f"### Audit update\n\nAudited {finding.details}.\n\n{details}"
+
+
+def update_issue(repository, issue, finding, evidence, path):
+    if finding.advisories:
+        details = advisory_update(repository, issue, finding)
+        if not details:
+            return
+    elif issue.get("state") == "closed":
+        details = f"### Check failed again\n\n{finding.details}"
+    else:
         return
-    update = f"### Audit update\n\nAudited {finding.details}.\n\n{details}\n\n{evidence}\n"
+    update = f"{details}\n\n{evidence}\n"
+    if issue.get("state") == "closed":
+        subprocess.run(
+            ["gh", "issue", "reopen", str(issue["number"]), "--repo", repository, "--comment", update],
+            check=True,
+        )
+        return
     path.write_text(update, encoding="utf-8")
     subprocess.run(
         ["gh", "issue", "comment", str(issue["number"]), "--repo", repository, "--body-file", str(path)],
@@ -325,13 +424,14 @@ def update_advisory_issue(repository, issue, finding, evidence, path):
     )
 
 
-def report_issues(findings, repository, run_url, commit):
-    if not findings:
-        print("No repository health issues to open.")
+def report_issues(findings, repository, run_url, commit, *, passed=()):
+    if not findings and not passed:
+        print("No repository health issues to update.")
         return
 
-    # Keep one dependency issue even if a maintainer has closed it.
-    state = "all" if any(finding.advisories for finding in findings) else "open"
+    # Only a current finding can reopen a closed report.
+    active = {finding.key: finding for finding in findings}
+    state = "all" if active else "open"
     issues = [
         issue for issue in issue_api_items(f"repos/{repository}/issues?state={state}&per_page=100")
         if "pull_request" not in issue
@@ -339,21 +439,10 @@ def report_issues(findings, repository, run_url, commit):
     evidence = f"Detected on commit `{commit}`. [View the workflow run]({run_url})."
     with TemporaryDirectory() as directory:
         path = Path(directory) / "issue.md"
-        for finding in findings:
-            if finding.advisories:
-                existing = next((
-                    issue for issue in issues
-                    if (issue.get("user") or {}).get("login") == "github-actions[bot]"
-                    and finding.marker in (issue.get("body") or "")
-                ), None)
-            else:
-                existing = next((
-                    issue for issue in issues if issue.get("state") != "closed"
-                    and (issue["title"] == finding.title or finding.marker in (issue.get("body") or ""))
-                ), None)
+        for finding in active.values():
+            existing = matching_issue(issues, finding)
             if existing is not None:
-                if finding.advisories:
-                    update_advisory_issue(repository, existing, finding, evidence, path)
+                update_issue(repository, existing, finding, evidence, path)
                 print(f"Already tracked: {finding.title}")
                 continue
             details = finding.details
@@ -365,7 +454,7 @@ def report_issues(findings, repository, run_url, commit):
                 )
             body = (
                 f"{finding.marker}\n\n{details}\n\n{evidence}\n\n"
-                "Close this issue after a later check confirms the fix.\n"
+                "The bot closes this issue when the check passes and reopens it if the problem returns.\n"
             )
             path.write_text(body, encoding="utf-8")
             subprocess.run(
@@ -373,7 +462,7 @@ def report_issues(findings, repository, run_url, commit):
                  "--title", finding.title, "--body-file", str(path)],
                 check=True,
             )
-            issues.append({"title": finding.title, "body": body})
+    close_recovered_issues(repository, issues, passed, active, run_url, commit)
 
 
 def main():
@@ -382,7 +471,7 @@ def main():
     audit = commands.add_parser("audit", help="Extract public advisories from pip-audit JSON")
     audit.add_argument("report", type=Path)
     audit.add_argument("status", type=int)
-    commands.add_parser("report", help="Open or update issues for findings in a GitHub Actions run")
+    commands.add_parser("report", help="Open, update or close issues for a GitHub Actions run")
     args = parser.parse_args()
     if args.command == "audit":
         report = json.loads(args.report.read_text(encoding="utf-8"))
@@ -393,15 +482,26 @@ def main():
     repository = env["GITHUB_REPOSITORY"]
     run_id, attempt = env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"]
     run_url = f"{env['GITHUB_SERVER_URL']}/{repository}/actions/runs/{run_id}"
+    if attempt != "1":
+        # Replaying an old run must not undo the results of a more recent check.
+        latest = subprocess.check_output([
+            "gh", "api", f"repos/{repository}/actions/workflows/repository-health.yml/runs?branch=main&per_page=1",
+            "--jq", ".workflow_runs[0].id",
+        ], text=True).strip()
+        if latest != run_id:
+            print("A more recent repository health run exists. Leaving issues unchanged.")
+            return
+    advisories = audit_output(env.get("ADVISORIES"))
+    legacy = audit_output(env.get("LEGACY_ADVISORIES"))
     findings = findings_for_run(
         env.get("CI_RESULT"), env.get("PYPI_RESULT"), env.get("SMOKE_RESULT"), env.get("DOCS_RESULT"),
-        json.loads(env.get("ADVISORIES") or "[]"),
-        legacy_advisories=json.loads(env.get("LEGACY_ADVISORIES") or "[]"),
+        advisories or [], legacy_advisories=legacy or [],
         compatibility_result=env.get("COMPATIBILITY_RESULT"),
         audited_noweda_version=env.get("AUDITED_NOWEDA_VERSION"),
     )
     findings = add_run_evidence(findings, repository, run_id, attempt, run_url)
-    report_issues(findings, repository, f"{run_url}/attempts/{attempt}", env["GITHUB_SHA"])
+    passed = passed_checks(env, audits_complete=advisories is not None and legacy is not None)
+    report_issues(findings, repository, f"{run_url}/attempts/{attempt}", env["GITHUB_SHA"], passed=passed)
 
 
 if __name__ == "__main__":
