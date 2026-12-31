@@ -131,7 +131,7 @@ from noweda.plugins.correlation import CorrelationPlugin
 
 df = pd.DataFrame({
     "x": [1, 2, 3, 4, 5],
-    "y": [2, 4, 5, 4, 5],   # moderate positive correlation with x
+    "y": [2, 4, 5, 4, 5],   # strong positive correlation with x
     "z": [5, 4, 3, 2, 1],   # perfect negative correlation with x
     "label": ["a", "b", "c", "d", "e"]   # ignored (not numeric)
 })
@@ -140,5 +140,5 @@ plugin = CorrelationPlugin()
 result = plugin.run(df)
 
 print(result["x"]["z"])   # -1.0
-print(result["x"]["y"])   # ~0.87
+print(result["x"]["y"])   # ~0.77
 ```

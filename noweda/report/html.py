@@ -287,6 +287,29 @@ def _missing_table(missing):
     return _details("missing", "Missing Values", table)
 
 
+def _range_label(value):
+    return f"{value:,}" if isinstance(value, int) else f"{value:,.5g}"
+
+
+def _range_plot(minimum, maximum, quartiles):
+    scale = max(abs(minimum), abs(maximum))
+    span = maximum / scale - minimum / scale
+    # Quartiles are floats. Show just the exact bounds when a plot would
+    # collapse the range or put a rounded quartile outside it.
+    if not span or float(minimum) == float(maximum) or any(
+        q < minimum or q > maximum for q in quartiles
+    ):
+        return ""
+    start, middle, end = (
+        100 * (value / scale - minimum / scale) / span for value in quartiles
+    )
+    return (
+        '<span class="range-plot" aria-hidden="true"><span class="range-line"></span>'
+        f'<span class="quartile" style="left:{start:.2f}%;width:{end-start:.2f}%"></span>'
+        f'<span class="median" style="left:{middle:.2f}%"></span></span>'
+    )
+
+
 def _numeric_table(results):
     """Draw compact distributions using summary statistics already in the report."""
     schema = results.get("schema", {})
@@ -300,19 +323,12 @@ def _numeric_table(results):
             continue
         minimum, first_quartile, median, third_quartile, maximum = values
         if minimum == maximum:
-            chart = f"<span>Constant value {median:,.5g}</span>"
+            chart = f"<span>Constant value {_range_label(minimum)}</span>"
         else:
-            scale = max(abs(minimum), abs(maximum))
-            span = maximum / scale - minimum / scale
-            start, middle, end = (
-                100 * (value / scale - minimum / scale) / span for value in values[1:4]
-            )
-            chart = (
-                '<span class="range-plot" aria-hidden="true"><span class="range-line"></span>'
-                f'<span class="quartile" style="left:{start:.2f}%;width:{end-start:.2f}%"></span>'
-                f'<span class="median" style="left:{middle:.2f}%"></span></span>'
-                f'<span class="range-labels"><span>Min {minimum:,.5g}</span>'
-                f'<span>Max {maximum:,.5g}</span></span>'
+            chart = _range_plot(minimum, maximum, values[1:4])
+            chart += (
+                f'<span class="range-labels"><span>Min {_range_label(minimum)}</span>'
+                f'<span>Max {_range_label(maximum)}</span></span>'
             )
         rows.append(
             f'<tr><td>{_escape(column)}</td><td class="number">{_escape(stats.get("count", "—"))}</td>'

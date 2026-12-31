@@ -46,8 +46,13 @@ def test_docs_themes(page, sandbox_url, mode, width):
     schemes = {"light": "default", "dark": "slate"}
     expect(body).to_have_attribute("data-md-color-scheme", schemes[mode])
     check_colors(page, ".ndl-actions .md-button")
-    boxes = [a.bounding_box() for a in page.locator(".ndl-actions .md-button").all()]
+    # A web font can reflow the buttons between separate browser calls.
+    boxes = page.locator(".ndl-actions .md-button").evaluate_all("""async buttons => {
+        await document.fonts.ready;
+        return buttons.map(button => button.getBoundingClientRect().toJSON());
+    }""")
     assert len(boxes) == 3
+    assert all(box["width"] > 0 and box["height"] > 0 for box in boxes)
     for first, second in zip(boxes, boxes[1:]):
         assert (second["x"] > first["x"] + first["width"]
                 or second["y"] > first["y"] + first["height"])

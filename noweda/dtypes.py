@@ -1,4 +1,5 @@
 """Shared column predicates for pandas 1.x, 2.x and 3.x."""
+import numpy as np
 import pandas as pd
 from pandas.api.types import is_object_dtype, is_string_dtype
 
@@ -11,6 +12,18 @@ def numeric_for_reductions(series):
         return pd.Series(series.to_numpy(dtype=float, na_value=float("nan")),
                          name=series.name, index=series.index)
     return series
+
+
+def infinite_count(series):
+    """Count infinite observations separately from missing values and undefined statistics."""
+    if series.dtype.kind != "f":
+        return 0
+    values = numeric_for_reductions(series)
+    # pandas 1.3 can turn <NA> into True when applying isinf to nullable floats.
+    # Ordinary NumPy floats already handle NaN correctly without a copy.
+    if isinstance(values.dtype, pd.api.extensions.ExtensionDtype):
+        values = values.dropna()
+    return int(np.isinf(values).sum())
 
 
 def is_textual(series):
