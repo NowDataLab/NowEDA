@@ -1180,9 +1180,12 @@ def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
         plt.show()
         register(fig, 1, "Correlation heatmap", corr_columns)
 
-    if numeric and budget.remaining:
-        count = budget.take(min(3 if target is None else 2, len(numeric)))
-        columns_to_plot = numeric[:count]
+    # A column without finite values has nothing to draw. It stays in the missing-values chart.
+    measured = [column for column in numeric
+                if np.isfinite(df[column].dropna().to_numpy(dtype=float)).any()]
+    if measured and budget.remaining:
+        count = budget.take(min(3 if target is None else 2, len(measured)))
+        columns_to_plot = measured[:count]
         fig, axes, grid_columns, grid_rows = _grid(plt, count)
         for index, column in enumerate(columns_to_plot):
             ax = axes[index // grid_columns][index % grid_columns]

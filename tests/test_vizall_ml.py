@@ -281,6 +281,28 @@ def test_vizall_preserves_the_notebook_plot_style(monkeypatch):
         assert plt.rcParams["axes.facecolor"] == caller_color
 
 
+@pytest.mark.parametrize("empty", [
+    [None, float("nan"), None], [np.inf, -np.inf, None], pd.array([None] * 3, dtype="Int64"),
+])
+def test_viz_eda_skips_histograms_without_finite_values(empty):
+    frame = pd.DataFrame({"empty": empty})
+    frame["empty"] = frame["empty"].astype("Int64" if hasattr(empty, "dtype") else float)
+
+    alone = frame.viz_eda()
+
+    assert alone["plot_titles"] == ["Missing values"]
+    assert alone["plots_generated"] == 1
+
+    frame["amount"] = [1.0, 2.0, 5.0]
+    both = frame.viz_eda()
+    histograms = both["figures"][both["plot_titles"].index("Selected numeric distributions")]
+    assert [axis.get_title() for axis in histograms.axes if axis.patches] == ["amount"]
+    assert both["plots_generated"] == sum(
+        sum(axis.get_label() != "<colorbar>" and axis.get_visible() for axis in figure.axes)
+        for figure in both["figures"]
+    )
+
+
 def test_vizall_can_override_integer_target_inference():
     frame = _classification_frame(rows=100)
 

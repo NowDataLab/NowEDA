@@ -1,0 +1,1 @@
+- Skip histograms for columns without finite values in `viz_eda()`.
