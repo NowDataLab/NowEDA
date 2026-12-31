@@ -9,6 +9,7 @@ def diff(path, modes="100644 100644", status="M"):
 
 def test_portable_files_can_wait_for_nightly_checks():
     changes = diff("docs/retired.md", "100644 000000", "D")
+    changes += diff("changelog.d/issue-123.md", "000000 100644", "A")
     changes += diff("docs/assets/report preview.PNG", "000000 100644", "A")
     changes += "".join(diff(path) for path in [
         "README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "docs/user-guide/reports.md",
