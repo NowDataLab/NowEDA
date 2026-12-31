@@ -8,7 +8,8 @@ that exercises the normal entry point when the existing tests miss the bug.
 For a new feature or behavior change, update the relevant example and docs.
 
 Maintainers handle version bumps in separate release PRs and publish to PyPI.
-PR CI checks that version changes come from the release maintainer.
+PR CI checks that the release maintainer increased the version and that the
+PR description matches the version in `noweda/_version.py`.
 
 ## Your first pull request
 
@@ -16,11 +17,15 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md), then use the
 [Quick Start](https://nowdatalab.github.io/NowEDA/quickstart/) to try the
 package. Open a focused PR against `main` and complete the PR template.
 
-Until your first PR merges, the daily Repository Health workflow welcomes you
-once on your earliest open PR targeting `main`, including drafts. If you close
-that PR without merging it, a new PR can receive its own welcome. The comment
-links to this guide, the Code of Conduct, the PR checklist, and the Quick Start.
-Reply with a short introduction if you’d like.
+Until your first PR is merged, the bot welcomes you once on each PR you
+open against `main`, including drafts. It checks when GitHub requests CI.
+The daily Repository Health check catches missed welcomes.
+
+The comment links to this guide, the Code of Conduct, the PR checklist, and the
+Quick Start. Reply with a short introduction if you’d like.
+
+⭐ **Enjoying NowEDA?** Consider starring [the repository on GitHub](https://github.com/NowDataLab/NowEDA)
+to help others discover it.
 
 ## Before requesting review
 
@@ -59,6 +64,16 @@ Reply with a short introduction if you’d like.
 | Maintenance | **Affected workflow** identifying the job, dependency, build, or internal process and what changes. |
 | Release | **Release version** and **Release highlights**. Use the version from `noweda/_version.py` when bumping the package. |
 
+For a **Bug fix**, add or update a test in `tests/test_*.py` or
+`browser_tests/test_*.py`. Reproduce the failure before the fix, rerun
+the test afterward, and report what happened under **Results**.
+
+If an existing test already covers the bug, include **### Regression coverage**
+under **Testing** instead. Start with the existing test file path and explain
+what it verifies. For example, “`tests/test_data_consistency.py` checks that
+numeric CSV headers stay out of the row count and mean.” CI checks the path
+and explanation. Reviewers check whether the test actually covers the bug.
+
 Use `Fixes #123` when merging the PR should close the issue. Use `Related to #123`
 for context or partial work, `Builds on PR #123` for related changes, and
 `Depends on PR #123` when another PR must merge first. Use a closing keyword for
@@ -81,16 +96,30 @@ reviews and merges each update.
 
 ## Automatic labels
 
-New issues get `needs-triage`. The bug report form adds `bug`, and its
-area dropdown can add a label such as `area: io` or `area: charts`.
-The [Label issues and pull requests workflow](.github/workflows/label-issues-and-pull-requests.yml)
-checks open PRs twice an hour against [the changed-file rules](.github/pr-labels.json).
-It also labels open repository health issues during that refresh. Dependency
-advisories get `dependencies` and `security`, docs failures get
-`documentation`, and other health failures get `ci`.
-If a person removes a label from an issue or PR, the bot leaves that label off
-future automatic updates for that item. Maintainers can run **Actions → Label
-issues and pull requests → Run workflow** on `main` for an immediate refresh.
+Looking for a first contribution? Start with the
+[open beginner issues](https://github.com/NowDataLab/NowEDA/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
+Check for an assignee or an existing PR before you start.
+
+- New reports get `needs-triage` while a maintainer reviews them. Marking
+  one `good first issue` clears triage and adds `help wanted`.
+- Link your PR with `Fixes #123` or the Development sidebar. While a linked
+  NowEDA PR is open, even as a draft, the bot hides both availability labels.
+  A mention such as `Related to #123` leaves the issue available.
+- If the last linked PR closes without a merge and the issue stays open,
+  the bot restores the labels it hid. If a maintainer adds `needs-triage`
+  while the labels are hidden, the bot waits for triage to end or for a new
+  `good first issue` approval. Labels a person removed stay off until someone
+  adds them back. Other labels stay in place.
+
+The [label workflow](.github/workflows/label-issues-and-pull-requests.yml)
+responds to issue and PR activity. It also checks open items twice an hour
+to catch missed events and links added later. Maintainers can refresh them
+anytime from **Actions → Label issues and pull requests → Run workflow** on `main`.
+
+Bug reports get an area from the form, such as `area: charts`. PRs use
+[changed-file rules](.github/pr-labels.json). Repository health advisories
+get `dependencies` and `security`, docs failures get `documentation`, and
+other health failures get `ci`.
 
 ## Example PR description
 
@@ -136,11 +165,11 @@ Notebook users get a more precise view of missing data. Scripts that read the pe
 
 ### Checks
 
-Ran `python -m pytest tests/test_dataframe_methods.py -k missing`. Checked the sample CSV in a notebook with both percentage and count output.
+Added a test in `tests/test_dataframe_methods.py` for one missing email in three rows. Ran `python -m pytest tests/test_dataframe_methods.py -k missing` before and after the fix. Checked the sample CSV in a notebook with both percentage and count output.
 
 ### Results
 
-The tests passed. The table showed `33.3%` for the blank email and `0.0%` for a complete column. With `format="number"`, the email count was `1`.
+The new test failed on `33%` before the fix and passed afterward. The table showed `33.3%` for the blank email and `0.0%` for a complete column. With `format="number"`, the email count was `1`.
 
 ## Documentation
 
@@ -178,10 +207,16 @@ python scripts/check_all.py
 The command refreshes the badges, runs Ruff and the Python suite with coverage, builds the docs in
 strict mode, and checks the demo in Chromium, Firefox, and WebKit. It also
 checks the PyPI README, builds and validates the distributions, and runs the
-CLI, notebook, and tutorial checks against the built wheel. Browser binaries
+CLI, notebook, and tutorial checks against the built wheel. The docs check
+runs the installation example, six plugin examples and the CSV tutorial,
+then compares their results with the published examples. Browser binaries
 download on first use. On Linux, run `python -m playwright install --with-deps`
 if system libraries are missing. Failed browser checks retain screenshots and
 traces under `build/browser-check-results/`.
+
+CI starts automatically for most fork contributions. GitHub may ask a maintainer
+to approve the run when someone is new to both GitHub and NowEDA. You can
+leave the PR open while you wait.
 
 Two required checks protect `main`.
 
@@ -192,6 +227,14 @@ Two required checks protect `main`.
   or changes its base branch. A new code run cancels the previous code run
   for that PR. Checks cover Ruff, the Linux test matrix, dependency review,
   documentation, browser tests, packaging, and the installed wheel on Windows.
+  Each build checks both archives against the package version and validates
+  the README in each one without contacting PyPI.
+
+Editing only the title or description reruns **PR requirements**. **PR CI**
+waits for any active tests and checks the previous result for the same PR,
+commit and target branch revision. If it can verify a pass, **Code checks**
+is skipped and the **PR CI** summary links to that run. Otherwise the full
+suite runs again. If a job fails, open that run and retry the failed job.
 
 The Windows and macOS jobs run the CLI, beginner playground and full tutorial
 against the same built wheel. The Windows installation measurement stays
@@ -205,7 +248,9 @@ PRs, manual workflow runs, and new-release checks use the GitHub-hosted
 on `macos-26`.
 
 The browser demo runs in Chromium, Firefox, and WebKit on code runs,
-releases, and nightly checks. One Linux job
+releases, and nightly checks. Each browser job has 20 minutes. If browser
+installation fails or takes longer than seven minutes, CI retries setup
+once. Test failures still fail the check. One Linux job
 publishes the Python coverage report in its Actions summary and saves it as an
 artifact. Codecov uses that same report for an informational check on changed
 lines in contributor PRs. Pushes to `main` supply the coverage baseline. The
@@ -220,13 +265,24 @@ test HTML and JSON exports. It audits the same release on Python 3.11 and
 3.8 and groups the advisory matches from both installs by dependency.
 Each night at 07:23 UTC it also builds `main`, tests the wheel on
 Linux, Windows, and macOS, and checks the installed quick starts and tutorial
-on Python 3.9, 3.10, and 3.12. A macOS failure gets its own issue when GitHub
-makes job details available.
+on Python 3.9, 3.10, and 3.12. Python 3.10 also checks pandas 1.5 with NumPy
+1.x. Python 3.12 reads real HDF5 and SPSS fixtures and measures a large-mode
+report on one million synthetic rows. The job summary shows elapsed time
+and peak memory growth. The check flags runs over 45 seconds or 256 MiB
+of additional peak memory. These measurements run outside PR checks.
+A macOS failure gets its own issue when GitHub makes job details available.
+
+To repeat the large-file check on Linux or macOS, run
+`python -m scripts.check_large_data` from the repo root. To run all optional
+reader tests locally, install `python -m pip install -e ".[test,hdf,spss]"`
+and run `python -m pytest tests/test_optional_readers.py -q`.
 
 Manual documentation and package runs validate any selected branch.
 Only `main` can deploy the docs or publish a package. When PyPI already
 lists both expected distribution filenames, the release workflow skips
 Windows, macOS and upload. A new release must pass all three platform checks.
+Before upload, CI installs the wheel and source archive in separate clean
+environments, runs `pip check`, and verifies that both import the intended version.
 
 The release build pins the PyPI README's images and repository downloads to
 the exact commit being built. CI checks that those files exist in that commit

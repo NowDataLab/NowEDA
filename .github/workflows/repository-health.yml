@@ -45,6 +45,27 @@ jobs:
         env:
           MPLBACKEND: Agg
         run: python "$GITHUB_WORKSPACE/scripts/check_quickstart.py"
+      - name: Check readers and analysis with pandas 1.5 and NumPy 1.x
+        if: matrix.python == '3.10'
+        env:
+          MPLBACKEND: Agg
+        run: |
+          python -m pip install ".[test]" "pandas>=1.5,<2" "numpy<2"
+          python -m pip check
+          python -m pytest -q tests/test_data_consistency.py tests/test_method_consistency.py
+      - name: Test optional HDF5 and SPSS readers
+        if: matrix.python == '3.12'
+        run: |
+          python -m pip install ".[test,hdf,spss]"
+          python -m pip check
+          python -c "import tables, pyreadstat"
+          python -m pytest -q tests/test_optional_readers.py
+      - name: Measure large-mode time and peak memory on a million rows
+        if: matrix.python == '3.12'
+        working-directory: ${{ runner.temp }}
+        env:
+          MPLBACKEND: Agg
+        run: python "$GITHUB_WORKSPACE/scripts/check_large_data.py"
 
   welcome:
     name: Welcome first-time contributors

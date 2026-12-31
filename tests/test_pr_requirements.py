@@ -195,13 +195,86 @@ The CLI prints the filename and parse location, then exits with status 2.
 @pytest.mark.parametrize("related", ["Fixes #47", "Related to #47", "No existing issue"])
 def test_bug_fixes_with_and_without_a_filed_issue(related):
     body = with_change_details("Bug fix", BUG_DETAILS).replace("No existing issue", related)
-    assert check(body) == []
+    assert check(body, paths=("tests/test_input_formats.py",)) == []
 
 
 @pytest.mark.parametrize("missing", ["Reproduction", "Before", "Expected behavior"])
 def test_bug_fix_requires_all_three_answers(missing):
     body = with_change_details("Bug fix", BUG_DETAILS.replace(f"### {missing}\n", "#### Other notes\n"))
-    assert check(body) == [f"Add a '### {missing}' answer under Change details for a bug fix PR."]
+    assert check(body, paths=("tests/test_input_formats.py",)) == [
+        f"Add a '### {missing}' answer under Change details for a bug fix PR."
+    ]
+
+
+@pytest.mark.parametrize("test_path", ["tests/test_input_formats.py", "browser_tests/test_sandbox.py"])
+def test_bug_fix_accepts_changed_tests_or_explained_existing_coverage(test_path):
+    body = with_change_details("Bug fix", BUG_DETAILS)
+    assert check(body, paths=(test_path,)) == []
+    explanation = f"### Regression coverage\n\n`{test_path}` checks that the error identifies the input file."
+    assert check(body.replace("### Results", explanation + "\n\n### Results")) == []
+
+
+@pytest.mark.parametrize(("source", "accepted"), [
+    ("", False),
+    ("import pandas", False),
+    ("def test_mean():\n    # Just a comment\n    assert mean == 0", False),
+    ('def test_mean():\n    """New docstring."""\n    assert mean == 0', False),
+    ("def test_mean():\n    assert mean == 25", True),
+    ("@pytest.mark.parametrize('mean', [0])\ndef test_mean(mean):\n    assert mean == 0", True),
+    ("def test_new():\n    assert result == 25", True),
+])
+def test_only_changed_test_code_counts_as_regression_coverage(tmp_path, monkeypatch, source, accepted):
+    monkeypatch.chdir(tmp_path)
+    path = Path("tests/test_input_formats.py")
+    path.parent.mkdir()
+    path.write_text(source, encoding="utf-8")
+    previous = pr_requirements.subprocess.CompletedProcess([], 0, stdout="def test_mean():\n    assert mean == 0")
+    monkeypatch.setattr(pr_requirements.subprocess, "run", lambda *args, **kwargs: previous)
+    assert pr_requirements.has_regression_coverage({}, [path.as_posix()], "HEAD^1") is accepted
+
+
+@pytest.mark.parametrize("answer", [
+    "", "Ran the full suite", "tests/test_missing_file.py checks invalid XML",
+    "tests/test_input_formats.py", "`tests/test_input_formats.py::test_xml`", "tests/test_input_formats.py - TBD",
+    "tests/test_input_formats.pyx checks XML", "other/tests/test_input_formats.py checks XML",
+    "tests/test_input_formats.py.bak checks XML", "tests/test_input_formats.py:27",
+    "`tests/test_input_formats.py::test_xml[invalid xml]`",
+])
+def test_bug_fix_cannot_pass_with_missing_or_unexplained_coverage(answer):
+    body = with_change_details("Bug fix", BUG_DETAILS)
+    body = body.replace("### Results", f"### Regression coverage\n\n{answer}\n\n### Results")
+    errors = check(body, paths=("tests/__init__.py", "tests/test_deleted_file.py", "docs/faq.md"))
+    assert len(errors) == 1 and "regression test" in errors[0]
+
+
+@pytest.mark.parametrize(("source", "error"), [
+    ('__version__ = "0.3.3"  # current version\n', None),
+    ('__version__ = "0.3.4"  # release\n', "enter 0.3.4"),
+    ('__version__ = "0.3.1"', "must increase"),
+    ('__version__ = "0.3.2"', "must increase"),
+    ('__version__ = "0.3.3"\n__version__ = "0.3.4"', "one literal"),
+    ('__version__ = get_version()', "one literal"),
+    ('__version__ = "0.3.x"', "one literal"),
+    (None, "one literal"),
+])
+def test_release_pr_checks_the_actual_version_file(tmp_path, monkeypatch, source, error):
+    monkeypatch.chdir(tmp_path)
+    base_files = {"HEAD^1:docs/changelog.md": BASE_CHANGELOG, "HEAD^1:noweda/_version.py": '__version__ = "0.3.2"'}
+    monkeypatch.setattr(pr_requirements.subprocess, "check_output", lambda args, **_: base_files[args[-1]])
+    version = Path("noweda/_version.py")
+    if source is not None:
+        version.parent.mkdir()
+        version.write_text(source, encoding="utf-8")
+    changelog = Path("docs/changelog.md")
+    changelog.parent.mkdir()
+    changelog.write_text(BASE_CHANGELOG.replace("## Unreleased", "## [0.3.3]"), encoding="utf-8")
+    errors = pr_requirements.check_contributor_pr(
+        {"body": RELEASE_BODY}, "HEAD^1", ["noweda/_version.py", "docs/changelog.md"],
+    )
+    if error is None:
+        assert errors == []
+    else:
+        assert any(error in message for message in errors)
 
 
 def test_feature_example_can_contain_markdown_headings():

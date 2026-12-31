@@ -36,6 +36,56 @@ def test_compare_explains_changes_without_revealing_contact_values(capsys):
     assert "private@example.com" not in output
 
 
+@pytest.mark.parametrize("dtype, low", [
+    ("int64", 2**53),
+    ("Int64", -(2**53) - 1),
+    ("uint64", 2**64 - 2),
+])
+def test_integer_range_survives_report_and_exports(dtype, low, tmp_path):
+    import json
+    from noweda.report.json import generate_json_report
+
+    frame = pd.DataFrame({"amount": pd.Series([low, low + 1], dtype=dtype)})
+    report = frame.report_eda()
+    path = tmp_path / "range.json"
+    generate_json_report(report, path)
+    for result in (report, json.loads(path.read_text())):
+        stats = result["results"]["stats"]["amount"]
+        assert (stats["min"], stats["max"]) == (low, low + 1)
+        assert stats["max"] - stats["min"] == 1
+
+    page = tmp_path / "range.html"
+    generate_html_report(report, page)
+    html = page.read_text()
+    assert "Constant value" not in html
+    assert f"Min {low:,}" in html
+    assert f"Max {low + 1:,}" in html
+    assert 'class="range-plot"' not in html
+
+
+def test_large_integer_endpoints_in_printed_statistics(capsys):
+    frame = pd.DataFrame({"amount": [2**53, 2**53 + 1]})
+    frame.stats_eda()
+    stats = capsys.readouterr().out.split("Descriptive Statistics")[1].split("Insights")[0]
+    frame.profile_column_eda("amount")
+    profile = capsys.readouterr().out
+    for text in (stats, profile):
+        assert str(2**53) in text and str(2**53 + 1) in text
+
+
+def test_constant_and_missing_integer_ranges(tmp_path):
+    value = 2**53 + 1
+    frame = pd.DataFrame({
+        "constant": pd.Series([value, value, None], dtype="Int64"),
+        "empty": pd.Series([None] * 3, dtype="Int64"),
+    })
+    report = frame.report_eda()
+    assert pd.isna(report["results"]["stats"]["empty"]["min"])
+    path = tmp_path / "constant.html"
+    generate_html_report(report, path)
+    assert f"Constant value {value:,}" in path.read_text()
+
+
 def test_html_shows_priority_findings_dimensions_and_aggregate_distributions(tmp_path):
     df = pd.DataFrame({
         "amount <USD>": [1.0, 2.0, 3.0, None],
@@ -289,6 +339,45 @@ def test_printed_nullable_report(capsys):
     assert "Feature Review" in output
     assert "Rare Categories" in output
     assert "Missing Data Strategy" in output
+
+
+@pytest.mark.parametrize("values, dtype, count, missing", [
+    ([0., np.inf, 2., -np.inf], "float64", 2, 0),
+    ([1., np.inf, None], "Float64", 1, 1),
+    ([-np.inf, 2.], "float64", 1, 0),
+])
+def test_infinities_are_flagged_separately_from_nulls(values, dtype, count, missing, capsys, tmp_path):
+    frame = pd.DataFrame({"amount": pd.Series(values, dtype=dtype)})
+    before = frame.copy(deep=True)
+    frame.stats_eda()
+    review = capsys.readouterr().out.split("Column Quality Summary")[1].split("Temporal Data Analysis")[0]
+    assert "amount" in review and "Good" not in review
+    assert f"{count} infinite value" in review
+    report = frame.report_eda()
+    assert report["results"]["stats"]["amount"]["infinite"] == count
+    assert report["results"]["stats"]["amount"]["missing"] == missing
+    assert report["results"]["missing"]["amount"] == pytest.approx(missing / len(frame))
+    assert any("amount" in msg and f"{count} infinite value" in msg for msg in frame.insights_eda())
+    assert all("looks clean" not in msg for msg in frame.insights_eda())
+    path = tmp_path / "review.html"
+    generate_html_report(report, path)
+    page = lxml_html.parse(str(path))
+    assert f"{count} infinite value" in page.xpath("string(//*[@id='findings'])")
+    pd.testing.assert_frame_equal(frame, before)
+
+
+@pytest.mark.parametrize("dtype", ["float64", "Float32", "Float64"])
+def test_undefined_skew_and_nulls_do_not_trigger_infinity_warnings(dtype, capsys):
+    frame = pd.DataFrame({
+        "finite": [1., 2.],
+        "nullable": pd.Series([None, 4.], dtype=dtype),
+    })
+    frame.stats_eda()
+    output = capsys.readouterr().out
+    assert "infinite value" not in output
+    assert "Good" in output.split("Column Quality Summary")[1].split("nullable")[0]
+    assert all("infinite value" not in msg for msg in frame.insights_eda())
+    assert "infinite" not in frame.report_eda()["results"]["stats"]["nullable"]
 
 
 def test_statsall_lists_every_scaling_recommendation(capsys):

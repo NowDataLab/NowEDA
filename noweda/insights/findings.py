@@ -41,6 +41,14 @@ def _strong_correlation_pairs(correlation, schema, df=None):
             yield left, right, value
 
 
+def _infinity_warnings(results):
+    for column, stats in results.get("stats", {}).items():
+        count = stats.get("infinite", 0)
+        if count:
+            noun = "value" if count == 1 else "values"
+            yield f"'{column}' has {count:,} infinite {noun}. Check the source before using its statistics."
+
+
 def findings_to_review(results, rows=None):
     """Summarize the first checks to make using the existing plugin results."""
     findings = []
@@ -57,6 +65,8 @@ def findings_to_review(results, rows=None):
             f"'{column}' has {count:,} possible {kind.replace('_', ' ')} matches. "
             f"Review the {len(pii):,} flagged column(s) before sharing."
         )
+
+    findings.extend(_infinity_warnings(results))
 
     duplicates = results.get("duplicates", {})
     duplicate_rows = duplicates.get("duplicate_rows", 0)

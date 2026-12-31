@@ -196,6 +196,29 @@ def test_vizall_adds_exploratory_kmeans_projection_without_target():
     assert 2 <= diagnostic["best_k"] <= 6
 
 
+def test_viz_eda_skips_kmeans_candidate_with_missing_sample_cluster():
+    pytest.importorskip("sklearn")
+    frame = pd.DataFrame({
+        "a": np.r_[np.arange(2000.) % 13, 1e6],
+        "b": np.arange(2001.) % 17,
+    })
+
+    result = frame.viz_eda()
+
+    diagnostic = next(
+        item for item in result["diagnostic_models"]
+        if item["model"] == "kmeans_pca_preview"
+    )
+    scores = diagnostic["scores_by_k"]
+    assert scores
+    assert 2 not in scores
+    assert all(np.isfinite(score) for score in scores.values())
+    assert diagnostic["best_k"] in scores
+    assert diagnostic["validation_score"] == max(scores.values())
+    assert "PCA and K-Means cluster diagnostic" in result["plot_titles"]
+    assert len(result["plot_titles"]) > 1
+
+
 def test_vizall_plot_budget_counts_panels_not_only_figures():
     frame = _classification_frame()
 

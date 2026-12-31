@@ -7,6 +7,7 @@ import pandas as pd
 
 from noweda.dtypes import is_textual
 from noweda.ml_recommendations import _profile
+from noweda.plugins import CorrelationPlugin, MissingDataPlugin, OutlierPlugin, SchemaPlugin, StatsPlugin
 
 
 PROBLEM_TYPES = (
@@ -873,6 +874,19 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
     if target is not None:
         from noweda.visualization import _pairwise_target_signals, build_visual_diagnostics
 
+        positions = [_column_position(df, column, "Feature")
+                     for column in selected_features + [target]]
+        model_data = df.iloc[:, positions]
+        if target_summary["missing"]:
+            # Keep coverage and privacy checks from the original report, but
+            # profile only the rows available for supervised learning.
+            model_data = model_data.loc[model_data[target].notna()]
+            feature_df = model_data.iloc[:, :-1]
+            results = dict(results)
+            for plugin in (SchemaPlugin(), StatsPlugin(), MissingDataPlugin(), OutlierPlugin()):
+                results[plugin.name] = plugin.run(feature_df)
+            results["correlation"] = CorrelationPlugin().run(model_data)
+
         correlation = results.get("correlation", {})
         near_perfect = []
         for feature in selected_features:
@@ -900,12 +914,13 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
                 .format(temporal_features)
             )
 
-        positions = [_column_position(df, column, "Feature")
-                     for column in selected_features + [target]]
         visual = build_visual_diagnostics(
-            df.iloc[:, positions], report, target=target, problem_type=resolved,
+            model_data, {"results": results}, target=target, problem_type=resolved,
             leakage_review=near_perfect,
         )
+        if target_summary["missing"]:
+            visual["target_summary"]["missing"] = target_summary["missing"]
+            visual["target_summary"]["missing_rate"] = target_summary["missing"] / len(df)
         visual["target_summary"]["inference_reason"] = inference_reason or "user-selected prediction task"
         visual.pop("numeric_scales")
         warnings.extend(visual["skipped_features"])
@@ -922,7 +937,7 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
                 item["column"] for item in visual["associations"]
                 if item["column"] not in excluded and item["column"] not in visual["supported_features"]
             ]
-            pairs = _pairwise_target_signals(df, target, resolved, weak_features)
+            pairs = _pairwise_target_signals(model_data, target, resolved, weak_features)
             visual["pairwise_signals"] = pairs
             if pairs:
                 strongest = pairs[0]
