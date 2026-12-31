@@ -18,6 +18,10 @@ from noweda.ml_tasks import build_ml_guidance, format_ml_plan
 from noweda.ui import loading
 
 
+def _format_endpoint(value):
+    return str(value) if isinstance(value, int) else f"{value:.4g}"
+
+
 def _analysis_sample(df, sample, method_name):
     """Return a bounded deterministic sample for an expensive analysis method."""
     if sample is None:
@@ -477,7 +481,9 @@ class NowEDAAccessor:
                 skew_str = f"{skew:>8.2f}"
                 if not indicator_stats(s) and abs(skew) > 1:
                     skew_str = f"{_YELLOW}{skew_str}{_RESET}"
-                print(f"  {str(col):<{col_w}} {count:>8,} {mean:>12.4g} {std:>12.4g} {mn:>10.4g} {q25:>10.4g} {med:>10.4g} {q75:>10.4g} {mx:>10.4g} {skew_str}")
+                print(f"  {str(col):<{col_w}} {count:>8,} {mean:>12.4g} {std:>12.4g} "
+                      f"{_format_endpoint(mn):>10} {q25:>10.4g} {med:>10.4g} {q75:>10.4g} "
+                      f"{_format_endpoint(mx):>10} {skew_str}")
 
         # Categorical / text columns
         cat_cols = [c for c in df.columns if is_textual(df[c])]
@@ -864,8 +870,8 @@ class NowEDAAccessor:
             print(f"  Mean            : {col_stats.get('mean', 'N/A'):.4g}")
             print(f"  Median          : {col_stats.get('median', 'N/A'):.4g}")
             print(f"  Std Dev         : {col_stats.get('std', 'N/A'):.4g}")
-            print(f"  Min             : {col_stats.get('min', 'N/A'):.4g}")
-            print(f"  Max             : {col_stats.get('max', 'N/A'):.4g}")
+            print(f"  Min             : {_format_endpoint(col_stats['min'])}")
+            print(f"  Max             : {_format_endpoint(col_stats['max'])}")
             print(f"  Q1 (25%)        : {col_stats.get('q25', 'N/A'):.4g}")
             print(f"  Q3 (75%)        : {col_stats.get('q75', 'N/A'):.4g}")
 

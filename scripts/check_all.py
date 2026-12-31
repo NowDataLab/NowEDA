@@ -100,6 +100,7 @@ def main():
             "Build distributions", "-m", "build", "--no-isolation", "--outdir", distributions, source,
         ):
             check("Package metadata", "-m", "twine", "check", "--strict", *sorted(distributions.iterdir()))
+            check("Release artifacts", "scripts/check_release_artifacts.py", "--dist", distributions)
             wheel, = distributions.glob("*.whl")
             wheel_python = wheel_environment(work / "wheel-env")
             if check(
@@ -107,16 +108,20 @@ def main():
                 wheel, cwd=work, python=wheel_python,
             ):
                 check("Installed quick starts", ROOT / "scripts/check_quickstart.py", cwd=work, python=wheel_python)
+                check("Documentation examples", ROOT / "scripts/check_doc_examples.py", cwd=work, python=wheel_python)
                 check(
                     "Installed CLI and notebooks", ROOT / "scripts/check_installed_workflow.py",
                     cwd=work, python=wheel_python,
                 )
             else:
                 results["Installed quick starts"] = "blocked"
+                results["Documentation examples"] = "blocked"
                 results["Installed CLI and notebooks"] = "blocked"
         else:
             results["Package metadata"] = "blocked"
+            results["Release artifacts"] = "blocked"
             results["Installed quick starts"] = "blocked"
+            results["Documentation examples"] = "blocked"
             results["Installed CLI and notebooks"] = "blocked"
 
     print("\nLocal check results")

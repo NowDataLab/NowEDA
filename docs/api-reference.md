@@ -27,6 +27,8 @@ guide](user-guide/reading-data.md) lists every supported extension and its
 dependencies.
 
 Large mode supports CSV, gzip-compressed CSV, TSV, TAB, TXT, and Parquet.
+Delimited files in large mode use the first row as column names. For a
+headerless file, pass `header=None` in small mode or to `read_chunked_eda()`.
 Pass a positive integer for `chunksize` to set the default analysis sample limit.
 Extra reader options raise `ValueError`. Missing files raise
 `FileNotFoundError`, and unsupported extensions or modes raise `ValueError`.
@@ -90,6 +92,10 @@ size and total.
 Shows findings to review, quality and readiness scores, column roles,
 descriptive statistics, temporal signals, plugin findings, and preprocessing
 suggestions.
+
+Positive and negative infinity trigger a column warning. The `infinite`
+count appears in the column's statistics when present. Infinite values
+remain in the data and are counted separately from missing values.
 
 #### `df.viz_eda()`
 

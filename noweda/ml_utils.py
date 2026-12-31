@@ -1,11 +1,9 @@
 """ML-specific utilities for feature analysis and preprocessing recommendations."""
 
-from noweda.dtypes import numeric_for_reductions
-
 import numpy as np
 import pandas as pd
 
-from noweda.dtypes import is_indicator
+from noweda.dtypes import infinite_count, is_indicator, numeric_for_reductions
 
 
 def calculate_vif(df, numeric_cols=None):
@@ -228,6 +226,11 @@ def assess_column_quality(col, role="unknown"):
     # Check for high cardinality categoricals
     if role == "categorical" and col.nunique() > 50:
         issues.append(f"High cardinality ({col.nunique()} unique)")
+
+    infinite = infinite_count(col_clean)
+    if infinite:
+        issues.append(f"{infinite:,} infinite value{'s' if infinite != 1 else ''}")
+        return "✗ Issue", issues
 
     if is_indicator(col_clean) and col_clean.nunique() == 2:
         if col_clean.value_counts(normalize=True).max() > 0.8:
