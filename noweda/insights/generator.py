@@ -1,4 +1,4 @@
-from noweda.dtypes import indicator_stats
+from noweda.dtypes import format_rate, indicator_stats
 
 from noweda.insights.findings import _infinity_warnings, _strong_correlation_pairs
 
@@ -54,7 +54,7 @@ class InsightGenerator:
 
         for col, pct in critical:
             insights.append(
-                f"Column '{col}' is {pct:.0%} missing — consider dropping it."
+                f"Column '{col}' is {format_rate(pct, digits=0)} missing — consider dropping it."
             )
         for col, pct in high:
             insights.append(

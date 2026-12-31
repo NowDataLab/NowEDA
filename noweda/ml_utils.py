@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from noweda.dtypes import infinite_count, is_indicator, numeric_for_reductions
+from noweda.dtypes import format_rate, infinite_count, is_indicator, numeric_for_reductions
 
 
 def calculate_vif(df, numeric_cols=None):
@@ -216,11 +216,11 @@ def assess_column_quality(col, role="unknown"):
 
     # Check for high missingness
     if missing_pct > 50:
-        issues.append(f"High missingness ({missing_pct:.0f}%)")
+        issues.append(f"High missingness ({format_rate(missing_pct / 100, digits=0)})")
     elif missing_pct > 20:
         issues.append(f"Moderate missingness ({missing_pct:.0f}%)")
     elif missing_pct > 0:
-        issues.append(f"Minor missingness ({missing_pct:.1f}%)")
+        issues.append(f"Minor missingness ({format_rate(missing_pct / 100)})")
 
     # Check for constant columns
     if col.nunique() <= 1:

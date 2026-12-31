@@ -1,4 +1,4 @@
-from noweda.dtypes import _is_likely_identifier, is_textual, indicator_stats
+from noweda.dtypes import _is_likely_identifier, format_rate, is_textual, indicator_stats
 import hashlib
 import pandas as pd
 from copy import deepcopy
@@ -221,7 +221,7 @@ class NowEDAAccessor:
         if format == "number":
             values = counts
         else:
-            values = "N/A" if self._df.empty else (counts / len(self._df)).map(lambda rate: f"{rate:.1%}")
+            values = "N/A" if self._df.empty else (counts / len(self._df)).map(format_rate)
         table["Missing_Data"] = values
         return table
 
@@ -582,7 +582,7 @@ class NowEDAAccessor:
         missing_columns = [col for col, rate in missing.items() if rate > 0]
         if missing_columns:
             highest_missing = max(missing_columns, key=lambda col: missing[col])
-            print(f"  Missing data    : {len(missing_columns)} column(s); highest is {highest_missing} ({missing[highest_missing]:.1%})")
+            print(f"  Missing data    : {len(missing_columns)} column(s); highest is {highest_missing} ({format_rate(missing[highest_missing])})")
         else:
             print("  Missing data    : none")
 
@@ -742,13 +742,14 @@ class NowEDAAccessor:
         if cols_with_missing:
             print(f"\n  {_YELLOW}Missing Data Strategy:{_RESET}")
             for col in cols_with_missing[:5]:
-                missing_pct = df[col].isna().sum() / len(df) * 100
-                if missing_pct > 50:
-                    rec = f"consider dropping ({missing_pct:.0f}% missing)"
-                elif missing_pct > 20:
-                    rec = f"impute or drop ({missing_pct:.0f}% missing)"
+                missing_rate = df[col].isna().sum() / len(df)
+                shown = format_rate(missing_rate, digits=0)
+                if missing_rate > 0.5:
+                    rec = f"consider dropping ({shown} missing)"
+                elif missing_rate > 0.2:
+                    rec = f"impute or drop ({shown} missing)"
                 else:
-                    rec = f"impute ({missing_pct:.0f}% missing)"
+                    rec = f"impute ({shown} missing)"
                 print(f"    {str(col):20s}: {rec}")
         else:
             print(f"\n  {_GREEN}Missing Data Strategy: no missing values detected{_RESET}")
@@ -869,7 +870,7 @@ class NowEDAAccessor:
             print("  No rows to profile.")
             return
         missing = col_stats["missing"]
-        print(f"  Missing         : {missing} ({missing / len(col):.1%})")
+        print(f"  Missing         : {missing} ({format_rate(missing / len(col))})")
         if not col_stats["count"]:
             print("  No observed values to profile.")
             return

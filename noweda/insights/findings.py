@@ -2,7 +2,7 @@ from math import isfinite
 
 import numpy as np
 
-from noweda.dtypes import _is_likely_identifier
+from noweda.dtypes import _is_likely_identifier, format_rate
 
 
 _MIN_CORRELATION_PAIRS = 10
@@ -85,7 +85,7 @@ def findings_to_review(results, rows=None):
     if missing:
         column = max(missing, key=missing.get)
         rate = missing[column]
-        amount = f"{round(rate * rows):,} of {rows:,} rows ({rate:.1%})" if rows else f"{rate:.1%} of rows"
+        amount = f"{round(rate * rows):,} of {rows:,} rows ({format_rate(rate)})" if rows else f"{format_rate(rate)} of rows"
         findings.append(
             f"'{column}' is missing in {amount}. "
             "Check why the values are missing before filling or dropping them."
