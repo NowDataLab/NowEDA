@@ -1,0 +1,77 @@
+name: Test and build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+concurrency:
+  # Text edits wait for active tests. New commits and retargets supersede them.
+  group: noweda-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action != 'edited' || github.event.changes.base != null }}
+
+jobs:
+  previous:
+    name: Check for a tested revision
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      verified: ${{ steps.lookup.outputs.verified }}
+    steps:
+      - name: Verify the preceding run for a text-only edit
+        id: lookup
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            if (context.payload.action !== 'edited' || context.payload.changes?.base) return;
+            const pr = context.payload.pull_request;
+            try {
+              const { data } = await github.rest.actions.listWorkflowRunsForRepo({
+                ...context.repo, event: 'pull_request', head_sha: pr.head.sha, per_page: 100,
+              });
+              // Never look past a failed or unfinished run to find a green one.
+              const prior = data.workflow_runs
+                .filter(r => r.path === '.github/workflows/pr-ci.yml' && r.run_number < context.runNumber)
+                .sort((a, b) => b.run_number - a.run_number)[0];
+              if (prior?.id && prior.status === 'completed' && prior.conclusion === 'success' &&
+                  prior.head_sha === pr.head.sha && prior.pull_requests?.some(p =>
+                    p.number === pr.number && p.head.sha === pr.head.sha &&
+                    p.base.ref === pr.base.ref && p.base.sha === pr.base.sha)) {
+                core.setOutput('verified', String(prior.id));
+              }
+            } catch {
+              core.warning('Could not verify previous checks. Running the full suite.');
+            }
+
+  suite:
+    name: Code checks
+    needs: previous
+    if: needs.previous.outputs.verified == ''
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/ci.yml
+
+  result:
+    # GitHub only evaluates the latest suite for each workflow on a commit.
+    name: PR CI
+    if: always()
+    needs: [previous, suite]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Report check status
+        env:
+          VERIFIED: ${{ needs.previous.outputs.verified }}
+          LOOKUP: ${{ needs.previous.result }}
+          RESULT: ${{ needs.suite.result }}
+        run: |
+          if [[ "$LOOKUP" == success && "$RESULT" == skipped && "$VERIFIED" =~ ^[0-9]+$ ]]; then
+            echo "Only PR text changed. [Verified passing checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$VERIFIED) for the same commit and target." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$LOOKUP" != success || "$RESULT" != success ]]; then
+            echo "::error::Code checks finished with $RESULT. Check the test suite above."
+            exit 1
+          fi

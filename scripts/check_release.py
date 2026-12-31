@@ -16,26 +16,43 @@ from packaging.version import Version
 
 
 def checked_files(dist, version, check_description=None):
-    wheel, = dist.glob("*.whl")
-    source, = dist.glob("*.tar.gz")
+    # The upload step passes the entire dist/* glob to Twine.
+    files = [path for path in dist.glob("*") if not path.name.startswith(".")]
+    wheels = [path for path in files if path.suffix == ".whl"]
+    sources = [path for path in files if path.name.endswith(".tar.gz")]
+    if len(files) != 2 or len(wheels) != 1 or len(sources) != 1:
+        raise ValueError(f"Expected one wheel and one source distribution in {dist}.")
+    wheel, source = wheels[0], sources[0]
     if not wheel.name.startswith(f"noweda-{version}-") or source.name != f"noweda-{version}.tar.gz":
         raise ValueError(f"Distribution filenames do not match NowEDA {version}.")
     with ZipFile(wheel) as archive:
         metadata, = [n for n in archive.namelist() if n.endswith(".dist-info/METADATA")]
-        message = BytesParser().parsebytes(archive.read(metadata))
-        if message["Version"] != version or (message["Name"] or "").lower() != "noweda":
-            raise ValueError(f"Wheel metadata does not match NowEDA {version}.")
+        check_metadata(archive.read(metadata), "Wheel", version, check_description)
+    with open_tar(source, "r:gz") as archive:
+        source_root = f"noweda-{version}"
+        metadata_path = f"{source_root}/PKG-INFO"
+        if archive.getnames().count(metadata_path) != 1:
+            raise ValueError("Expected one top-level PKG-INFO in the source distribution.")
+        with archive.extractfile(metadata_path) as metadata:
+            check_metadata(metadata.read(), "Source distribution", version, check_description)
         if check_description:
-            check_description(message.get_payload(decode=True).decode("utf-8"))
-    if check_description:
-        with open_tar(source, "r:gz") as archive:
-            source_root = f"noweda-{version}"
-            with archive.extractfile(f"{source_root}/PKG-INFO") as metadata:
-                message = BytesParser().parse(metadata)
-                check_description(message.get_payload(decode=True).decode("utf-8"))
             with archive.extractfile(f"{source_root}/README.md") as readme:
                 check_description(readme.read().decode("utf-8"))
     return {wheel.name, source.name}
+
+
+def release_version():
+    path = Path(__file__).resolve().parents[1] / "noweda/_version.py"
+    return runpy.run_path(str(path))["__version__"]
+
+
+def check_metadata(data, kind, version, check_description):
+    message = BytesParser().parsebytes(data)
+    names = [name.lower() for name in message.get_all("Name", [])]
+    if names != ["noweda"] or message.get_all("Version") != [version]:
+        raise ValueError(f"{kind} metadata does not match NowEDA {version}.")
+    if check_description:
+        check_description(message.get_payload(decode=True).decode("utf-8"))
 
 
 def already_published(version, expected):
@@ -82,7 +99,7 @@ def publication_status(version, expected, output):
 if __name__ == "__main__":
     from check_readme import release_assets, render_pypi_readme
 
-    version = runpy.run_path("noweda/_version.py")["__version__"]
+    version = release_version()
     asset_root, tracked = release_assets()
     check_description = partial(render_pypi_readme, asset_root=asset_root, tracked=tracked)
     expected = checked_files(Path("dist"), version, check_description)

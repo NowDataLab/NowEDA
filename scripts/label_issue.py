@@ -1,4 +1,4 @@
-"""Label new GitHub issues and refresh labels on open repository health issues."""
+"""Label new issues and fill in missing bug report and repository health labels."""
 
 import json
 import os
@@ -33,7 +33,7 @@ def health_issue_key(issue):
 
 def issue_labels(issue):
     existing = {label["name"].casefold() for label in issue.get("labels", [])}
-    labels = ["needs-triage"]
+    labels = [] if "good first issue" in existing else ["needs-triage"]
     health_key = health_issue_key(issue)
     if health_key:
         if health_key.startswith("advisory:"):
@@ -42,7 +42,7 @@ def issue_labels(issue):
             labels.append("documentation")
         else:
             labels.append("ci")
-    elif "bug" in existing:
+    elif "bug" in existing and not any(name.startswith("area:") for name in existing):
         area = AREA_FIELD.search(issue.get("body") or "")
         if area and area[1].strip() in AREA_LABELS:
             labels.append(AREA_LABELS[area[1].strip()])
@@ -66,16 +66,23 @@ def list_repo_items(repository, resource):
 
 
 def manually_removed_labels(events):
+    """Keep a manual removal in force until someone explicitly puts the label back."""
     removed = set()
     for event in events:
-        if event.get("event") != "unlabeled":
+        action = event.get("event")
+        name = ((event.get("label") or {}).get("name") or "").casefold()
+        if action not in {"labeled", "unlabeled"} or not name:
             continue
         actor = event.get("actor") or {}
         if actor.get("type") == "Bot" or actor.get("login", "").casefold().endswith("[bot]"):
+            # Once reviewed, even an automated health issue stays out of triage.
+            if name == "needs-triage" and action == "unlabeled":
+                removed.add(name)
             continue
-        name = (event.get("label") or {}).get("name")
-        if name:
-            removed.add(name.casefold())
+        if action == "unlabeled":
+            removed.add(name)
+        else:
+            removed.discard(name)
     return removed
 
 
@@ -124,8 +131,15 @@ def main():
     elif event_name in {"schedule", "workflow_dispatch"}:
         # Issues created with GITHUB_TOKEN do not trigger another workflow.
         for issue in list_repo_items(repository, "issues"):
-            if "pull_request" not in issue and health_issue_key(issue):
+            if "pull_request" in issue:
+                continue
+            if health_issue_key(issue):
                 add_issue_labels(repository, issue)
+            else:
+                # Backfill recognized form areas without reopening triage on old issues.
+                areas = [label for label in issue_labels(issue) if label != "needs-triage"]
+                if areas:
+                    add_labels(repository, int(issue["number"]), areas)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,6 @@
-name: Test and build
+name: Shared test suite
 
 on:
-  pull_request:
-    # Retargeting the PR is also an edit. Only that kind of edit changes code.
-    types: [opened, synchronize, reopened, edited]
   workflow_call:
     inputs:
       check_pypi:
@@ -19,14 +16,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # Isolate title and body edits from in-flight code checks.
-  group: noweda-ci-${{ github.event.pull_request.number || github.run_id }}-${{ github.event.action == 'edited' && github.event.changes.base == null && 'metadata' || 'code' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   lint:
-    if: &test-code github.event.action != 'edited' || github.event.changes.base != null
     name: Ruff
     runs-on: ubuntu-latest
     steps:
@@ -42,7 +33,6 @@ jobs:
       - run: python -m ruff check --select E9,F noweda tests browser_tests scripts
 
   test:
-    if: *test-code
     runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
@@ -70,6 +60,8 @@ jobs:
             numpy: 'numpy>=2'
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -137,7 +129,6 @@ jobs:
           fail_ci_if_error: true
 
   build:
-    if: *test-code
     runs-on: ubuntu-latest
     outputs:
       skip_macos: ${{ steps.scope.outputs.skip_macos }}
@@ -164,6 +155,8 @@ jobs:
         run: python scripts/check_readme.py --prepare
       - run: python -m build
       - run: python -m twine check --strict dist/*
+      - name: Verify both distributions against the source version and README
+        run: python scripts/check_release_artifacts.py
       - name: Check release version and publication status
         if: inputs.check_pypi
         id: pypi
@@ -180,6 +173,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -199,6 +194,9 @@ jobs:
         with:
           name: distributions
           path: ${{ runner.temp }}/noweda-distributions
+      - name: Test clean installs of the wheel and source archive
+        if: inputs.check_pypi && needs.build.outputs.published == 'false'
+        run: python scripts/check_release_artifacts.py --install --dist "$RUNNER_TEMP/noweda-distributions"
       - name: Install and smoke-test the built wheel outside the source tree
         working-directory: ${{ runner.temp }}
         env:
@@ -206,12 +204,12 @@ jobs:
         run: |
           python -m pip install "$RUNNER_TEMP"/noweda-distributions/*.whl
           python "$GITHUB_WORKSPACE/scripts/check_quickstart.py"
+          python "$GITHUB_WORKSPACE/scripts/check_doc_examples.py"
 
   browser-demo:
-    if: *test-code
     name: Browser demo (${{ matrix.browser }})
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -228,7 +226,19 @@ jobs:
       - name: Install docs and browser test dependencies
         run: python -m pip install 'mkdocs<2' mkdocs-material mkdocs-autorefs -r browser_tests/requirements.txt
       - name: Install test browser
-        run: python -m playwright install --with-deps ${{ matrix.browser }}
+        shell: bash
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          # Bound slow Ubuntu downloads and leave time for the actual tests.
+          install_browser() {
+            timeout --kill-after=30s 7m python -m playwright install --with-deps "$BROWSER"
+          }
+          if ! install_browser; then
+            echo "::warning::Browser setup failed or timed out. Retrying once."
+            sleep 5
+            install_browser
+          fi
       - name: Build the docs
         run: python -m mkdocs build --strict
       - name: Test the browser demo
@@ -328,7 +338,7 @@ jobs:
 
   dependency-review:
     name: PR dependency review
-    if: github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
@@ -336,11 +346,8 @@ jobs:
           fail-on-severity: high
 
   pr-check:
-    # A skipped metadata job must never replace the required code check.
-    name: >-
-      ${{ github.event_name != 'pull_request' && 'Verify platform checks' ||
-          github.event.action == 'edited' && github.event.changes.base == null && 'Metadata only' || 'PR CI' }}
-    if: always() && (github.event.action != 'edited' || github.event.changes.base != null)
+    name: Verify platform checks
+    if: always()
     outputs:
       publish: ${{ steps.gate.outputs.publish }}
     needs: [lint, test, build, docs-and-linux-smoke, browser-demo, windows-smoke, macos-smoke, dependency-review]

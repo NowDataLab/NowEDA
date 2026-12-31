@@ -64,9 +64,17 @@ when relevant and include migration steps if needed. For internal changes, expla
 
 <!-- List the commands, manual checks, or CI jobs you used. -->
 
+<!-- Bug fixes need a new or updated test. If an existing test covers the
+bug, uncomment the heading below and give the path to that test file
+followed by what the test verifies. -->
+<!--
+### Regression coverage
+-->
+
 ### Results
 
-<!-- State what the checks confirmed. Name any checks you could not run and explain why. -->
+<!-- State the observed results, including the before and after for a bug fix.
+Name any checks you could not run and explain why. -->
 
 ## Documentation
 

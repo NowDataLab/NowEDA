@@ -17,12 +17,28 @@ def test_pr_labeler_runs_only_on_main_from_a_trusted_trigger():
     assert "\n  pull_request_target:" not in WORKFLOW
     assert "\n  schedule:" in WORKFLOW
     assert "\n  workflow_dispatch:" in WORKFLOW
-    assert "\n  issues:\n    types: [opened]" in WORKFLOW
+    assert "\n  issues:\n    types: [opened, reopened, labeled, unlabeled]" in WORKFLOW
+    assert '\n  workflow_run:\n    workflows: ["Validate pull request"]\n    types: [requested]' in WORKFLOW
+    requirements = (Path(__file__).resolve().parents[1] / ".github/workflows/pr-requirements.yml").read_text(
+        encoding="utf-8"
+    )
+    assert requirements.startswith("name: Validate pull request\n")
+    for action in ("opened", "reopened", "edited", "synchronize", "closed"):
+        assert f"      - {action}\n" in requirements
+    assert "if: github.event.action != 'closed'" in requirements
+    assert "workflow_run.head" not in WORKFLOW and "download-artifact" not in WORKFLOW
     issue_job = WORKFLOW.split("\n  issues:\n    name: Label issues", 1)[1].split("\n  pull-requests:", 1)[0]
     assert "github.ref == 'refs/heads/main'" in issue_job
+    assert "github.event.workflow_run.event == 'pull_request'" in issue_job
+    assert "pull-requests: read" in issue_job
+    assert "group: label-issues\n      queue: max" in issue_job
+    for name in ("good first issue", "needs-triage", "help wanted"):
+        assert f"github.event.label.name == '{name}'" in issue_job
     assert "run: python scripts/label_issue.py" in issue_job
+    assert "run: python -m scripts.issue_availability --apply" in issue_job
     pr_job = WORKFLOW.split("\n  pull-requests:\n", 1)[1]
     assert "github.ref == 'refs/heads/main'" in pr_job
+    assert "github.event.workflow_run.event == 'pull_request'" in pr_job
     assert "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'" in pr_job
     assert "persist-credentials: false" in pr_job
     assert "run: python -m scripts.label_pull_requests" in pr_job
