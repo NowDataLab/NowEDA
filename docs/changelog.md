@@ -6,8 +6,6 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
-- Keep scaling advice consistent when an integer column spans more than its storage type can represent.
-
 ---
 
 ## [0.3.9]
