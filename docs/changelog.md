@@ -7,10 +7,25 @@ All notable changes to NowEDA are documented here.
 ## Unreleased
 
 - Read the exact file selected in large mode, even when a filename or folder contains brackets or wildcards.
+
+---
+
+## [0.3.9]
+
+- Flag infinite values in column reviews and insights without treating them as missing.
+- Show True and False counts and observed-value percentages when profiling boolean columns.
+- Keep numeric column names such as years out of the data rows when reading delimited files in large mode.
+- Base supervised model rankings and predictor preparation on labeled rows while reporting full target coverage.
+- Check regression coverage on bug fixes, run documentation examples, and verify both package formats before publishing.
+- Skip K-Means preview candidates when the silhouette sample has an invalid number of distinct cluster labels.
+- Preserve exact integer minima and maxima in statistics and reports, even above 2⁵³.
 - Group repository health advisories into one issue per dependency and refresh it when findings change.
 - Label new issues and backfill labels on open repository health issues while respecting manual removals.
+- Refresh beginner issue labels when maintainers finish triage or linked pull requests open and close.
+- Keep hidden availability labels off when a maintainer sends an issue back to triage during a linked PR.
 - Pin PyPI README images and downloads to the release commit so they survive later asset cleanups.
 - Require fontTools 4.60.2 and scikit-learn 1.5 or later on Python 3.9 and later to pick up upstream security fixes.
+- Welcome contributors once on each open PR, including drafts, until their first merge. Retry missed welcomes daily.
 - Use one downloadable CSV across the README quick start and link the changelog in PyPI package metadata.
 
 ---

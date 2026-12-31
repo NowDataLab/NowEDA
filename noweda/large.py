@@ -93,10 +93,14 @@ class LargeDataset:
         if ext == ".parquet":
             source = f"read_parquet('{quoted_path}')"
         else:
+            # Match pandas even when column names look like data (e.g. years).
+            header = ", header=true"
             options = {
-                ".tsv": ", delim='\\t'",
-                ".tab": ", delim='\\t'",
-                ".csv.gz": ", compression='gzip'",
+                ".csv": header,
+                ".txt": header,
+                ".tsv": header + ", delim='\\t'",
+                ".tab": header + ", delim='\\t'",
+                ".csv.gz": header + ", compression='gzip'",
             }
             source = f"read_csv_auto('{quoted_path}'{options.get(ext, '')})"
         self._connection.execute(f"CREATE VIEW noweda_source AS SELECT * FROM {source}")

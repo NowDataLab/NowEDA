@@ -279,10 +279,15 @@ Yes. The HTML generator is in `noweda/report/html.py`. All CSS is inline. Modify
 
 **Q: What happens when I open my first pull request?**
 
-Until you’ve had a PR merged, the daily Repository Health workflow welcomes you
-once on your earliest open PR targeting `main`, including drafts. If you close
-it without merging, a new PR can receive its own welcome.
-It invites you to introduce yourself and links to the
+The welcome bot checks when GitHub requests CI. If you open two PRs against
+`main` before either is merged, each gets its own welcome, even if it's a draft.
+Closing a PR without merging it keeps you eligible. Messages stop after your
+first merge. The daily Repository Health check catches missed welcomes.
+
+If you’re new to both GitHub and NowEDA, your checks may wait for a maintainer
+to approve the run.
+
+The welcome comment invites you to introduce yourself and links to the
 [Code of Conduct](https://github.com/NowDataLab/NowEDA/blob/main/CODE_OF_CONDUCT.md),
 [Contributing guide](https://github.com/NowDataLab/NowEDA/blob/main/CONTRIBUTING.md),
 and [Quick Start](quickstart.md).
