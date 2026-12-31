@@ -24,6 +24,9 @@ The daily Repository Health check catches missed welcomes.
 The comment links to this guide, the Code of Conduct, the PR checklist, and the
 Quick Start. Reply with a short introduction if you’d like.
 
+⭐ **Enjoying NowEDA?** Consider starring [the repository on GitHub](https://github.com/NowDataLab/NowEDA)
+to help others discover it. Stars are optional and never affect PR reviews.
+
 ## Before requesting review
 
 - **Change type** is one of Bug fix, Feature, Documentation, Maintenance, or
