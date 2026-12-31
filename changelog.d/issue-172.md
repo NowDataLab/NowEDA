@@ -1,0 +1,1 @@
+- Stop `stats_eda()` from reading numeric codes in categorical or object columns as timestamps.

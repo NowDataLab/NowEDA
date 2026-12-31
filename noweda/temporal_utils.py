@@ -4,6 +4,15 @@ from noweda.dtypes import is_textual
 import pandas as pd
 
 
+_NUMERIC_VALUES = {"integer", "floating", "mixed-integer-float", "decimal", "boolean", "complex"}
+
+
+def _holds_numbers(series):
+    """Recognize numbers stored as objects or categories, which pandas would read as nanoseconds."""
+    values = series.cat.categories if isinstance(series.dtype, pd.CategoricalDtype) else series
+    return pd.api.types.infer_dtype(values, skipna=True) in _NUMERIC_VALUES
+
+
 def detect_temporal_columns(df):
     """
     Detect datetime columns and infer their frequencies.
@@ -21,7 +30,7 @@ def detect_temporal_columns(df):
             continue
 
         # Try parsing object columns as datetime
-        if is_textual(df[col]):
+        if is_textual(df[col]) and not _holds_numbers(df[col]):
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
