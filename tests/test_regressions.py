@@ -14,6 +14,23 @@ from noweda.plugins import PIIDetectorPlugin, SchemaPlugin, EncodingDetectionPlu
 from noweda.report.html import generate_html_report
 
 
+@pytest.mark.parametrize("values, direction, suggest_log", [
+    ([100] + [0] * 9, "right", False),
+    ([100] + [-1] * 9, "right", False),
+    ([100] + [1] * 9, "right", True),
+    ([1] + [100] * 9, "left", False),
+])
+def test_skew_insight_only_suggests_log_for_positive_right_skew(values, direction, suggest_log):
+    insights = pd.DataFrame({"net": values}).insights_eda()
+    [message] = [text for text in insights if f"heavily {direction}-skewed" in text]
+    assert ("log" in message.lower()) == suggest_log
+
+
+def test_skew_insight_skips_binary_indicator():
+    insights = pd.DataFrame({"flag": [1] + [0] * 9}).insights_eda()
+    assert not any("skewed" in text for text in insights)
+
+
 def test_compare_explains_changes_without_revealing_contact_values(capsys):
     before = pd.DataFrame({
         "transactions": [10.0, 20.0, 30.0, 40.0] * 2,
