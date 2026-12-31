@@ -539,6 +539,26 @@ def test_cli_exports_reports_with_legacy_stdout_encoding(tmp_path, monkeypatch):
     assert "李" in json.read_text(encoding="utf-8")
 
 
+def test_compare_shows_different_numbers_for_changed_values(capsys):
+    before = pd.DataFrame({
+        "large": [1_000_001.0, 1_000_002.0, 1_000_003.0] * 1000,
+        "small": [1.0, 2.0, 4.0] * 1000,
+        "plan": ["a"] * 1500 + ["b"] * 1500,
+    })
+    after = before.assign(large=before["large"] + 1, small=before["small"] * 2)
+    after.loc[0, "plan"] = "b"
+    capsys.readouterr()
+
+    before.compare_eda(after)
+
+    output = capsys.readouterr().out
+    for change in ("mean 1,000,002 → 1,000,003", "median 1,000,002 → 1,000,003",
+                   "min 1,000,001 → 1,000,002", "max 1,000,003 → 1,000,004"):
+        assert change in output
+    assert "mean 2.33333 → 4.66667" in output
+    assert "plan ('a'): 50.00% → 49.97%" in output
+
+
 def test_feature_review_uses_schema_and_pii_roles(capsys):
     size = 240
     df = pd.DataFrame({
