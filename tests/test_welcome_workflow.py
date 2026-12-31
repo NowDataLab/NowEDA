@@ -73,7 +73,10 @@ def welcome(pulls, *, run=RUN, comments=None, current=None):
     data = json.dumps(dict(pulls=pulls, run=run, comments=comments or {}, current=current))
     output = subprocess.check_output(["node", "--input-type=module", "-e", program, data], text=True)
     posted = json.loads(output)
-    assert all(MARKER in comment["body"] for comment in posted)
+    for comment in posted:
+        body = comment["body"]
+        assert MARKER in body
+        assert body.count("Consider starring [the repository on GitHub](https://github.com/NowDataLab/NowEDA)") == 1
     return sorted(comment["issue_number"] for comment in posted)
 
 
