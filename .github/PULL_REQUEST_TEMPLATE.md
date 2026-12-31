@@ -82,7 +82,10 @@ Name any checks you could not run and explain why. -->
 
 ## Changelog
 
-<!-- Use Added for an entry under Unreleased. Changes under noweda/ or to package configuration require an entry in docs/changelog.md. For a docs, tests, or maintenance-only PR, use Not needed and give a reason. -->
+<!-- For changes under noweda/ or to package configuration, add one bullet
+in a new file like changelog.d/issue-123.md or changelog.d/fix-csv.md and
+use Added. Maintainers collect these in docs/changelog.md at release.
+For docs, tests, or maintenance alone, use Not needed and give a reason. -->
 Status:
 Reason:
 
