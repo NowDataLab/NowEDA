@@ -36,6 +36,31 @@ def test_compare_explains_changes_without_revealing_contact_values(capsys):
     assert "private@example.com" not in output
 
 
+def test_compare_accepts_dataframe_subclasses_in_either_order(capsys):
+    class Orders(pd.DataFrame):
+        pass
+
+    orders = Orders({"n": [1, 2]})
+    frame = pd.DataFrame({"n": [1, 2]})
+    for left, right in [(orders, frame), (frame, orders)]:
+        left.compare_eda(right)
+        assert "Dataset Comparison" in capsys.readouterr().out
+
+    orders.compare_eda([1, 2])
+    assert "other_df must be a pandas DataFrame" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("before, after, expected", [
+    (0, 3, "+3 (N/A)"),
+    (3, 0, "-3 (-100.0%)"),
+    (2, 3, "+1 (+50.0%)"),
+])
+def test_compare_row_change_uses_the_starting_count(before, after, expected, capsys):
+    orders = pd.DataFrame({"amount": [8, 12, 19]})
+    orders.iloc[:before].compare_eda(orders.iloc[:after])
+    assert expected in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("dtype, low", [
     ("int64", 2**53),
     ("Int64", -(2**53) - 1),
