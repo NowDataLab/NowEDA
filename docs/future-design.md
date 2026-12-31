@@ -154,13 +154,19 @@ sample drawn from across the file for exploratory work. Remaining work includes
 These improvements remain deferred and are outside the current visualization
 scope.
 
+## Optional Spark DataFrame support
+
+For teams already running Spark, explore using the existing NowEDA analysis
+methods directly on Spark DataFrames. Run aggregations on the cluster and
+bring back only summaries or bounded samples for local charts. Keep PySpark
+optional and leave local file reads independent of Spark.
+
 ## 2027 maintenance roadmap
 
 - Raise the supported Python baseline to 3.11 after Python 3.10 reaches end
   of life, and test each maintained Python release in CI.
 - Maintain pandas 3 compatibility, especially string, categorical, datetime,
   and missing-value inference used by NowEDA's schema rules.
-- Review DuckDB, PyArrow, and PySpark dependency support; keep local large-mode
-  installation straightforward and leave distributed execution opt-in.
+- Review DuckDB and PyArrow compatibility for local file analysis.
 - Automate dependency updates and build checks, including wheel and source
   distribution validation before releases.

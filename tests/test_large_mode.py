@@ -1,3 +1,7 @@
+import csv
+from unittest.mock import Mock
+
+import duckdb
 import pandas as pd
 import pytest
 
@@ -26,6 +30,140 @@ def test_large_read_returns_disk_backed_dataset(tmp_path):
     preview = data.head(2)
     assert list(preview["customer_id"]) == [0, 1]
     assert len(preview) == 2
+
+
+def _observe_counts(data, monkeypatch, *, fail=False):
+    """Record the live DuckDB thread setting during each count."""
+    connection = data._connection
+    counts = []
+
+    def execute(sql, *args):
+        if "count(*)" in sql.lower():
+            counts.append(connection.execute("SELECT current_setting('threads')").fetchone()[0])
+            if fail:
+                raise RuntimeError("Interrupted count")
+        return connection.execute(sql, *args)
+
+    monkeypatch.setattr(data, "_connection", Mock(execute=execute))
+    return counts
+
+
+def test_parallel_count_keeps_preview_and_seeded_sample_in_source_order(tmp_path, monkeypatch):
+    path = tmp_path / "events.csv"
+    # Include quoted newlines and span several CSV buffers.
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        stream.write("_NowEDA_Row,note\n")
+        note = "x" * 180
+        for i in range(100_000):
+            stream.write(f'{i},"{note}\nsecond line"\n')
+
+    monkeypatch.setattr("noweda.large.os.cpu_count", lambda: 1)
+    reference = eda.read_eda(path, mode="large", chunksize=100)._sample()
+    monkeypatch.setattr("noweda.large.os.cpu_count", lambda: 8)
+    data = eda.read_eda(path, mode="large", chunksize=100)
+    counts = _observe_counts(data, monkeypatch)
+
+    assert data.shape == (100_000, 2)
+    assert data._connection.execute("SELECT current_setting('threads')").fetchone()[0] == 1
+    assert data.head(3)["_NowEDA_Row"].tolist() == [0, 1, 2]
+    pd.testing.assert_frame_equal(data._sample(), reference)
+    assert data._sample(50)["_NowEDA_Row"].is_monotonic_increasing
+    pd.testing.assert_frame_equal(data._sample(), reference)
+    assert counts == [2]  # Only the first call scans the file for its row count.
+
+
+def test_large_csv_with_embedded_rows(tmp_path):
+    # A line inside a quoted field can look like a complete row at a buffer boundary.
+    path = tmp_path / "notes.csv"
+    embedded = "\n9999,aaaa,1111\n9998,bbbb,2222\n9997,cccc,3333\n"
+    note = "x" * 128
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["id", "notes", "value"])
+        for i in range(120_000):
+            writer.writerow([i, note + (embedded if i % 4 == 0 else ""), i])
+
+    data = eda.read_eda(path, mode="large")
+    assert data.shape == (120_000, 3)
+    assert data.head(1).iloc[0]["notes"] == note + embedded
+    sample = data._sample(100)
+    assert len(sample) == 100
+    assert sample["id"].is_monotonic_increasing
+    for row in sample.itertuples():
+        assert row.id == row.value
+        assert row.notes == note + (embedded if row.id % 4 == 0 else "")
+    # A preview can be the first operation and fail only when fetching rows.
+    other = eda.read_eda(path, mode="large")
+    preview = other.head(120_000)
+    assert len(preview) == 120_000
+    assert preview.iloc[-4]["notes"] == note + embedded
+    pd.testing.assert_frame_equal(other._sample(100), sample)
+
+
+def test_large_csv_rejects_malformed_row_after_inference(tmp_path):
+    path = tmp_path / "broken.csv"
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        stream.write("id,note\n")
+        stream.write(("1," + "x" * 260 + "\n") * 70_000)
+        stream.write("2,end,unexpected\n")
+
+    data = eda.read_eda(path, mode="large")
+    with pytest.raises(duckdb.Error):
+        _ = data.row_count
+    assert data._row_count is None
+    assert data._connection.execute("SELECT current_setting('threads')").fetchone()[0] == 1
+    assert data.head(1)["id"].tolist() == [1]
+
+
+def test_count_restores_one_thread_after_failure_and_can_retry(tmp_path, monkeypatch):
+    path = tmp_path / "events.tsv"
+    path.write_text("id\tname\n1\tA\n2\tB\n")
+    monkeypatch.setattr("noweda.large._COUNT_BYTES_PER_THREAD", 1)
+    monkeypatch.setattr("noweda.large.os.cpu_count", lambda: 64)
+    data = eda.read_eda(path, mode="large")
+    with monkeypatch.context() as patch:
+        counts = _observe_counts(data, patch, fail=True)
+        with pytest.raises(RuntimeError, match="Interrupted count"):
+            _ = data.row_count
+    assert counts == [4]
+    assert data._connection.execute("SELECT current_setting('threads')").fetchone()[0] == 1
+    assert data.row_count == 2
+
+
+def test_change_during_count_is_detected_before_caching(tmp_path, monkeypatch):
+    path = tmp_path / "events.csv"
+    _write_csv(path)
+    data = eda.read_eda(path, mode="large")
+    count_rows = data._count_rows
+
+    def count_then_append():
+        result = count_rows()
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write("42,8,1\n")
+        return result
+
+    monkeypatch.setattr(data, "_count_rows", count_then_append)
+    with pytest.raises(ValueError, match="Source file changed"):
+        _ = data.row_count
+    assert data._row_count is None
+    assert eda.read_eda(path, mode="large").row_count == 13
+
+
+@pytest.mark.parametrize("extension", ["csv", "csv.gz", "parquet"])
+def test_small_or_unsplittable_counts_stay_serial(tmp_path, monkeypatch, extension):
+    path = tmp_path / f"events.{extension}"
+    frame = pd.DataFrame({"event": [1, 2, 3]})
+    if extension == "parquet":
+        frame.to_parquet(path, index=False)
+    else:
+        frame.to_csv(path, index=False)
+    if extension != "csv":
+        monkeypatch.setattr("noweda.large._COUNT_BYTES_PER_THREAD", 1)
+    monkeypatch.setattr("noweda.large.os.cpu_count", lambda: 8)
+    data = eda.read_eda(path, mode="large")
+    counts = _observe_counts(data, monkeypatch)
+    assert data.row_count == 3
+    assert counts == [1]
 
 
 def test_editing_the_returned_column_list_does_not_change_the_dataset(tmp_path):
