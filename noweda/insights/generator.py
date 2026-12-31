@@ -1,6 +1,6 @@
 from noweda.dtypes import indicator_stats
 
-from noweda.insights.findings import _strong_correlation_pairs
+from noweda.insights.findings import _infinity_warnings, _strong_correlation_pairs
 
 
 class InsightGenerator:
@@ -12,12 +12,14 @@ class InsightGenerator:
         self._schema_insights(results.get("schema", {}), insights)
         self._missing_insights(results.get("missing", {}), insights)
         self._duplicates_insights(results.get("duplicates", {}), insights)
+        infinite = list(_infinity_warnings(results))
+        insights.extend(infinite)
         self._stats_insights(results.get("stats", {}), insights)
         self._outlier_insights(results.get("outliers", {}), insights)
         self._correlation_insights(results, insights, df)
         self._pii_insights(results.get("pii", {}), insights)
         self._encoding_insights(results.get("encoding", {}), insights)
-        self._score_insights(scores, insights)
+        self._score_insights(scores, insights, has_infinite=bool(infinite))
 
         return insights
 
@@ -136,11 +138,13 @@ class InsightGenerator:
                 "Inspect for hidden payloads or obfuscation."
             )
 
-    def _score_insights(self, scores, insights):
+    def _score_insights(self, scores, insights, *, has_infinite=False):
         quality = scores.get("data_quality", 100)
         risk = scores.get("risk", 0)
 
-        if quality >= 90:
+        if has_infinite:
+            insights.append(f"The data quality score ({quality}) does not measure infinite values.")
+        elif quality >= 90:
             insights.append("Data quality score is excellent (>=90). Dataset looks clean.")
         elif quality >= 70:
             insights.append(f"Data quality score is acceptable ({quality}). Minor issues present.")

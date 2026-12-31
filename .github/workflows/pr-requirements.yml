@@ -7,6 +7,8 @@ on:
       - synchronize
       - reopened
       - edited
+      # Notify the trusted label workflow when a linked PR closes.
+      - closed
       - ready_for_review
       - converted_to_draft
       - labeled
@@ -26,6 +28,7 @@ concurrency:
 jobs:
   pr-requirements:
     name: PR requirements
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

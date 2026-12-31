@@ -19,6 +19,12 @@ Small mode accepts format-specific pandas options. For example, `nrows=5_000`
 on a CSV loads the first 5,000 rows. Without a row limit, the resulting
 DataFrame must fit in memory.
 
+For delimited files, the first row supplies the column names by default,
+even if the names look like years or other numbers. For files without
+headers, use `read_eda("data.csv", header=None)` or
+`read_chunked_eda("data.csv", header=None, concat=False)`. Large mode
+requires a header row for delimited files.
+
 If you edit or replace the source, reopen it with `read_eda(..., mode="large")`.
 NowEDA checks file metadata before reusing cached results.
 
