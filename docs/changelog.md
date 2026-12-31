@@ -6,8 +6,6 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
-- Exclude missing durations from correlations and count only valid pairs when highlighting strong relationships.
-
 ---
 
 ## [0.3.9]
