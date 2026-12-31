@@ -387,6 +387,32 @@ def test_unlabeled_target_without_features_reports_low_unsupervised_readiness():
     assert result["assessment"]["unsupervised_readiness"] == "low"
 
 
+@pytest.mark.parametrize("positives", [1, 3, 100])
+def test_validation_guidance_uses_smallest_class(positives):
+    df = pd.DataFrame({
+        "amount": [1, 3, 2, 4] * 250,
+        "target": [0] * (1000 - positives) + [1] * positives,
+    })
+    plan = _plan(df, target="target")
+    warnings = " ".join(plan["warnings"])
+    assert "Only 1000 labeled rows" not in warnings
+    if positives == 1:
+        assert "stratified splitting is not possible" in warnings
+        assert "use stratified" not in warnings.lower()
+        assert "stratified" not in " ".join(plan["evaluation"]).lower()
+        assert any("precision-recall AUC" in item for item in plan["evaluation"])
+    elif positives == 3:
+        assert "smallest class has only 3 rows" in warnings
+    else:
+        assert "use stratified splits" in warnings.lower()
+
+
+def test_validation_guidance_still_flags_small_labeled_samples():
+    df = pd.DataFrame({"amount": [1, 3, 2, 4] * 4, "target": [0, 1] * 8})
+    plan = _plan(df, target="target")
+    assert any("Only 16 labeled rows" in warning for warning in plan["warnings"])
+
+
 def test_tiny_class_and_possible_target_leakage_are_reported():
     df = pd.DataFrame({
         "source_value": np.arange(30, dtype=float),
