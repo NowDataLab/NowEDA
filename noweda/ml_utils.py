@@ -253,12 +253,10 @@ def assess_column_quality(col, role="unknown"):
         Q1 = col_clean.quantile(0.25)
         Q3 = col_clean.quantile(0.75)
         IQR = Q3 - Q1
-        if IQR > 0:
-            outliers = col_clean[(col_clean < Q1 - 1.5*IQR) | (col_clean > Q3 + 1.5*IQR)]
-            if len(outliers) > 0:
-                outlier_pct = (len(outliers) / len(col_clean) * 100)
-                if outlier_pct > 10:
-                    issues.append(f"Outliers detected ({outlier_pct:.1f}%)")
+        outliers = (col_clean < Q1 - 1.5 * IQR) | (col_clean > Q3 + 1.5 * IQR)
+        outlier_pct = outliers.sum() / len(col_clean) * 100
+        if outlier_pct > 10:
+            issues.append(f"Outliers detected ({outlier_pct:.1f}%)")
 
     # Determine status
     if len(issues) == 0:
