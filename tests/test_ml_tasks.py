@@ -328,6 +328,40 @@ def test_partial_labels_are_reported_without_claiming_a_model_can_use_unlabeled_
     assert any("Supervised training uses those rows only" in warning for warning in result["warnings"])
 
 
+@pytest.mark.parametrize("rows", [160, 1000])
+def test_supervised_scores_ignore_rows_without_targets(rows):
+    x = np.arange(100, dtype=float)
+    labeled = pd.DataFrame({"x": x, "y": x + 10 * np.sin(x)})
+    expected = _plan(labeled, target="y")
+    frame = labeled.reindex(range(rows))
+    if rows == 1000:
+        # Cross the small-data threshold without adding missing predictors.
+        frame.loc[100:, "x"] = 42
+    plan = _plan(frame, target="y")
+
+    assert expected["recommendations"][0]["score"] is not None
+    assert plan["recommendations"] == expected["recommendations"]
+    assert plan["preprocessing"][1:] == expected["preprocessing"]
+    assert "missing target" in plan["preprocessing"][0]
+    assert plan["target_summary"]["usable_observations"] == 100
+    assert plan["target_summary"]["label_coverage"] == pytest.approx(100 / rows)
+    assert plan["visual_diagnostics"]["target_summary"]["missing"] == rows - 100
+    assert frame.report_eda()["dimensions"]["rows"] == rows
+
+
+def test_classification_preprocessing_uses_only_labeled_predictors():
+    frame = pd.DataFrame({
+        "a": [0., 1., 2., 3.] * 20,
+        "b": [1., 2., 3., 4.] * 10 + [3., 1., 2., 0.] * 10,
+        "label": ["yes", "no"] * 20 + [None] * 40,
+    }, index=[0] * 80)
+    frame.iloc[0, 0] = np.nan
+    steps = _plan(frame, target="label")["preprocessing"]
+    assert any("imputers" in step for step in steps)
+    assert any("correlated features" in step for step in steps)
+    assert frame.report_eda()["results"]["missing"]["a"] == pytest.approx(1 / 80)
+
+
 def test_unlabeled_target_falls_back_to_unsupervised_assessment(capsys):
     df = pd.DataFrame({
         "amount": np.arange(40, dtype=float),

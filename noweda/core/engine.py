@@ -47,7 +47,7 @@ class AutoEDAEngine:
         # A most common value, a minimum, or even the mean of one record can
         # expose a contact detail. Keep counts for flagged columns in reports.
         stats = results.get("stats", {})
-        counts = {"dtype", "count", "missing", "unique", "top_freq"}
+        counts = {"dtype", "count", "missing", "infinite", "unique", "top_freq"}
         for column in results.get("pii", {}):
             if column in stats:
                 stats[column] = {key: value for key, value in stats[column].items() if key in counts}
