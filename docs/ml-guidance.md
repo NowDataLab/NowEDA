@@ -201,6 +201,7 @@ With `plan=True`, `ml_eda()` returns these fields after printing the guidance:
 | `warnings` | Conditions requiring review before modeling |
 | `supervised_unavailable` | Whether a supervised request with no observed labels fell back to an assessment |
 | `supported_problem_types` | List of supported task names |
+| `scope` | Source `rows`, `sample_rows` for a sample or a large-mode file, and whether the plan is `sample_based` |
 | `visual_diagnostics` | Associations, feature shapes, `pairwise_signals`, and interpretations for the supplied target |
 
 Use a leakage-safe train/validation design, fit preprocessing only on training data,

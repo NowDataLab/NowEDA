@@ -455,6 +455,25 @@ def test_unlabeled_target_without_features_reports_low_unsupervised_readiness():
     assert result["assessment"]["unsupervised_readiness"] == "low"
 
 
+def test_plan_names_the_rows_it_is_based_on(tmp_path):
+    frame = pd.DataFrame({"v": [1, 4, 5, 2, 7, 1, 3, 8, 2, 3], "y": [1, 1, 1, 0, 1, 0, 1, 0, 1, 1]})
+    path = tmp_path / "example.csv"
+    frame.to_csv(path, index=False)
+    large = noweda.read_eda(path, mode="large")
+
+    sampled = {"rows": 10, "sample_rows": 6, "sample_based": True}
+    for arguments in ({"target": "y"}, {"problem_type": "clustering"}, {}):
+        assert frame.ml_eda(plan=True, sample=6, **arguments)["scope"] == sampled
+        assert large.ml_eda(plan=True, sample=6, **arguments)["scope"] == sampled
+
+    assert frame.ml_eda(target="y", plan=True)["scope"] == {"rows": 10, "sample_based": False}
+    assert large.ml_eda(target="y", plan=True)["scope"] == {
+        "rows": 10, "sample_rows": 10, "sample_based": False,
+    }
+    assert frame.ml_eda(target="y", sample=6) is None
+    assert large.ml_eda(target="y", sample=6) is None
+
+
 def test_tiny_class_and_possible_target_leakage_are_reported():
     df = pd.DataFrame({
         "source_value": np.arange(30, dtype=float),

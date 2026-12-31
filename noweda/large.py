@@ -260,9 +260,17 @@ class LargeEDAAccessor:
 
     def mlall(self, target=None, problem_type=None, features=None, plan=False, sample=None):
         """Create ML guidance from the sample and identify it as estimated."""
-        return self._pandas_accessor("ml_eda()", sample).mlall(
+        result = self._pandas_accessor("ml_eda()", sample).mlall(
             target=target, problem_type=problem_type, features=features, plan=plan
         )
+        if plan:
+            sample_rows = result["scope"]["rows"]
+            result["scope"] = {
+                "rows": self._dataset.row_count,
+                "sample_rows": sample_rows,
+                "sample_based": self._dataset.row_count > sample_rows,
+            }
+        return result
 
     def profile_column(self, column_name, sample=None):
         """Profile a column from the sample."""

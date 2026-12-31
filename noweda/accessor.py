@@ -807,15 +807,23 @@ class NowEDAAccessor:
         """
         analysis_df = _analysis_sample(self._df, sample, "ml_eda()")
         if analysis_df is not self._df:
-            return analysis_df.eda.mlall(
+            result = analysis_df.eda.mlall(
                 target=target, problem_type=problem_type, features=features,
                 plan=plan, sample=sample,
             )
+            if plan:
+                result["scope"] = {
+                    "rows": int(len(self._df)),
+                    "sample_rows": int(len(analysis_df)),
+                    "sample_based": True,
+                }
+            return result
         self._ensure_analyzed()
         result = build_ml_guidance(
             self._df, self._report, target=target,
             problem_type=problem_type, features=features,
         )
+        result["scope"] = {"rows": int(len(self._df)), "sample_based": False}
         format_ml_plan(result)
         if plan:
             return result
