@@ -38,3 +38,59 @@ def test_percentage_denominators(capsys):
         frame = pd.DataFrame({"x": pd.Series(values, dtype=float)})
         assert frame.missing_eda()["Missing_Data"].iloc[0] == expected
         assert frame.outliers_eda(format="percentage")["Outliers"].iloc[0] == ("0.0%" if values else "N/A")
+
+
+def _run(frame, *plugins):
+    from noweda.core.engine import AutoEDAEngine
+
+    return AutoEDAEngine(list(plugins)).run_df(frame)
+
+
+def test_a_partial_run_does_not_call_the_data_clean():
+    from noweda.plugins import MissingDataPlugin
+
+    report = _run(pd.DataFrame({"email": ["sample@example.org"] * 2}), MissingDataPlugin())
+
+    skipped = {row["rule"] for row in report["score_breakdown"] if row.get("evaluated") is False}
+    assert skipped == {"duplicates", "outliers", "stats", "pii", "encoding", "schema"}
+    assert report["scores"] == {"data_quality": 100, "risk": 0, "model_readiness": 100}
+    assert report["insights"] == [
+        "The data quality score (100) is incomplete. The duplicates and outliers checks did not run.",
+        "Risk was not fully assessed. The pii and encoding checks did not run.",
+    ]
+
+
+def test_a_custom_only_run_says_that_nothing_was_checked():
+    from noweda.plugins.base import BasePlugin
+
+    class Custom(BasePlugin):
+        name = "custom"
+
+        def run(self, df):
+            return {"rows": len(df)}
+
+    report = _run(pd.DataFrame({"x": [1, 2]}), Custom())
+
+    assert report["results"] == {"custom": {"rows": 2}}
+    assert report["insights"] == [
+        "The data quality score (100) is incomplete. The missing, duplicates and outliers checks did not run.",
+        "Risk was not fully assessed. The pii and encoding checks did not run.",
+    ]
+
+
+def test_a_found_risk_is_still_reported_in_a_partial_run():
+    from noweda.plugins import PIIDetectorPlugin
+
+    report = _run(pd.DataFrame({"email": ["sample@example.org"] * 2}), PIIDetectorPlugin())
+
+    assert report["insights"][-1].startswith("Low risk level (15).")
+
+
+def test_a_full_run_can_still_find_no_risk_signals():
+    from noweda.plugins import default_plugins
+
+    report = _run(pd.DataFrame({"x": [1.5, 2.5, 4.0]}), *default_plugins())
+
+    assert "No risk signals detected." in report["insights"]
+    assert not any("did not run" in insight for insight in report["insights"])
+    assert not any("evaluated" in row for row in report["score_breakdown"])

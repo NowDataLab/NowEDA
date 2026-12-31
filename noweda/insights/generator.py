@@ -3,6 +3,16 @@ from noweda.dtypes import indicator_stats
 from noweda.insights.findings import _infinity_warnings, _strong_correlation_pairs
 
 
+_QUALITY_CHECKS = ("missing", "duplicates", "outliers")
+_RISK_CHECKS = ("pii", "encoding")
+
+
+def _check_names(names):
+    if len(names) == 1:
+        return f"{names[0]} check"
+    return f"{', '.join(names[:-1])} and {names[-1]} checks"
+
+
 class InsightGenerator:
     """Translate raw plugin results into human-readable, actionable insights."""
 
@@ -19,7 +29,7 @@ class InsightGenerator:
         self._correlation_insights(results, insights, df)
         self._pii_insights(results.get("pii", {}), insights)
         self._encoding_insights(results.get("encoding", {}), insights)
-        self._score_insights(scores, insights, has_infinite=bool(infinite))
+        self._score_insights(scores, insights, has_infinite=bool(infinite), checks=results)
 
         return insights
 
@@ -138,11 +148,18 @@ class InsightGenerator:
                 "Inspect for hidden payloads or obfuscation."
             )
 
-    def _score_insights(self, scores, insights, *, has_infinite=False):
+    def _score_insights(self, scores, insights, *, has_infinite=False,
+                        checks=_QUALITY_CHECKS + _RISK_CHECKS):
         quality = scores.get("data_quality", 100)
         risk = scores.get("risk", 0)
 
-        if has_infinite:
+        skipped = [name for name in _QUALITY_CHECKS if name not in checks]
+        if skipped:
+            insights.append(
+                f"The data quality score ({quality}) is incomplete. "
+                f"The {_check_names(skipped)} did not run."
+            )
+        elif has_infinite:
             insights.append(f"The data quality score ({quality}) does not measure infinite values.")
         elif quality >= 90:
             insights.append("Data quality score is excellent (>=90). Dataset looks clean.")
@@ -153,7 +170,10 @@ class InsightGenerator:
                 f"Data quality score is low ({quality}). Significant cleaning required."
             )
 
-        if risk == 0:
+        skipped = [name for name in _RISK_CHECKS if name not in checks]
+        if risk == 0 and skipped:
+            insights.append(f"Risk was not fully assessed. The {_check_names(skipped)} did not run.")
+        elif risk == 0:
             insights.append("No risk signals detected.")
         elif risk <= 20:
             insights.append(f"Low risk level ({risk}). Some sensitive indicators found.")

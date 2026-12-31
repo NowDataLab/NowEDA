@@ -28,6 +28,10 @@ class Scorer:
             ("schema", self._penalise_schema, "3 readiness points deducted per text or unknown column"),
         ]
         for key, rule, reason in rules:
+            if key not in results:
+                breakdown.append({"rule": key, "reason": f"Not evaluated: the {key} check did not run",
+                                  "contributions": dict.fromkeys(scores, 0), "evaluated": False})
+                continue
             before = scores.copy()
             evidence = None
             if key == "outliers":

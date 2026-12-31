@@ -161,7 +161,9 @@ report = engine.run_df(df)
 ### Custom plugins and the built-in methods
 
 The DataFrame methods use the built-in plugin set. For a custom set, use
-`AutoEDAEngine([...]).run_df(df)` as shown above. This avoids changing global
+`AutoEDAEngine([...]).run_df(df)` as shown above. If you leave out a built-in
+check, its row in `score_breakdown` has `"evaluated": False` and the insights
+say that the check did not run. This avoids changing global
 plugin state and gives you an explicit report for the selected plugins.
 
 ---
