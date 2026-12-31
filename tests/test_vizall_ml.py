@@ -463,3 +463,22 @@ def test_bounded_classifier_diagnostics_keep_rare_observed_classes():
     model, = result["diagnostic_models"]
     assert model["model"] == "logistic_regression"
     assert model["rows"] == 2000
+
+
+@pytest.mark.parametrize(("frame", "title", "undefined"), [
+    ({"a": [1.0, 1.0, 1.0, 1.0], "b": [1.0, 3.0, 2.0, 1.0]}, "Correlation heatmap", 3),
+    ({"a": ["a"] * 4, "b": ["a", "b", "c", "c"]}, "Categorical association", 2),
+])
+def test_heatmaps_label_unavailable_values_in_a_readable_color(frame, title, undefined):
+    view = pd.DataFrame(frame).viz_eda()
+    axis = view["figures"][view["plot_titles"].index(title)].axes[0]
+    labels = {text.get_position(): text for text in axis.texts}
+    unavailable = [text for text in labels.values() if text.get_text() == "N/A"]
+    assert len(labels) == 4 and len(unavailable) == undefined
+    assert labels[(1, 0)] in unavailable and labels[(0, 1)] in unavailable
+    assert {text.get_text() for text in labels.values()} == {"N/A", "1.00"}
+    background = np.array(matplotlib.colors.to_rgb(axis.get_facecolor()))
+    for text in unavailable:
+        assert np.abs(np.array(matplotlib.colors.to_rgb(text.get_color())) - background).min() > 0.5
+    # The matrix keeps the undefined values.
+    assert np.ma.masked_invalid(axis.images[0].get_array()).mask.sum() == undefined

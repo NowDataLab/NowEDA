@@ -519,6 +519,6 @@ def test_heatmap_calculation_failure_is_visible_as_unavailable(monkeypatch):
     monkeypatch.setattr(plt, "show", capture)
     try:
         pd.DataFrame({"a": list("aabb") * 20, "b": list("xxyy") * 20}).eda.vizall()
-        assert labels.count(("N/A", "black")) == 2
+        assert labels.count(("N/A", "white")) == 2
     finally:
         plt.close("all")

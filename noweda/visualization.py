@@ -923,6 +923,15 @@ def render_vizall(
         return _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
 
 
+def _heatmap_value(ax, column, row, value, dark_cell):
+    """Write a cell's value. A cell without one shows the axes background."""
+    if pd.isna(value):
+        text, color = "N/A", ax.title.get_color()
+    else:
+        text, color = "{:.2f}".format(value), "white" if dark_cell else "black"
+    ax.text(column, row, text, ha="center", va="center", fontsize=7, color=color)
+
+
 def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt):
     diagnostics = build_visual_diagnostics(df, report, target=target, problem_type=problem_type)
     diagnostic_tools = _sklearn_tools()
@@ -1165,8 +1174,7 @@ def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
         for row in range(len(corr_columns)):
             for column_index in range(len(corr_columns)):
                 value = corr.iloc[row, column_index]
-                ax.text(column_index, row, "{:.2f}".format(value), ha="center", va="center", fontsize=7,
-                        color="white" if abs(value) > 0.5 else "black")
+                _heatmap_value(ax, column_index, row, value, abs(value) > 0.5)
         ax.set_title("Correlation Heatmap (ranked numeric features)")
         fig.tight_layout()
         plt.show()
@@ -1291,9 +1299,7 @@ def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
         for row in range(len(columns)):
             for column_index in range(len(columns)):
                 value = matrix[row, column_index]
-                ax.text(column_index, row, "N/A" if np.isnan(value) else "{:.2f}".format(value),
-                        ha="center", va="center", fontsize=7,
-                        color="white" if pd.notna(value) and value >= 0.5 else "black")
+                _heatmap_value(ax, column_index, row, value, value >= 0.5)
         ax.set_title("Categorical Association (Cramér's V)")
         fig.tight_layout()
         plt.show()
