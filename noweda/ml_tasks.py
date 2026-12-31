@@ -211,7 +211,7 @@ def _target_candidates(df, results):
 
 
 def _assessment_features(df, selected_features, results, candidates):
-    """Exclude likely identifiers and possible outcomes from automatic unsupervised guidance."""
+    """Keep varying predictors for automatic unsupervised guidance."""
     schema = results.get("schema", {})
     candidate_columns = {candidate["column"] for candidate in candidates}
     id_features = [
@@ -224,15 +224,27 @@ def _assessment_features(df, selected_features, results, candidates):
     excluded_candidates = [
         column for column in selected_features if column in candidate_columns
     ]
-    usable = [
-        column for column in selected_features
-        if column not in id_features and column not in excluded_candidates
-    ]
+    usable = []
+    positions = []
+    nonvarying = []
     # pandas 1.3 cannot select a mixed list of labels that includes a tuple via
     # ``.loc[:, labels]``. Positional selection preserves the requested labels
     # and works across every supported pandas version.
-    positions = [_column_position(df, column, "Feature") for column in usable]
-    return df.iloc[:, positions].copy(), usable, id_features, excluded_candidates
+    for column in selected_features:
+        if column in id_features or column in candidate_columns:
+            continue
+        position = _column_position(df, column, "Feature")
+        series = df.iloc[:, position]
+        if series.dtype.kind in ("f", "c"):
+            series = series[np.isfinite(series)]
+        elif pd.api.types.is_object_dtype(series.dtype) or isinstance(series.dtype, pd.CategoricalDtype):
+            series = series[~series.isin([np.inf, -np.inf])]
+        if series.nunique() < 2:
+            nonvarying.append(column)
+            continue
+        usable.append(column)
+        positions.append(position)
+    return df.iloc[:, positions].copy(), usable, id_features, excluded_candidates, nonvarying
 
 
 def _assessment_direction(problem_type, recommendations, profile):
@@ -720,7 +732,7 @@ def _automatic_assessment(df, report, features=None, target=None, target_summary
     else:
         _, selected_features = _feature_frame(df, target=target, features=features)
     candidates = _target_candidates(df, results)
-    feature_df, usable_features, id_features, candidate_features = _assessment_features(
+    feature_df, usable_features, id_features, candidate_features, nonvarying = _assessment_features(
         df, selected_features, results, candidates
     )
     selected_results = _selected_results(results, usable_features)
@@ -742,6 +754,11 @@ def _automatic_assessment(df, report, features=None, target=None, target_summary
         warnings.append(
             "Possible target column(s) were excluded from automatic unsupervised guidance: {}."
             .format(candidate_features)
+        )
+    if nonvarying:
+        warnings.append(
+            "Excluded {} because each has fewer than two distinct usable values. "
+            "Missing and nonfinite numeric values do not count.".format(nonvarying)
         )
     if len(usable_features) < 2:
         unsupervised_readiness = "low"
