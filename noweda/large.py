@@ -107,7 +107,7 @@ class LargeDataset:
         self._check_source()
         if self._columns is None:
             self._columns = list(self._connection.execute("DESCRIBE noweda_source").fetchdf()["column_name"])
-        return self._columns
+        return list(self._columns)  # a copy, so that editing it cannot change the dataset
 
     @property
     def row_count(self) -> int:
