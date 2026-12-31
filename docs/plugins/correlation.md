@@ -14,7 +14,26 @@ import noweda
 
 ## What It Does
 
-The Correlation plugin computes the **Pearson correlation coefficient** between every pair of numeric columns. It only operates on columns with a numeric dtype — string, datetime, and boolean columns are excluded.
+The Correlation plugin computes the **Pearson correlation coefficient** between
+pairs of dense numeric columns. String, datetime, and boolean columns are
+excluded. Sparse numeric columns are skipped because pandas would expand them
+into a dense array during correlation, which can increase memory use.
+See [Sparse and Arrow columns](../api-reference.md#sparse-and-arrow-columns)
+for details.
+
+```python
+import pandas as pd
+import noweda
+
+df = pd.DataFrame({
+    "hours": pd.arrays.SparseArray([1, 2, 3]),
+    "amount": [1.0, 3.0, 5.0],
+})
+print(df.correlation_eda().columns.tolist())  # ['amount']
+
+dense = df.assign(hours=[1, 2, 3])
+print(dense.correlation_eda().columns.tolist())  # ['hours', 'amount']
+```
 
 ---
 
@@ -42,7 +61,7 @@ The result is a nested dictionary representing the full correlation matrix.
 }
 ```
 
-If there are no numeric columns: returns `{}`.
+If there are no eligible columns, the plugin returns `{}`.
 
 ---
 
