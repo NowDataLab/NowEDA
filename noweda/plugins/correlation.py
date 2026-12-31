@@ -12,4 +12,8 @@ class CorrelationPlugin(BasePlugin):
         numeric_df = numeric_df.iloc[:, dense]
         if numeric_df.empty:
             return {}
+        # Casting timedeltas directly to float turns NaT into a finite integer sentinel.
+        for column, dtype in numeric_df.dtypes.items():
+            if dtype.kind == "m":
+                numeric_df[column] = numeric_df[column].dt.total_seconds()
         return numeric_df.corr().to_dict()
