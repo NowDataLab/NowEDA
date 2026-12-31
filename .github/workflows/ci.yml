@@ -12,6 +12,8 @@ on:
         value: ${{ jobs.pr-check.outputs.publish }}
       release_version:
         value: ${{ jobs.build.outputs.release_version }}
+      macos_result:
+        value: ${{ jobs.pr-check.outputs.macos_result }}
 
 permissions:
   contents: read
@@ -350,6 +352,7 @@ jobs:
     if: always()
     outputs:
       publish: ${{ steps.gate.outputs.publish }}
+      macos_result: ${{ needs.macos-smoke.result }}
     needs: [lint, test, build, docs-and-linux-smoke, browser-demo, windows-smoke, macos-smoke, dependency-review]
     runs-on: ubuntu-latest
     steps:

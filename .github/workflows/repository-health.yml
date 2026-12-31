@@ -178,12 +178,9 @@ jobs:
 
   report:
     name: Report repository health findings
+    # A successful check may resolve an earlier issue even if another check failed.
     if: >-
-      ${{ !cancelled() && github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main'
-          && (needs.ci.result == 'failure' || needs.compatibility.result == 'failure'
-              || needs.pypi.result == 'failure' || needs.docs.result == 'failure'
-              || (needs.pypi.outputs.legacy != '' && needs.pypi.outputs.legacy != '[]')
-              || (needs.pypi.outputs.advisories != '' && needs.pypi.outputs.advisories != '[]')) }}
+      ${{ !cancelled() && github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main' }}
     needs: [ci, compatibility, pypi, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -199,10 +196,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Report failed checks and update dependency issues
+      - name: Report findings and close issues for recovered checks
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RESULT: ${{ needs.ci.result }}
+          MACOS_RESULT: ${{ needs.ci.outputs.macos_result }}
           COMPATIBILITY_RESULT: ${{ needs.compatibility.result }}
           PYPI_RESULT: ${{ needs.pypi.result }}
           SMOKE_RESULT: ${{ needs.pypi.outputs.smoke }}
