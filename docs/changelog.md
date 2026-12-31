@@ -6,8 +6,6 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
-- Allow DataFrame subclasses on either side of a comparison and show N/A for percentage growth from zero rows.
-
 ---
 
 ## [0.3.9]
