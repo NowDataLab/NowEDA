@@ -276,9 +276,11 @@ def test_release_pr_checks_the_actual_version_file(tmp_path, monkeypatch, source
         version.write_text(source, encoding="utf-8")
     changelog = Path("docs/changelog.md")
     changelog.parent.mkdir()
-    changelog.write_text(BASE_CHANGELOG.replace("## Unreleased", "## [0.3.3]"), encoding="utf-8")
+    released = BASE_CHANGELOG.replace("## Unreleased", "## Unreleased\n\n---\n\n## [0.3.3]")
+    changelog.write_text(BASE_CHANGELOG, encoding="utf-8")
+    monkeypatch.setattr(pr_requirements, "build_changelog", lambda *args: released)
     errors = pr_requirements.check_contributor_pr(
-        {"body": RELEASE_BODY}, "HEAD^1", ["noweda/_version.py", "docs/changelog.md"],
+        {"body": RELEASE_BODY}, "HEAD^1", ["noweda/_version.py"],
     )
     if error is None:
         assert errors == []
