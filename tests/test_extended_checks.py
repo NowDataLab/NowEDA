@@ -39,7 +39,11 @@ def test_daily_and_pr_workflows_run_the_intended_checks():
     workflows = ROOT / ".github" / "workflows"
     ci = (workflows / "ci.yml").read_text(encoding="utf-8")
     daily = (workflows / "repository-health.yml").read_text(encoding="utf-8")
+    local = (ROOT / "scripts/check_all.py").read_text(encoding="utf-8")
+    assert ci.index("noweda-distributions/*.whl") < ci.index("scripts/check_doc_examples.py")
+    assert "scripts/check_doc_examples.py" in local
     assert "scripts/check_large_data.py" not in ci
+    assert "scripts/check_release_artifacts.py" in local
     compatibility = daily.split("\n  compatibility:", 1)[1].split("\n  welcome:", 1)[0]
     assert "pandas>=1.5,<2" in compatibility
     assert "tests/test_data_consistency.py tests/test_method_consistency.py" in compatibility
