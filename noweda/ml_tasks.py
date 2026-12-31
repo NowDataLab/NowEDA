@@ -943,7 +943,9 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
         warnings.extend(visual["skipped_features"])
         excluded = set(near_perfect) | set(visual["excluded_features"]) | set(visual["leakage_candidates"])
         scoring_features = [column for column in selected_features if column not in excluded]
-        feature_df = feature_df[scoring_features]
+        # A list of True and False labels would select rows instead of columns.
+        feature_df = feature_df.iloc[:, [_column_position(feature_df, column, "Feature")
+                                         for column in scoring_features]]
         visual["pairwise_signals"] = []
         if target_summary["readiness"] != "limited":
             for column, shape in visual["feature_shapes"].items():

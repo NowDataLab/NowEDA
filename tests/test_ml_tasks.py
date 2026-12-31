@@ -366,6 +366,20 @@ def test_features_can_be_selected_and_must_not_include_target():
         _plan(df, target="label", features="keep")
 
 
+@pytest.mark.parametrize("label", [False, True])
+@pytest.mark.parametrize("explicit", [False, True])
+def test_boolean_feature_names_select_columns(label, explicit):
+    frame = pd.DataFrame({label: [2, 4, 5, 8, 1, 3, 4, 5] * 5, "y": [0, 0, 1, 0, 1, 1, 1, 0] * 5})
+    named = frame.rename(columns={label: "amount"})
+
+    plan = frame.ml_eda(target="y", plan=True, features=[label] if explicit else None)
+    expected = named.ml_eda(target="y", plan=True, features=["amount"] if explicit else None)
+
+    assert plan["features"] == [label]
+    assert plan["recommendations"] == expected["recommendations"]
+    assert plan["target_summary"] == expected["target_summary"]
+
+
 def test_non_string_column_labels_are_supported():
     df = pd.DataFrame({0: range(40), ("outcome", 1): [False, True] * 20})
     result = _plan(df, target=("outcome", 1), features=[0])
