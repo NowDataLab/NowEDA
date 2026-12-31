@@ -9,6 +9,11 @@ from collections import Counter
 from functools import partial
 from pathlib import Path
 
+if __package__:
+    from .changelog import NOTES, pending_notes
+else:
+    from changelog import NOTES, pending_notes
+
 CHANGELOG = "docs/changelog.md"
 VERSION_FILE = "noweda/_version.py"
 PACKAGE_FILES = {"pyproject.toml", "setup.py", "MANIFEST.in"}
@@ -224,7 +229,8 @@ def check_dependabot_changes(base, changed_paths):
     return errors
 
 
-def check_requirements(body, changed_paths, base_changelog, candidate_changelog, *, release_version=None, base=None):
+def check_requirements(body, changed_paths, base_changelog, candidate_changelog, *,
+                       release_version=None, base=None, added_notes=False):
     errors = []
     content = sections(body)
     change_type = content.get("change type", "").casefold()
@@ -272,11 +278,16 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog,
                 not changelog_entries(base_changelog, heading)
                 and bool(changelog_entries(candidate_changelog, heading))
             )
-        if CHANGELOG not in changed_paths or not (new_entries or release_notes):
-            errors.append(f"Add a bullet under Unreleased or the new package version in {CHANGELOG}.")
+        if release_version:
+            if CHANGELOG not in changed_paths or not release_notes:
+                errors.append(f"Add release notes under [{release_version}] in {CHANGELOG}.")
+        elif not added_notes and not (CHANGELOG in changed_paths and new_entries):
+            errors.append("Add a new Markdown file with one bullet in changelog.d/.")
     elif status == "not needed":
-        if any(path.startswith("noweda/") or path in PACKAGE_FILES for path in changed_paths):
-            errors.append(f"Package changes require a new entry in {CHANGELOG}.")
+        if added_notes or CHANGELOG in changed_paths:
+            errors.append("Use Status: Added for changelog changes.")
+        elif any(path.startswith("noweda/") or path in PACKAGE_FILES for path in changed_paths):
+            errors.append("Package changes require a new entry in changelog.d/.")
         elif not has_description(changelog.get("reason", "")):
             errors.append("Explain why the changelog entry is not needed.")
     else:
@@ -305,6 +316,42 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog,
     return errors
 
 
+def check_notes(base, changed_paths, release_version, before, after):
+    changed = {p for p in changed_paths if p == str(NOTES) or p.startswith(f"{NOTES}/")}
+    if CHANGELOG in changed_paths and not release_version:
+        # PRs that predate the new policy can finish with their inline entry.
+        # The second parent of GitHub's test merge is the contributor's branch.
+        new_policy = subprocess.check_output(
+            ["git", "ls-tree", "--name-only", "HEAD^2", "--", "scripts/changelog.py"], text=True,
+        )
+        if new_policy or changed or "scripts/changelog.py" in changed_paths:
+            return ["Leave docs/changelog.md for releases. Add a new file in changelog.d/ instead."]
+    if not changed and not release_version:
+        return []
+
+    previous = set(subprocess.check_output(
+        ["git", "ls-tree", "-r", "-z", "--name-only", base, "--", str(NOTES)], text=True,
+    ).split("\0")) - {""}
+    notes = pending_notes()
+    if not release_version:
+        if changed & previous or not changed.issubset({p.as_posix() for p in notes}):
+            return ["Add a new changelog.d/ file. Leave existing notes in place for release."]
+        inline = changelog_entries(before, "Unreleased")
+        if any(note in inline for note in notes.values()):
+            return ["A pending note duplicates an existing Unreleased entry."]
+        return []
+
+    released = changelog_entries(after, f"[{release_version}]")
+    expected = changelog_entries(before, "Unreleased")
+    for path in previous:
+        note = subprocess.check_output(["git", "show", f"{base}:{path}"], text=True)
+        expected[note.strip()[2:].strip()] += 1
+    if (notes or changelog_entries(after, "Unreleased")
+            or any(released[note] != count for note, count in expected.items())):
+        return ["Collect every pending note once under the new version with python scripts/changelog.py --release."]
+    return []
+
+
 def check_contributor_pr(pull_request, base, changed_paths):
     base_changelog = subprocess.check_output(["git", "show", f"{base}:{CHANGELOG}"], text=True)
     changelog = Path(CHANGELOG)
@@ -319,9 +366,14 @@ def check_contributor_pr(pull_request, base, changed_paths):
         if candidate <= previous:
             return [f"The release version in {VERSION_FILE} must increase."]
         release_version = ".".join(map(str, candidate))
-    return check_requirements(
+    try:
+        errors = check_notes(base, changed_paths, release_version, base_changelog, candidate_changelog)
+    except (OSError, ValueError) as error:
+        return [str(error)]
+    added_notes = not release_version and any(p.startswith(f"{NOTES}/") for p in changed_paths)
+    return errors + check_requirements(
         pull_request["body"], changed_paths, base_changelog, candidate_changelog,
-        release_version=release_version, base=base,
+        release_version=release_version, base=base, added_notes=added_notes,
     )
 
 
