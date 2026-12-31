@@ -92,10 +92,13 @@ Starts at **100** and is penalised by anything that would require preprocessing 
 | Missing values (high) | >30% and ≤50% missing per column | −8 per column |
 | Missing values (low) | >0% and ≤30% missing per column | −3 per column |
 | Constant columns | Each zero-variance column | −5 per column |
-| Heavy skew | Each column with `|skewness| > 2` | −5 per column |
+| Heavy skew | Each non-indicator column with `abs(skewness) > 2` | −5 per column |
 | Outliers (many) | >5% of observed numeric values flagged | −10 |
 | Outliers (some) | >1% and ≤5% of observed numeric values flagged | −5 |
 | Text/unknown columns | Each column with role `text` or `unknown` | −3 per column |
+
+See [skewness for 0/1 indicators](plugins/stats.md#skewness-for-01-indicators)
+for a worked example of the skew rule.
 
 Final score is clamped to `[0, 100]`.
 

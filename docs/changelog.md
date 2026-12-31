@@ -6,6 +6,8 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
+- Raise a `ValueError` for unknown `format` names in `missing_eda()` and `outliers_eda()`.
+
 ---
 
 ## [0.3.9]
