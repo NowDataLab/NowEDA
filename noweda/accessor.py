@@ -945,7 +945,7 @@ class NowEDAAccessor:
         """
         self._ensure_analyzed()
 
-        if not isinstance(other_df, type(self._df)):
+        if not isinstance(other_df, pd.DataFrame):
             print("Error: other_df must be a pandas DataFrame")
             return
 
@@ -981,9 +981,9 @@ class NowEDAAccessor:
         print(f"  Dataset 2 : {len(df2):>6,} rows × {len(df2.columns):>3} columns")
         if len(df2) != len(df1):
             change = len(df2) - len(df1)
-            change_pct = change / len(df1) * 100 if len(df1) > 0 else 0
+            change_pct = f"{change / len(df1) * 100:+.1f}%" if len(df1) else "N/A"
             color = _GREEN if change >= 0 else _RED
-            print(f"  Change    : {color}{change:+,} ({change_pct:+.1f}%){_RESET}")
+            print(f"  Change    : {color}{change:+,} ({change_pct}){_RESET}")
 
         # Schema changes
         schema1 = report1.get("results", {}).get("schema", {})
