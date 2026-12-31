@@ -55,6 +55,28 @@ def test_large_mode_rejects_unsupported_format_and_bad_chunksize(tmp_path):
         eda.read(path.with_suffix(".csv"), mode="large", chunksize="10000")
 
 
+@pytest.mark.parametrize("suffix, separator", [(".csv", ","), (".tsv", "\t")])
+def test_blank_lines_follow_the_reading_guide(tmp_path, suffix, separator):
+    path = tmp_path / f"items{suffix}"
+
+    def read(text, mode, **options):
+        path.write_text(text.replace(",", separator), encoding="utf-8")
+        data = eda.read_eda(path, mode=mode, **options)
+        values = data.head().astype(object)
+        missing = data.report_eda()["results"]["missing"]
+        assert data.shape == values.shape
+        assert missing == {name: pytest.approx(values[name].isna().mean()) for name in values}
+        return values.where(values.notna(), None).values.tolist()
+
+    blank = "item\n1\n\n2\n"
+    assert read(blank, "small") == [[1], [2]]
+    assert read(blank, "large") == [[1], [None], [2]]
+    assert read(blank, "small", skip_blank_lines=False) == [[1], [None], [2]]
+    for mode in ("small", "large"):
+        assert read('item\n1\n""\n2\n', mode) == [[1], [None], [2]]
+        assert read("item,qty\n1,5\n\n2,6\n", mode) == [[1, 5], [2, 6]]
+
+
 def test_large_mode_supported_methods_are_clear(tmp_path):
     path = tmp_path / "data.csv"
     _write_csv(path)

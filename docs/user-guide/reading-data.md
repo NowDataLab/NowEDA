@@ -59,6 +59,27 @@ sample. If the source fits within the limit, the method uses all rows.
 Check the returned chart's `scope` or the report's `large_mode` metadata to
 see which rows the findings represent.
 
+### Blank lines in a file with one column
+
+In a file with one column, a blank line and a missing value look the same.
+Small mode skips blank lines, as pandas does. Large mode counts each one as a
+row with a missing value. Both modes read a quoted empty value (`""`) as a
+missing value, and both skip blank lines when a file has two or more columns.
+
+```python
+from pathlib import Path
+from noweda import read_eda
+
+Path("items.csv").write_text("item\n1\n\n2\n")
+
+print(read_eda("items.csv", mode="small").shape)  # (2, 1)
+print(read_eda("items.csv", mode="large").shape)  # (3, 1)
+```
+
+If the blank lines carry no meaning, remove them from the file before you open
+it in large mode. To keep them as missing values in small mode, pass
+`skip_blank_lines=False`.
+
 ### Process every row in batches
 
 `read_chunked_eda()` uses pandas to iterate over delimited text, including
