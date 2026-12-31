@@ -101,13 +101,18 @@ from noweda.scoring.scorer import Scorer
 
 
 class ExtendedScorer(Scorer):
-    def compute(self, results):
-        scores = super().compute(results)   # run base scoring
+    def compute(self, results, explain=False):
+        scores, breakdown = super().compute(results, explain=True)   # run base scoring
 
-        phone = results.get("phone", {})
-        scores["risk"] += len(phone) * 10  # +10 per phone column
+        points = len(results.get("phone", {})) * 10  # +10 per phone column
+        scores["risk"] += points
+        breakdown.append({
+            "rule": "phone",
+            "reason": "10 risk points per column with phone numbers",
+            "contributions": {"data_quality": 0, "risk": points, "model_readiness": 0},
+        })
 
-        return scores
+        return (scores, breakdown) if explain else scores
 ```
 
 ---
@@ -121,8 +126,8 @@ from noweda.insights.generator import InsightGenerator
 
 
 class ExtendedInsightGenerator(InsightGenerator):
-    def generate(self, results, scores):
-        insights = super().generate(results, scores)
+    def generate(self, results, scores, df=None):
+        insights = super().generate(results, scores, df=df)
 
         phone = results.get("phone", {})
         for col, info in phone.items():
@@ -139,6 +144,10 @@ class ExtendedInsightGenerator(InsightGenerator):
 
 ## Step 6 — Wire everything into a custom engine
 
+Start with the report from the base engine. It runs the plugins and fills in
+`dimensions` and `encoding_details`, which the HTML export also uses. Then
+replace the parts that your classes extend.
+
 ```python
 from noweda.core.engine import AutoEDAEngine
 
@@ -147,14 +156,17 @@ class SecureEngine(AutoEDAEngine):
     """Engine with phone detection, extended scoring, and custom insights."""
 
     def run_df(self, df):
-        results = {}
-        for plugin in self.plugins:
-            results[plugin.name] = plugin.run(df)
+        report = super().run_df(df)
 
-        scores = ExtendedScorer().compute(results)
-        insights = ExtendedInsightGenerator().generate(results, scores)
+        scores, breakdown = ExtendedScorer().compute(report["results"], explain=True)
+        report["scores"] = scores
+        report["score_breakdown"] = breakdown
+        if not df.empty:
+            report["insights"] = ExtendedInsightGenerator().generate(
+                report["results"], scores, df=df
+            )
 
-        return {"results": results, "scores": scores, "insights": insights}
+        return report
 
 
 # Use it
@@ -180,4 +192,9 @@ import noweda
 standard_report = df.report_eda()
 custom_report = engine.run_df(df)
 print(custom_report["results"]["phone"])
+# {'contact': {'phones_detected': 2}}
+
+# The custom report has every field of the standard one
+print(set(standard_report) - set(custom_report))
+# set()
 ```
