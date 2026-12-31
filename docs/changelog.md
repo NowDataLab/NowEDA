@@ -6,6 +6,7 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
+- Keep the base columns in schema and statistics tables when the input has no columns.
 - Flag infinite values in column reviews and insights without treating them as missing.
 - Show True and False counts and observed-value percentages when profiling boolean columns.
 - Keep numeric column names such as years out of the data rows when reading delimited files in large mode.

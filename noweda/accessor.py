@@ -154,6 +154,10 @@ class NowEDAAccessor:
         """Return Column, dtype, role, confidence, unique and uniqueness_ratio."""
         self._ensure_analyzed()
         schema = self._report["results"].get("schema", {})
+        if not schema:
+            return pd.DataFrame(columns=[
+                "Column", "dtype", "role", "confidence", "unique", "uniqueness_ratio",
+            ])
         df_result = pd.DataFrame(schema).T
         df_result.index.name = "Column"
         return df_result.reset_index()
@@ -167,6 +171,8 @@ class NowEDAAccessor:
         """
         self._ensure_analyzed()
         stats = self._report["results"].get("stats", {})
+        if not stats:
+            return pd.DataFrame(columns=["Column", "dtype", "count", "missing", "unique"])
         df_result = pd.DataFrame(stats).T
         df_result.index.name = "Column"
         return df_result.reset_index()
