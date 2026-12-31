@@ -394,7 +394,7 @@ def build_visual_diagnostics(
         if associations:
             top = associations[0]
             observations.append(
-                "Strongest displayed univariate association: {} ({:.2f}).".format(
+                "Strongest measured univariate association: {} ({:.2f}).".format(
                     _label(top["column"]), top["score"]
                 )
             )

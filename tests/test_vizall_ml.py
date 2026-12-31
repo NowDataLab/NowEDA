@@ -245,6 +245,16 @@ def test_vizall_rejects_missing_or_empty_target():
         frame.eda.vizall(target="target")
 
 
+@pytest.mark.parametrize(("max_plots", "selected"), [(1, []), (2, ["x"])])
+def test_association_observation_does_not_claim_a_displayed_panel(max_plots, selected):
+    frame = pd.DataFrame({"x": [1, 4, 2, 1], "y": [0, 1, 0, 1]})
+    view = frame.viz_eda(target="y", max_plots=max_plots)
+    assert view["plots_generated"] == max_plots
+    assert view["selected_features"] == selected
+    assert "Strongest measured univariate association: x (0.41)." in view["observations"]
+    assert not any("displayed" in note for note in view["observations"])
+
+
 def test_vizall_sampling_scope_is_returned(capsys):
     frame = _classification_frame(rows=100)
 
