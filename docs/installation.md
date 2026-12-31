@@ -18,9 +18,8 @@ NowEDA's core dependencies are installed automatically:
 | `fonttools` | ≥ 4.60.2 on Python 3.9+ | Font handling for Matplotlib |
 | `scipy` | ≥ 1.7 | Scientific routines for visual diagnostics |
 | `scikit-learn` | ≥ 1.0 on Python 3.8, ≥ 1.5 on Python 3.9+ | Fitted visual diagnostics |
-| `pyspark` | ≥ 3.4 | Spark execution path for large Parquet and ORC files in small mode |
 | `duckdb` | ≥ 1.1 | Disk-backed large-mode analytics |
-| `pyarrow` | ≥ 14 and < 26 | Columnar file support and interchange |
+| `pyarrow` | ≥ 14 and < 26 | Parquet, Feather, and ORC reading |
 | `openpyxl` | ≥ 3.1 | Excel (.xlsx) reading |
 | `lxml` | ≥ 4.6 | XML and HTML parsing |
 
@@ -51,9 +50,12 @@ the active kernel. Run `import noweda` in the next cell.
 
 This includes CSV, gzip-compressed CSV, TSV, TAB, TXT, XLSX/XLSM,
 JSON/JSONL, XML, HTML, Stata, SAS, Pickle, Parquet, Feather, and ORC.
-Explicit `mode="large"` keeps CSV, gzip-compressed CSV, TSV, TAB, TXT, and
-Parquet sources on disk for the supported analysis methods. The standard
-install also includes charts and fitted model visuals through `df.viz_eda()`.
+You can read these files without PySpark or Java. The standard install also
+includes charts and fitted model visuals through `df.viz_eda()`.
+
+Use [large mode](user-guide/reading-data.md#basic-usage) to keep CSV,
+gzip-compressed CSV, TSV, TAB, TXT, or Parquet files on disk. DuckDB reads
+the file and NowEDA analyzes a sample.
 
 ---
 

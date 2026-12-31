@@ -286,17 +286,12 @@ jobs:
           & $python -m pip check
           $installed = Get-ChildItem -LiteralPath 'noweda-smoke-venv' -Recurse -File -Force |
             Measure-Object -Property Length -Sum
-          $sparkPath = 'noweda-smoke-venv/Lib/site-packages/pyspark'
-          $sparkBytes = 0
-          if (Test-Path -LiteralPath $sparkPath) {
-            $spark = Get-ChildItem -LiteralPath $sparkPath -Recurse -File -Force |
-              Measure-Object -Property Length -Sum
-            $sparkBytes = $spark.Sum
+          if (Test-Path -LiteralPath 'noweda-smoke-venv/Lib/site-packages/pyspark') {
+            throw "The standard NowEDA installation unexpectedly pulled in PySpark."
           }
           $measurements = [ordered]@{
             pip_seconds = [math]::Round($timer.Elapsed.TotalSeconds, 2)
             environment_bytes = [long]$installed.Sum
-            pyspark_bytes = [long]$sparkBytes
           }
           Write-Output ('Standard install measurements: ' + ($measurements | ConvertTo-Json -Compress))
       - name: Run the CLI, Jupyter, and Chrome checks

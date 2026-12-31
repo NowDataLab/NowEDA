@@ -59,6 +59,12 @@ sample. If the source fits within the limit, the method uses all rows.
 Check the returned chart's `scope` or the report's `large_mode` metadata to
 see which rows the findings represent.
 
+For larger uncompressed CSV, TSV, TAB and TXT files, DuckDB can use up to
+four threads for the first row count. NowEDA saves the count for later calls
+and uses one thread for previews and sampling to keep row order reproducible.
+If DuckDB has trouble splitting a quoted field across lines, NowEDA retries
+the read once in sequence. It still reports malformed rows.
+
 ### Check how the CSV reader interprets missing values
 
 A missing rate can change even when both modes read every row. For example,
@@ -287,25 +293,30 @@ df = read_eda("data.html", match="Revenue")   # match by text
 
 ### Parquet / Feather / ORC
 
-PyArrow is included in the standard `pip install noweda` package.
-For Parquet or ORC files of at least 128 MiB, small mode can try Spark when
-you pass no reader options. It still returns a pandas DataFrame and falls
-back to the pandas reader if Spark fails.
+In small mode (the default), `read_eda()` uses pandas and PyArrow for these
+formats at any file size. Both come with NowEDA. The resulting DataFrame
+must fit in memory. Use `columns=` to load only the columns you need.
 
 === "Parquet"
 
     ```python
     df = read_eda("data.parquet")
 
-    # Specific columns (efficient — only reads those columns from disk)
+    # Load three columns into memory
     df = read_eda("data.parquet", columns=["id", "amount", "date"])
 
-    # Specific row groups
+    # Filter by amount
     df = read_eda("data.parquet", filters=[("amount", ">", 1000)])
     ```
 
-    Parquet is the industry standard for large analytical datasets.
-    It stores data column-by-column with compression — much faster than CSV for big files.
+    To keep the file on disk, use `mode="large"`. DuckDB reads the Parquet
+    file and NowEDA analyzes a sample. Use small mode for `columns=` or
+    `filters=`.
+
+    ```python
+    data = read_eda("data.parquet", mode="large")
+    data.stats_eda()
+    ```
 
 === "Feather"
 
@@ -314,7 +325,7 @@ back to the pandas reader if Spark fails.
     df = read_eda("data.feather", columns=["col1", "col2"])
     ```
 
-    Feather is optimized for fast read/write within Python/R workflows.
+    NowEDA reads Feather files in small mode only.
 
 === "ORC"
 
@@ -323,7 +334,8 @@ back to the pandas reader if Spark fails.
     df = read_eda("data.orc", columns=["id", "value"])
     ```
 
-    ORC is common in Hadoop and Spark pipelines.
+    NowEDA reads ORC files in small mode only. Selected columns may appear
+    in their original file order.
 
 ---
 
@@ -423,12 +435,14 @@ read_eda("missing.csv")
 # FileNotFoundError: File not found: missing.csv
 ```
 
-### Missing optional dependency
+### Missing PyArrow
 
 ```python
 read_eda("data.parquet")
-# Reinstall NowEDA to include its standard pyarrow dependency.
 ```
+
+If the error mentions a missing `pyarrow` package, run
+`python -m pip install noweda` in the same environment as your script.
 
 ---
 

@@ -347,19 +347,10 @@ def test_jsonl_defaults_and_chunk_validation(tmp_path):
             noweda.read_chunked(path, chunksize=size)
 
 
-def test_large_csv_options_and_parquet_options_bypass_spark(tmp_path, monkeypatch):
-    import noweda.io as io
-    def unexpected_spark(*args, **kwargs):
-        pytest.fail("Pandas reader options must never be sent to Spark")
-    monkeypatch.setattr(io, "_load_with_spark", unexpected_spark)
-    monkeypatch.setattr(io.os.path, "getsize", lambda _: 512 * 1024 * 1024)
+def test_csv_reader_preserves_leading_zeros_in_selected_columns(tmp_path):
     path = tmp_path / "rows.csv"
     path.write_text("id,other\n001,x\n002,y\n")
     assert noweda.read(path, dtype={"id": str}, usecols=["id"])["id"].tolist() == ["001", "002"]
-    pytest.importorskip("pyarrow")
-    parquet = tmp_path / "rows.parquet"
-    pd.DataFrame({"a": [1], "b": [2]}).to_parquet(parquet)
-    assert list(noweda.read(parquet, columns=["a"]).columns) == ["a"]
 
 
 def test_categorical_heatmap_preserves_associations(monkeypatch):

@@ -8,6 +8,7 @@ Every method that uses that sample announces it before returning a result.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, Optional
 
@@ -15,7 +16,9 @@ import pandas as pd
 
 from noweda.io import _DEFAULT_LARGE_SAMPLE, _extension
 
-_LARGE_FORMATS = {".csv", ".csv.gz", ".tsv", ".tab", ".txt", ".parquet"}
+_PLAIN_TEXT_FORMATS = {".csv", ".tsv", ".tab", ".txt"}
+_LARGE_FORMATS = _PLAIN_TEXT_FORMATS | {".csv.gz", ".parquet"}
+_COUNT_BYTES_PER_THREAD = 8 * 1024 * 1024
 
 
 def _analysis_rows(sample, default):
@@ -73,7 +76,7 @@ class LargeDataset:
         except OSError as exc:
             raise ValueError(message) from exc
 
-    def _create_source_view(self) -> None:
+    def _create_source_view(self, *, sequential=False) -> None:
         ext = _extension(self.path)
         if ext not in _LARGE_FORMATS:
             supported = ", ".join(sorted(_LARGE_FORMATS))
@@ -99,8 +102,28 @@ class LargeDataset:
                 ".tab": header + ", delim='\\t'",
                 ".csv.gz": header + ", compression='gzip'",
             }
-            source = f"read_csv_auto('{quoted_path}', hive_partitioning=false{options.get(ext, '')})"
-        self._connection.execute(f"CREATE VIEW noweda_source AS SELECT * FROM {source}")
+            reader_options = options[ext] + (", parallel=false" if sequential else "")
+            source = f"read_csv_auto('{quoted_path}', hive_partitioning=false{reader_options})"
+        self._connection.execute(f"CREATE OR REPLACE VIEW noweda_source AS SELECT * FROM {source}")
+        self._parallel_csv = ext in _PLAIN_TEXT_FORMATS and not sequential
+
+    def _query_source(self, sql, *args, scalar=False):
+        def read():
+            # DuckDB can defer parsing until rows are fetched.
+            result = self._connection.execute(sql, *args)
+            return result.fetchone()[0] if scalar else result.fetchdf()
+
+        try:
+            return read()
+        except (self._duckdb.InvalidInputException, self._duckdb.NotImplementedException):
+            if not self._parallel_csv:
+                raise
+            # Even with one thread, DuckDB can split a quoted multiline field
+            # at a buffer boundary. Retry once without splitting, keeping strict
+            # parsing for malformed files and the same reader for later queries.
+            self._check_source()
+            self._create_source_view(sequential=True)
+            return read()
 
     @property
     def columns(self) -> list[str]:
@@ -113,8 +136,26 @@ class LargeDataset:
     def row_count(self) -> int:
         self._check_source()
         if self._row_count is None:
-            self._row_count = int(self._connection.execute("SELECT count(*) FROM noweda_source").fetchone()[0])
+            count = self._count_rows()
+            self._check_source()
+            self._row_count = count
         return self._row_count
+
+    def _count_rows(self) -> int:
+        # Only a plain-text count needs a full, splittable scan. Parquet has
+        # metadata and a gzip stream cannot be split at arbitrary offsets.
+        threads = 1
+        if self._parallel_csv:
+            size = self._snapshot[2]  # st_size from _file_state()
+            threads = max(1, min(4, os.cpu_count() or 1, size // _COUNT_BYTES_PER_THREAD))
+        if threads > 1:
+            self._connection.execute(f"SET threads = {threads}")
+        try:
+            return int(self._query_source("SELECT count(*) FROM noweda_source", scalar=True))
+        finally:
+            if threads > 1:
+                # RESET would use DuckDB's default, which can change the sample.
+                self._connection.execute("SET threads = 1")
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -134,9 +175,7 @@ class LargeDataset:
             raise TypeError("n must be an integer")
         if n < 0:
             n = max(self.row_count + n, 0)
-        preview = self._connection.execute(
-            "SELECT * FROM noweda_source LIMIT ?", [n]
-        ).fetchdf()
+        preview = self._query_source("SELECT * FROM noweda_source LIMIT ?", [n])
         self._check_source()
         return preview
 
@@ -152,11 +191,11 @@ class LargeDataset:
                 names = {name.lower() for name in self.columns}
                 while ordinal in names:
                     ordinal += "_"
-                self._cached_sample = self._connection.execute(
+                self._cached_sample = self._query_source(
                     f"SELECT * EXCLUDE ({ordinal}) FROM "
                     f"(SELECT *, row_number() OVER () AS {ordinal} FROM noweda_source) "
                     f"USING SAMPLE reservoir({rows} ROWS) REPEATABLE (42) ORDER BY {ordinal}"
-                ).fetchdf()
+                )
         self._check_source()
         return self._cached_sample
 
