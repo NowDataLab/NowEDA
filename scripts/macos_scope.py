@@ -20,6 +20,8 @@ def portable(path):
     if path in PORTABLE_FILES:
         return True
     suffix = PurePosixPath(path).suffix.lower()
+    if path.startswith("changelog.d/"):
+        return suffix == ".md"
     if path.startswith("docs/"):
         return path != TUTORIAL and suffix in DOC_EXTENSIONS
     return suffix == ".py" and path.startswith((
