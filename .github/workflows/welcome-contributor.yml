@@ -71,6 +71,8 @@ jobs:
               `- Fill in the [required PR details](${docs}/CONTRIBUTING.md#before-requesting-review).`,
               "- Try the package with the [NowEDA Quick Start](https://nowdatalab.github.io/NowEDA/quickstart/).",
               "",
+              `⭐ **Enjoying NowEDA?** Consider starring [the repository on GitHub](${repository.html_url}) to help others discover it.`,
+              "",
               "Welcome messages stop after your first merged PR.",
             ].join("\n");
             for (const pr of candidates) {

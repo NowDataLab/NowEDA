@@ -6,11 +6,16 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
+- Keep scaling advice consistent when an integer column spans more than its storage type can represent.
+
+---
+
+## [0.3.9]
+
 - Flag infinite values in column reviews and insights without treating them as missing.
 - Show True and False counts and observed-value percentages when profiling boolean columns.
 - Keep numeric column names such as years out of the data rows when reading delimited files in large mode.
 - Base supervised model rankings and predictor preparation on labeled rows while reporting full target coverage.
-- Keep scaling advice consistent when an integer column spans more than its storage type can represent.
 - Check regression coverage on bug fixes, run documentation examples, and verify both package formats before publishing.
 - Skip K-Means preview candidates when the silhouette sample has an invalid number of distinct cluster labels.
 - Preserve exact integer minima and maxima in statistics and reports, even above 2⁵³.
