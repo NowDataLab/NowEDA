@@ -39,7 +39,7 @@ def _analysis_sample(df, sample, method_name):
 
 def _check_display_format(value):
     """Reject a misspelled display format instead of silently using another unit."""
-    if value not in ("number", "percentage"):
+    if not isinstance(value, str) or value not in ("number", "percentage"):
         raise ValueError(f"format must be 'number' or 'percentage', got {value!r}")
 
 

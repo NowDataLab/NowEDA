@@ -3,6 +3,7 @@ import subprocess
 import sys
 from textwrap import dedent
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -277,7 +278,7 @@ def test_missing_table_runs_without_building_a_full_report(monkeypatch):
 
 
 @pytest.mark.parametrize("method", ["missing_eda", "outliers_eda"])
-@pytest.mark.parametrize("name", ["percent", "Percentage", "", None])
+@pytest.mark.parametrize("name", ["percent", "Percentage", "", None, pd.NA, np.array(["number"])])
 def test_unknown_display_format_names_both_options(method, name):
     frame = pd.DataFrame({"amount": [1, 2, 3, 4, None, 100]})
     with pytest.raises(ValueError, match="'number' or 'percentage'"):
