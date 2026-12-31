@@ -73,6 +73,23 @@ def test_direct_methods_forward_arguments_and_print_comparison(capsys):
     assert "Repeated rows: 1 → 0" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("index", [[], [1, 2, 3]])
+def test_tables_keep_base_columns_without_input_columns(index):
+    df = pd.DataFrame(index=index)
+    schema = df.schema_eda()
+    stats = df.stats_table_eda()
+
+    assert len(schema) == len(stats) == 0
+    assert list(schema) == ["Column", "dtype", "role", "confidence", "unique", "uniqueness_ratio"]
+    assert list(stats) == ["Column", "dtype", "count", "missing", "unique"]
+
+
+def test_tables_keep_input_columns_without_rows():
+    df = pd.DataFrame(columns=["item", "amount"])
+    assert df.schema_eda()["Column"].tolist() == ["item", "amount"]
+    assert df.stats_table_eda()["Column"].tolist() == ["item", "amount"]
+
+
 def test_loaders_use_direct_names_and_keep_existing_aliases(tmp_path):
     path = tmp_path / "amounts.csv"
     frame = pd.DataFrame({"amount": [4, 5, 6]})
