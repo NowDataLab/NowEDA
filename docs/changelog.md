@@ -6,8 +6,6 @@ All notable changes to NowEDA are documented here.
 
 ## Unreleased
 
-- Keep the base columns in schema and statistics tables when the input has no columns.
-
 ---
 
 ## [0.3.9]
