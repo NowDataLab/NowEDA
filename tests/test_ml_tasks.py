@@ -417,6 +417,32 @@ def test_supervised_scores_ignore_rows_without_targets(rows):
     assert frame.report_eda()["dimensions"]["rows"] == rows
 
 
+@pytest.mark.parametrize("problem_type", ["clustering", "dimensionality_reduction"])
+def test_boolean_features_get_the_same_guidance_as_categories(problem_type):
+    flags = pd.DataFrame({"a": [True, True, False, False] * 30, "b": [True, False, True, False] * 30})
+
+    plans = [flags.astype(dtype).ml_eda(problem_type=problem_type, plan=True)
+             for dtype in ("bool", "boolean", "category")]
+
+    assert plans[0]["recommendations"][0]["name"] in (
+        "K-Modes / K-Prototypes", "Multiple Correspondence Analysis",
+    )
+    assert plans[0]["recommendations"] == plans[1]["recommendations"] == plans[2]["recommendations"]
+    assert plans[0]["preprocessing"] == plans[1]["preprocessing"] == plans[2]["preprocessing"]
+
+
+def test_boolean_features_count_next_to_numeric_ones():
+    from noweda.ml_recommendations import _profile
+
+    frame = pd.DataFrame({"flag": [True, False] * 20, "x": range(40), "z": [1.5, 2.5, 4.0, 1.0] * 10})
+
+    profile = _profile(frame, {}, {}, {}, {})
+
+    assert (profile["n_numeric"], profile["n_categorical"]) == (2, 1)
+    assert profile["cat_cols"] == ["flag"]
+    assert profile["mostly_numeric"] and profile["mixed"] and not profile["mostly_categorical"]
+
+
 def test_classification_preprocessing_uses_only_labeled_predictors():
     frame = pd.DataFrame({
         "a": [0., 1., 2., 3.] * 20,
