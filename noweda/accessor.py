@@ -893,7 +893,7 @@ class NowEDAAccessor:
             skewness = col_stats["skewness"]
             print(f"\n{_BOLD}Distribution:{_RESET}")
             if indicator_stats(col_stats):
-                print(f"  Indicator       : {col_stats['mean']:.1%} of observed values are 1")
+                print(f"  Indicator       : {format_rate(col_stats['mean'])} of observed values are 1")
             elif not isfinite(skewness):
                 print("  Skewness        : Unavailable")
             elif abs(skewness) < 0.5:
@@ -914,27 +914,28 @@ class NowEDAAccessor:
 
             for value in (True, False):
                 count = int(value_counts.get(value, 0))
-                pct = count / len(observed) * 100
-                print(f"  {str(value):<20} : {count:>5} ({pct:>5.1f}%)")
+                pct = format_rate(count / len(observed))
+                print(f"  {str(value):<20} : {count:>5} ({pct:>6})")
 
         # Categorical-specific analysis
         elif is_textual(col):
             print(f"\n{_BOLD}Categorical Statistics:{_RESET}")
             print(f"  Top Value       : {col_stats.get('top_value', 'N/A')}")
-            print(f"  Frequency       : {col_stats.get('top_freq', 'N/A')} ({col_stats.get('top_freq', 0) / col_stats['count']:.1%} of observed values)")
+            top_rate = format_rate(col_stats.get("top_freq", 0) / col_stats["count"])
+            print(f"  Frequency       : {col_stats.get('top_freq', 'N/A')} ({top_rate} of observed values)")
 
             value_counts = col.value_counts()
             value_counts = value_counts[value_counts > 0]
             if len(value_counts) <= 10:
                 print(f"\n{_BOLD}All Values:{_RESET}")
                 for val, count in value_counts.items():
-                    pct = count / col_stats["count"] * 100
-                    print(f"  {str(val):<20} : {count:>5} ({pct:>5.1f}%)")
+                    pct = format_rate(count / col_stats["count"])
+                    print(f"  {str(val):<20} : {count:>5} ({pct:>6})")
             else:
                 print(f"\n{_BOLD}Top 10 Values:{_RESET}")
                 for val, count in value_counts.head(10).items():
-                    pct = count / col_stats["count"] * 100
-                    print(f"  {str(val):<20} : {count:>5} ({pct:>5.1f}%)")
+                    pct = format_rate(count / col_stats["count"])
+                    print(f"  {str(val):<20} : {count:>5} ({pct:>6})")
                 print(f"  ... and {len(value_counts) - 10} more unique values")
 
             # Cardinality warning
