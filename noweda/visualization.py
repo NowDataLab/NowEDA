@@ -1101,7 +1101,10 @@ def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
                     ax.legend(fontsize=8)
                 ax.set_xlabel(_label(column))
                 ax.set_ylabel(_label(target))
-            score = next(item["score"] for item in diagnostics["associations"] if item["column"] == column)
+            # A missing label does not equal itself, so compare positions.
+            position = _column_position(df, column)
+            score = next(item["score"] for item in diagnostics["associations"]
+                         if _column_position(df, item["column"]) == position)
             ax.set_title("{} (association {:.2f})".format(_label(column), score))
         title = "Top numeric target relationships"
         _finish_grid(plt, fig, axes, grid_columns, grid_rows, count, title)

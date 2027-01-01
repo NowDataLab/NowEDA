@@ -367,6 +367,22 @@ def test_large_vizall_forwards_target_and_plot_budget(tmp_path):
     assert result["scope"] == {"rows": 80, "sample_rows": 30, "sample_based": True}
 
 
+@pytest.mark.parametrize("label", [float("nan"), 0, "amount"])
+def test_viz_eda_scores_a_feature_with_any_column_label(label):
+    frame = pd.DataFrame({
+        label: [2, 4, 5, 8, 1, 3, 4, 5], "other": [1, None, 3, 4, 4, 2, 1, 1],
+        "y": [0, 0, 1, 0, 1, 1, 1, 0],
+    })
+
+    result = frame.viz_eda(target="y", max_plots=4)
+
+    chart = result["figures"][result["plot_titles"].index("Top numeric target relationships")]
+    named = frame.rename(columns={label: "amount"}) if label == label else frame.set_axis(["amount", "other", "y"], axis=1)
+    scores = {item["column"]: item["score"] for item in named.viz_eda(target="y", max_plots=1)["associations"]}
+    titles = {axis.get_title() for axis in chart.axes if axis.get_title()}
+    assert titles == {f"{label} (association {scores['amount']:.2f})", f"other (association {scores['other']:.2f})"}
+
+
 def test_vizall_supports_mixed_hashable_column_labels():
     frame = pd.DataFrame({
         ("feature", "one"): np.arange(60, dtype=float),
