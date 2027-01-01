@@ -1,0 +1,1 @@
+- Wrap long class names in the target distribution when shortening would make two of them look the same.
