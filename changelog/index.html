@@ -3113,8 +3113,10 @@
 <ul>
 <li>Keep the original file columns and values in large mode when a parent folder has a name such as <code>year=2024</code>.</li>
 <li>Exclude missing durations from correlations and count only valid pairs when highlighting strong relationships.</li>
+<li>Allow clustering previews to fill missing nullable integer values with fractional medians.</li>
 <li>Skip automatic unsupervised model rankings when fewer than two features have distinct usable values.</li>
 <li>Mark supervised guidance unavailable consistently for selected unlabeled targets, even when a problem type is omitted.</li>
+<li>Omit misleading terminal quality, readiness and risk scores when a dataset has no observations.</li>
 <li>Return a copy from <code>data.columns</code> in large mode so editing the list cannot change the dataset.</li>
 <li>Show enough digits in <code>compare_eda()</code> to tell the old and new value of a change apart.</li>
 <li>Keep scaling advice consistent when an integer column spans more than its storage type can represent.</li>
@@ -3126,6 +3128,7 @@
 <li>Allow DataFrame subclasses on either side of a comparison and show N/A for percentage growth from zero rows.</li>
 <li>Suggest a log transform in skew insights only for strictly positive, right-skewed data.</li>
 <li>Keep the base columns in schema and statistics tables when the input has no columns.</li>
+<li>Analyze tables with complex-valued columns. The complex columns are left out of outliers, correlations and charts.</li>
 <li>Label unavailable heatmap values N/A in a color that stays readable on the chart background.</li>
 <li>Describe the strongest association as measured, since a small plot budget can leave its chart out.</li>
 <li>Explain in <code>viz_eda()</code> when every labeled row has the same class instead of suggesting classifiers.</li>
