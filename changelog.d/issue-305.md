@@ -1,0 +1,1 @@
+- Show rare and nearly complete observed-value shares accurately in column profiles instead of rounding them to zero or 100%.
