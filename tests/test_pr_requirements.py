@@ -83,6 +83,35 @@ The report now marks the total in the output table.
 """).replace("Status: Not needed", "Status: Added")
 
 
+@pytest.mark.parametrize("fence", ["~~~", "```", "~~~~"])
+def test_comment_markers_inside_examples_do_not_hide_the_next_heading(fence):
+    body = f"""## Problem
+{fence}python
+start = '<!--'
+# <!-- complete --> stays too
+{fence}
+## Summary
+<!-- Explain what changed
+{fence}
+over several lines -->
+Render a comment.
+"""
+
+    found = pr_requirements.sections(body)
+
+    assert found == {
+        "problem": f"{fence}python\nstart = '<!--'\n# <!-- complete --> stays too\n{fence}",
+        "summary": "Render a comment.",
+    }
+
+
+def test_a_template_comment_alone_is_not_an_answer():
+    found = pr_requirements.sections("## Problem\n<!-- Explain the need -->\n## Summary\nDone")
+
+    assert not pr_requirements.has_description(found["problem"])
+    assert found["summary"] == "Done"
+
+
 def test_documentation_only_pr_can_explain_why_it_needs_no_changelog():
     assert check() == []
     assert check(BODY.replace("Fixes a spelling error in the guide.", "")) == [

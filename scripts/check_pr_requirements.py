@@ -42,6 +42,12 @@ TEST_REFERENCE = re.compile(
     rf"`?({TEST_FILE.pattern})(?:::[\w.-]+)*(?:\[[^\n\]]+\]|:\d+)?`?:?\s+(.+)",
     re.DOTALL,
 )
+# Whichever starts first wins, so a comment marker inside an example stays.
+FENCE_OR_COMMENT = re.compile(
+    r"(?P<fence>^ {0,3}(?P<run>(?P<mark>[`~])(?P=mark){2,}).*?(?:^ {0,3}(?P=run)(?P=mark)*[ \t]*$|\Z))"
+    r"|<!--.*?-->",
+    re.M | re.S,
+)
 PLACEHOLDER_ANSWERS = {"", "none", "n/a", "na", "tbd", "todo", "-", "—", "not run", "not tested", "pending"}
 CHANGE_DETAILS = {
     "bug fix": ("Reproduction", "Before", "Expected behavior"),
@@ -54,7 +60,7 @@ CHANGE_DETAILS = {
 
 def sections(body, level=2):
     """Collect review headings while preserving fenced reproduction and example code."""
-    body = re.sub(r"<!--.*?-->", "", body or "", flags=re.S)
+    body = FENCE_OR_COMMENT.sub(lambda match: match["fence"] or "", body or "")
     heading = re.compile(rf" {{0,3}}{'#' * level}[ \t]+(.+?)\s*$")
     fence = None
     content = None
