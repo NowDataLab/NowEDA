@@ -1,6 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
+from zipfile import BadZipFile
 
 from noweda import read_eda
 from noweda.dtypes import is_textual
@@ -9,22 +10,11 @@ from noweda.insights.findings import findings_to_review
 from noweda.report.html import generate_html_report
 from noweda.report.json import generate_json_report
 
-_BOLD   = "\033[1m"
-_CYAN   = "\033[36m"
-_GREEN  = "\033[32m"
-_YELLOW = "\033[33m"
-_RED    = "\033[31m"
-_RESET  = "\033[0m"
 
-
-def _score_color(val, low=40, mid=70):
-    if isinstance(val, (int, float)):
-        if val >= mid:
-            return f"{_GREEN}{val}{_RESET}"
-        elif val >= low:
-            return f"{_YELLOW}{val}{_RESET}"
-        return f"{_RED}{val}{_RESET}"
-    return str(val)
+def _colors(stream):
+    """Return the bold, cyan, green, yellow, red and reset codes, or empty text for a file or a pipe."""
+    codes = ("\033[1m", "\033[36m", "\033[32m", "\033[33m", "\033[31m", "\033[0m")
+    return codes if stream is not None and stream.isatty() else ("",) * len(codes)
 
 
 def _check_paths(parser, args):
@@ -74,7 +64,7 @@ def main():
         if args.mode != "large":
             parser.error("--sample requires --mode large")
 
-    input_errors = (OSError, ValueError, ImportError, EOFError)
+    input_errors = (OSError, ValueError, ImportError, EOFError, BadZipFile)
     if args.mode == "large":
         try:
             from duckdb import Error as DuckDBError
@@ -110,20 +100,28 @@ def main():
     stats  = results.get("stats", {})
     schema = results.get("schema", {})
 
+    bold, cyan, green, yellow, red, reset = _colors(sys.stdout)
+
+    def score_color(val, low=40, mid=70):
+        if not isinstance(val, (int, float)):
+            return str(val)
+        color = green if val >= mid else yellow if val >= low else red
+        return f"{color}{val}{reset}"
+
     bar = "=" * 72
     thin = "-" * 60
 
     # ── Header ──────────────────────────────────────────────────────────────
-    print(f"\n{_BOLD}{_CYAN}{bar}{_RESET}")
-    print(f"{_BOLD}{_CYAN}  NowEDA · {args.file}{_RESET}")
-    print(f"{_BOLD}{_CYAN}{bar}{_RESET}")
+    print(f"\n{bold}{cyan}{bar}{reset}")
+    print(f"{bold}{cyan}  NowEDA · {args.file}{reset}")
+    print(f"{bold}{cyan}{bar}{reset}")
     source_rows = report.get("large_mode", report["dimensions"])["rows"]
-    print(f"  Rows    : {_BOLD}{source_rows:,}{_RESET}")
-    print(f"  Columns : {_BOLD}{len(df.columns)}{_RESET}")
+    print(f"  Rows    : {bold}{source_rows:,}{reset}")
+    print(f"  Columns : {bold}{len(df.columns)}{reset}")
     if len(df) < source_rows:
         print(f"  Analyzed: {len(df):,} rows (sample-based findings)")
 
-    print(f"\n{_BOLD}Findings to review{_RESET}\n{thin}")
+    print(f"\n{bold}Findings to review{reset}\n{thin}")
     if df.empty:
         print("  There are no observations to review.")
     else:
@@ -134,17 +132,18 @@ def main():
             print("  See the detailed checks below for other findings.")
 
     # ── Scores ───────────────────────────────────────────────────────────────
-    print(f"\n{_BOLD}Scores{_RESET}\n{thin}")
-    dq   = scores.get("data_quality", "N/A")
-    mr   = scores.get("model_readiness", "N/A")
-    risk = scores.get("risk", "N/A")
-    print(f"  Data Quality    : {_score_color(dq)} out of 100")
-    print(f"  Model Readiness : {_score_color(mr)} out of 100")
-    risk_col = f"{_RED}{risk}{_RESET}" if isinstance(risk, (int, float)) and risk > 0 else f"{_GREEN}{risk}{_RESET}"
-    print(f"  Risk            : {risk_col}  (0 = no signals detected)")
+    if not df.empty:
+        print(f"\n{bold}Scores{reset}\n{thin}")
+        dq   = scores.get("data_quality", "N/A")
+        mr   = scores.get("model_readiness", "N/A")
+        risk = scores.get("risk", "N/A")
+        print(f"  Data Quality    : {score_color(dq)} out of 100")
+        print(f"  Model Readiness : {score_color(mr)} out of 100")
+        risk_col = f"{red}{risk}{reset}" if isinstance(risk, (int, float)) and risk > 0 else f"{green}{risk}{reset}"
+        print(f"  Risk            : {risk_col}  (0 = no signals detected)")
 
     # ── Column Overview ───────────────────────────────────────────────────────
-    print(f"\n{_BOLD}Columns{_RESET}\n{thin}")
+    print(f"\n{bold}Columns{reset}\n{thin}")
     col_w = max((len(str(c)) for c in df.columns), default=6) + 2
     role_w = 22
     print(f"  {'Column':<{col_w}} {'Dtype':<14} {'Role':<{role_w}} {'Unique':>8} {'Missing':>8}")
@@ -154,13 +153,13 @@ def main():
         role   = schema.get(col, {}).get("role", "unknown")
         uniq   = df[col].nunique()
         miss   = int(df[col].isna().sum())
-        miss_s = f"{_YELLOW}{miss}{_RESET}" if miss > 0 else f"{miss}"
+        miss_s = f"{yellow}{miss}{reset}" if miss > 0 else f"{miss}"
         print(f"  {str(col):<{col_w}} {dtype:<14} {role:<{role_w}} {uniq:>8} {miss_s:>8}")
 
     # ── Numeric Stats ────────────────────────────────────────────────────────
     num_cols = [c for c in df.columns if df[c].dtype.kind in ("i", "u", "f") and c not in results.get("pii", {})]
     if num_cols:
-        print(f"\n{_BOLD}Numeric Statistics{_RESET}\n{thin}")
+        print(f"\n{bold}Numeric Statistics{reset}\n{thin}")
         print(f"  {'Column':<{col_w}} {'Count':>8} {'Mean':>12} {'Std':>12} {'Min':>10} {'25%':>10} {'50%':>10} {'75%':>10} {'Max':>10} {'Skew':>8}")
         print(f"  {'-'*col_w} {'--------':>8} {'------------':>12} {'------------':>12} {'----------':>10} {'----------':>10} {'----------':>10} {'----------':>10} {'----------':>10} {'--------':>8}")
         for col in num_cols:
@@ -176,13 +175,13 @@ def main():
             skew  = s.get("skewness", float("nan"))
             skew_s = f"{skew:>8.2f}"
             if abs(skew) > 1:
-                skew_s = f"{_YELLOW}{skew_s}{_RESET}"
+                skew_s = f"{yellow}{skew_s}{reset}"
             print(f"  {str(col):<{col_w}} {count:>8,} {mean:>12.4g} {std:>12.4g} {mn:>10.4g} {q25:>10.4g} {med:>10.4g} {q75:>10.4g} {mx:>10.4g} {skew_s}")
 
     # ── Categorical Stats ─────────────────────────────────────────────────────
     cat_cols = [c for c in df.columns if is_textual(df[c])]
     if cat_cols:
-        print(f"\n{_BOLD}Categorical Statistics{_RESET}\n{thin}")
+        print(f"\n{bold}Categorical Statistics{reset}\n{thin}")
         print(f"  {'Column':<{col_w}} {'Count':>8} {'Unique':>8} {'Top Value':<30} {'Freq':>8}")
         print(f"  {'-'*col_w} {'--------':>8} {'--------':>8} {'-'*30} {'--------':>8}")
         for col in cat_cols:
@@ -194,14 +193,14 @@ def main():
             print(f"  {str(col):<{col_w}} {count:>8,} {uniq:>8} {top:<30} {freq:>8,}")
 
     # ── Insights ─────────────────────────────────────────────────────────────
-    print(f"\n{_BOLD}Insights{_RESET}\n{thin}")
+    print(f"\n{bold}Insights{reset}\n{thin}")
     if insights:
         for ins in insights:
             print(f"  • {ins}")
     else:
         print("  No issues detected.")
 
-    print(f"\n{_CYAN}{bar}{_RESET}\n")
+    print(f"\n{cyan}{bar}{reset}\n")
 
     # ── Exports ───────────────────────────────────────────────────────────────
     try:

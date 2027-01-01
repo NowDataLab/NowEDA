@@ -320,6 +320,10 @@ def build_visual_diagnostics(
         if column in pii_columns or _is_identifier(column, series, role):
             excluded.append(column)
             continue
+        if series.dtype.kind == "c":
+            excluded.append(column)
+            skipped.append(f"Skipped {column!r}: complex values cannot be ranked or plotted.")
+            continue
         if target_series is not None:
             paired = series[target_series.notna()].dropna()
             if pd.api.types.is_numeric_dtype(paired.dtype):
@@ -380,7 +384,7 @@ def build_visual_diagnostics(
             if len(counts) >= 2 and int(counts.max()) > 0:
                 minority_share = float(counts.min() / counts.sum())
                 target_summary["minority_share"] = minority_share
-                if minority_share < 0.20:
+                if minority_share < 0.20 and counts.min() >= 2:
                     observations.append(
                         "Class imbalance is visible; prefer stratified validation and imbalance-aware metrics."
                     )
@@ -394,7 +398,7 @@ def build_visual_diagnostics(
         if associations:
             top = associations[0]
             observations.append(
-                "Strongest displayed univariate association: {} ({:.2f}).".format(
+                "Strongest measured univariate association: {} ({:.2f}).".format(
                     _label(top["column"]), top["score"]
                 )
             )
@@ -453,9 +457,18 @@ def build_visual_diagnostics(
             model_signals.append(
                 "The feature screen found limited univariate evidence. Interactions or additional features may warrant investigation."
             )
-        if problem_type == "classification":
+        if problem_type == "classification" and len(counts) < 2:
+            # Nothing can be compared or stratified yet, whatever the feature screen says.
+            model_signals[:] = [
+                f"All {target_summary['observed']:,} labeled rows have the same class: {_label(counts.index[0])}. "
+                "Check the target, or analyze more rows if this is a sample. "
+                "A classifier needs at least two classes."
+            ]
+        elif problem_type == "classification":
             model_signals.append(
-                "Choose between linear and nonlinear classifiers with stratified validation; visual separation alone is not decisive."
+                "Collect more examples of the rare class before splitting the data for validation."
+                if len(counts) >= 2 and counts.min() == 1
+                else "Choose between linear and nonlinear classifiers with stratified validation; visual separation alone is not decisive."
             )
         else:
             model_signals.append(
@@ -834,7 +847,10 @@ def _clustering_diagnostic(plt, df, diagnostics, tools):
             break
     if len(selected) < 2:
         return None
-    working = candidate_frame[selected].copy()
+    # Clustering operates on floating-point data.  Convert the private working
+    # frame before imputation so nullable integer columns can hold fractional
+    # medians without changing the caller's data.
+    working = candidate_frame[selected].astype(float)
     working = working.fillna(working.median(numeric_only=True)).dropna(axis=1)
     if working.shape[1] < 2 or len(working) < 50:
         return None
@@ -921,6 +937,15 @@ def render_vizall(
     style = "dark_background" if "dark_background" in plt.style.available else "default"
     with plt.style.context(style):
         return _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
+
+
+def _heatmap_value(ax, column, row, value, dark_cell):
+    """Write a cell's value. A cell without one shows the axes background."""
+    if pd.isna(value):
+        text, color = "N/A", ax.title.get_color()
+    else:
+        text, color = "{:.2f}".format(value), "white" if dark_cell else "black"
+    ax.text(column, row, text, ha="center", va="center", fontsize=7, color=color)
 
 
 def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt):
@@ -1083,7 +1108,10 @@ def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
                     ax.legend(fontsize=8)
                 ax.set_xlabel(_label(column))
                 ax.set_ylabel(_label(target))
-            score = next(item["score"] for item in diagnostics["associations"] if item["column"] == column)
+            # A missing label does not equal itself, so compare positions.
+            position = _column_position(df, column)
+            score = next(item["score"] for item in diagnostics["associations"]
+                         if _column_position(df, item["column"]) == position)
             ax.set_title("{} (association {:.2f})".format(_label(column), score))
         title = "Top numeric target relationships"
         _finish_grid(plt, fig, axes, grid_columns, grid_rows, count, title)
@@ -1165,16 +1193,18 @@ def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
         for row in range(len(corr_columns)):
             for column_index in range(len(corr_columns)):
                 value = corr.iloc[row, column_index]
-                ax.text(column_index, row, "{:.2f}".format(value), ha="center", va="center", fontsize=7,
-                        color="white" if abs(value) > 0.5 else "black")
+                _heatmap_value(ax, column_index, row, value, abs(value) > 0.5)
         ax.set_title("Correlation Heatmap (ranked numeric features)")
         fig.tight_layout()
         plt.show()
         register(fig, 1, "Correlation heatmap", corr_columns)
 
-    if numeric and budget.remaining:
-        count = budget.take(min(3 if target is None else 2, len(numeric)))
-        columns_to_plot = numeric[:count]
+    # A column without finite values has nothing to draw. It stays in the missing-values chart.
+    measured = [column for column in numeric
+                if np.isfinite(df[column].dropna().to_numpy(dtype=float)).any()]
+    if measured and budget.remaining:
+        count = budget.take(min(3 if target is None else 2, len(measured)))
+        columns_to_plot = measured[:count]
         fig, axes, grid_columns, grid_rows = _grid(plt, count)
         for index, column in enumerate(columns_to_plot):
             ax = axes[index // grid_columns][index % grid_columns]
@@ -1291,9 +1321,7 @@ def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
         for row in range(len(columns)):
             for column_index in range(len(columns)):
                 value = matrix[row, column_index]
-                ax.text(column_index, row, "N/A" if np.isnan(value) else "{:.2f}".format(value),
-                        ha="center", va="center", fontsize=7,
-                        color="white" if pd.notna(value) and value >= 0.5 else "black")
+                _heatmap_value(ax, column_index, row, value, value >= 0.5)
         ax.set_title("Categorical Association (Cramér's V)")
         fig.tight_layout()
         plt.show()

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 from subprocess import CalledProcessError
+import sys
 
 import pytest
 
@@ -11,13 +12,13 @@ def audit_report(*packages):
     return {"dependencies": [{"name": "noweda", "version": "0.3.2", "vulns": []}, *packages]}
 
 
-def test_healthy_and_skipped_checks_open_nothing(monkeypatch):
+def test_no_findings_or_confirmed_successes_need_no_api_calls(monkeypatch):
     def unexpected_api_call(*args, **kwargs):
-        pytest.fail("A healthy run should not call the issue API")
+        pytest.fail("No results to reconcile")
 
     monkeypatch.setattr(health.subprocess, "check_output", unexpected_api_call)
     advisories = health.read_advisories(audit_report(), 0)
-    findings = health.findings_for_run("skipped", "success", "success", "success", advisories)
+    findings = health.findings_for_run("skipped", "skipped", "skipped", "cancelled", advisories)
     assert findings == []
     assert health.add_run_evidence(findings, "NowDataLab/NowEDA", "42", "1", "https://example.org/run") == []
     health.report_issues(findings, "NowDataLab/NowEDA", "https://example.org/run", "abc123")
@@ -244,7 +245,8 @@ def test_advisory_link_alias_enrichment_does_not_report_old_details_again():
     assert health.new_advisory_details(before.advisories, health.new_advisory_details(after.advisories, "")) == ""
 
 
-def test_reporter_appends_new_details_and_opens_an_issue_for_a_new_dependency(monkeypatch):
+@pytest.mark.parametrize("state,action", [("open", "comment"), ("closed", "reopen")])
+def test_reporter_appends_new_details_and_opens_an_issue_for_a_new_dependency(monkeypatch, state, action):
     repo = "NowDataLab/NowEDA"
     already_known = health.DependencyAdvisory("CVE-2026-1", "CVE-2026-1", (("3.8", "1.0"),), ("1.1",))
     updated = health.DependencyAdvisory(
@@ -257,7 +259,7 @@ def test_reporter_appends_new_details_and_opens_an_issue_for_a_new_dependency(mo
         f"{tracked.marker}\n\n{health.new_advisory_details((already_known,), '')}"
         "\n\nA maintainer's investigation notes.\n"
     )
-    old = {"title": tracked.title, "number": 65, "state": "closed", "body": original,
+    old = {"title": tracked.title, "number": 65, "state": state, "body": original,
            "user": {"login": "github-actions[bot]"}}
     comments = [{"body": health.new_advisory_details((new,), ""), "user": {"login": "another-user"}}]
     changes = []
@@ -270,9 +272,10 @@ def test_reporter_appends_new_details_and_opens_an_issue_for_a_new_dependency(mo
 
     def change_issue(command, check):
         assert check
-        body = Path(command[-1]).read_text()
+        body = command[-1] if command[2] == "reopen" else Path(command[-1]).read_text()
         changes.append((command, body))
-        if command[2] == "comment":
+        if command[2] in ("comment", "reopen"):
+            old["state"] = "open"
             comments.append({"body": body, "user": {"login": "github-actions[bot]"}})
 
     monkeypatch.setattr(health.subprocess, "check_output", list_issues)
@@ -281,8 +284,8 @@ def test_reporter_appends_new_details_and_opens_an_issue_for_a_new_dependency(mo
     health.report_issues([tracked], repo, "https://example.org/later-run", "def456")
 
     (comment, append), (create, new_body) = changes
-    assert comment[1:4] == ["issue", "comment", "65"]
-    assert old["state"] == "closed"
+    assert comment[1:4] == ["issue", action, "65"]
+    assert old["state"] == "open"
     assert old["body"] == original
     assert "Python 3.11 with `2.0`" in append and "`2.1`" in append
     assert "Python 3.8 with `1.0`" in append and "CVE-2026-2" in append
@@ -315,3 +318,232 @@ def test_legacy_version_cannot_inject_issue_markup():
     with pytest.raises(ValueError, match="metadata"):
         health.findings_for_run("success", "success", "success", "success", [],
                                 legacy_advisories=[record])
+
+
+BOT = {"login": "github-actions[bot]"}
+REPOSITORY = "NowDataLab/NowEDA"
+
+
+def tracked_issue(number, key, **overrides):
+    marker = health.Finding(key, "", "").marker
+    return {
+        "number": number, "title": "Renamed by a maintainer", "state": "open", "user": BOT,
+        "body": f"{marker}\n\nOriginal failure report.", **overrides,
+    }
+
+
+@pytest.fixture
+def reporter(monkeypatch):
+    """Run the actual report command against an in-memory issue list."""
+    issues, writes = [], []
+    env = {
+        "GITHUB_REPOSITORY": REPOSITORY, "GITHUB_SERVER_URL": "https://github.com",
+        "GITHUB_RUN_ID": "42", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": "abc123",
+        "CI_RESULT": "success", "MACOS_RESULT": "success", "COMPATIBILITY_RESULT": "success",
+        "DOCS_RESULT": "success", "PYPI_RESULT": "success", "SMOKE_RESULT": "success",
+        "ADVISORIES": "[]", "LEGACY_ADVISORIES": "[]", "AUDITED_NOWEDA_VERSION": "0.3.9",
+    }
+
+    def read(command, **kwargs):
+        assert command[:2] == ["gh", "api"]
+        if "--jq" in command:
+            assert "repository-health.yml/runs?branch=main" in command[2]
+            return "42\n"
+        if "/comments?" in command[-1]:
+            return "[[]]"
+        assert command[-1].startswith(f"repos/{REPOSITORY}/issues?state=")
+        listed = issues if "state=all" in command[-1] else [i for i in issues if i["state"] == "open"]
+        return json.dumps([listed[:1], listed[1:]])
+
+    def write(command, check):
+        assert check and command[:2] == ["gh", "issue"]
+        assert command[command.index("--repo") + 1] == REPOSITORY
+        writes.append(command)
+        if command[2] == "close":
+            issue = next(row for row in issues if row["number"] == int(command[3]))
+            assert issue["state"] == "open"
+            issue["state"] = "closed"
+        elif command[2] == "reopen":
+            issue = next(row for row in issues if row["number"] == int(command[3]))
+            assert issue["state"] == "closed"
+            issue["state"] = "open"
+
+    monkeypatch.setattr(health.os, "environ", env)
+    monkeypatch.setattr(sys, "argv", ["repository_health.py", "report"])
+    monkeypatch.setattr(health.subprocess, "check_output", read)
+    monkeypatch.setattr(health.subprocess, "run", write)
+    monkeypatch.setattr(health, "evidence_pages", lambda endpoint: [])
+    return env, issues, writes
+
+
+def test_success_closes_only_open_bot_reports_and_leaves_evidence_once(reporter):
+    env, issues, writes = reporter
+    issues.extend([
+        tracked_issue(269, "source-ci"),
+        tracked_issue(195, "python-compatibility"),
+        tracked_issue(122, "advisory:fonttools"),
+        tracked_issue(1, "source-ci", state="closed"),
+        tracked_issue(2, "source-ci", user={"login": "contributor"}),
+        tracked_issue(3, "source-ci", pull_request={}),
+        tracked_issue(4, "source-ci", title="[Repo health] Main branch tests or build failed", body=None),
+        tracked_issue(5, "unrelated"),
+        tracked_issue(6, "advisory:example:CVE-2026-1"),
+        tracked_issue(7, "source-ci", body="Quoted marker <!-- noweda-health:source-ci -->"),
+    ])
+    health.main()
+    env["GITHUB_RUN_ID"] = "43"
+    health.main()
+    assert [command[2:4] for command in writes] == [
+        ["close", "269"], ["close", "195"], ["close", "122"],
+    ]
+    for command in writes:
+        assert command[command.index("--reason") + 1] == "completed"
+        comment = command[command.index("--comment") + 1]
+        assert "abc123" in comment and "/actions/runs/42/attempts/1" in comment
+    assert "fonttools" in writes[-1][-1]
+
+
+def test_partial_success_only_closes_the_checks_that_passed(reporter):
+    env, issues, writes = reporter
+    env.update(CI_RESULT="failure", COMPATIBILITY_RESULT="skipped", PYPI_RESULT="failure")
+    for number, key in enumerate(("source-ci", "macos-smoke", "python-compatibility", "pypi-smoke",
+                                  "dependency-audit", "published-docs", "advisory:example"), start=1):
+        issues.append(tracked_issue(number, key))
+    health.main()
+    assert [command[2:4] for command in writes] == [
+        ["close", "2"], ["close", "4"], ["close", "6"],
+    ]
+
+
+@pytest.mark.parametrize("result", ["cancelled", "skipped", "", None])
+def test_inconclusive_results_never_resolve_issues(reporter, result):
+    env, issues, writes = reporter
+    for key in list(env):
+        if key.endswith("_RESULT"):
+            if result is None:
+                del env[key]
+            else:
+                env[key] = result
+    issues.extend(tracked_issue(i, key) for i, key in enumerate(health.RECOVERY_MESSAGES, 1))
+    issues.append(tracked_issue(20, "advisory:example"))
+    health.main()
+    assert writes == []
+
+
+@pytest.mark.parametrize("output", ["ADVISORIES", "LEGACY_ADVISORIES"])
+def test_missing_scan_cannot_clear_an_advisory_or_audit_failure(reporter, output):
+    env, issues, writes = reporter
+    env[output] = ""
+    issues.extend([tracked_issue(1, "dependency-audit"), tracked_issue(2, "advisory:example")])
+    health.main()
+    assert writes == []
+    env[output] = "{}"
+    with pytest.raises(ValueError, match="list"):
+        health.main()
+    assert writes == []
+
+
+@pytest.mark.parametrize("output", ["ADVISORIES", "LEGACY_ADVISORIES"])
+def test_complete_audits_close_only_clean_dependencies(reporter, output):
+    env, issues, writes = reporter
+    env[output] = json.dumps([{
+        "package": "example", "id": "CVE-2026-1", "github_id": None,
+        "version": "1.0", "fix_versions": [],
+    }])
+    issues.extend([tracked_issue(1, "dependency-audit"), tracked_issue(2, "advisory:example"),
+                   tracked_issue(3, "advisory:another")])
+    health.main()
+    assert [command[2:4] for command in writes] == [
+        ["comment", "2"], ["close", "1"], ["close", "3"],
+    ]
+
+
+@pytest.mark.parametrize("closer", [BOT, {"login": "maintainer"}, None])
+def test_recurring_advisory_reopens_even_without_new_details(reporter, closer):
+    env, issues, writes = reporter
+    records = [{
+        "package": "example", "id": "CVE-2026-1", "github_id": None,
+        "version": "1.0", "fix_versions": [],
+    }]
+    env["LEGACY_ADVISORIES"] = json.dumps(records)
+    finding, = health.dependency_findings([], records, None)
+    issue = tracked_issue(8, finding.key, state="closed", closed_by=closer)
+    issue["body"] += health.new_advisory_details(finding.advisories, "")
+    issues.append(issue)
+    health.main()
+    env["GITHUB_RUN_ID"] = "43"
+    health.main()
+    assert [command[2:4] for command in writes] == [["reopen", "8"]]
+    assert "previously reported" in writes[0][-1]
+    assert "/actions/runs/42/attempts/1" in writes[0][-1]
+    assert "CVE-2026-1" not in writes[0][-1]
+
+
+def test_failure_reopens_only_newest_matching_bot_issue_and_closes_on_recovery(reporter):
+    env, issues, writes = reporter
+    issues.extend([
+        tracked_issue(13, "source-ci", state="closed"),
+        tracked_issue(269, "source-ci", state="closed", closed_by={"login": "maintainer"}),
+        tracked_issue(18, "source-ci", state="closed"),
+        tracked_issue(270, "python-compatibility", state="closed"),
+        tracked_issue(271, "source-ci", state="closed", user={"login": "contributor"}),
+        tracked_issue(272, "source-ci", state="closed", pull_request={}),
+        tracked_issue(273, "source-ci", state="closed", body=None,
+                      title="[Repo health] Main branch tests or build failed"),
+    ])
+    env["CI_RESULT"] = "failure"
+    health.main()
+    env["GITHUB_RUN_ID"] = "43"
+    health.main()
+    assert [cmd[2:4] for cmd in writes] == [["reopen", "269"]]
+    assert "main-branch" in writes[0][-1] and "abc123" in writes[0][-1]
+    assert "/actions/runs/42/attempts/1" in writes[0][-1]
+    env.update(CI_RESULT="success", GITHUB_RUN_ID="44")
+    health.main()
+    assert [cmd[2:4] for cmd in writes] == [["reopen", "269"], ["close", "269"]]
+
+
+def test_open_report_has_priority_over_newer_closed_duplicates(reporter):
+    env, issues, writes = reporter
+    env["DOCS_RESULT"] = "failure"
+    issues.extend([tracked_issue(12, "published-docs", state="closed"), tracked_issue(9, "published-docs")])
+    health.main()
+    assert writes == []
+
+
+def test_closed_title_matches_and_copied_markers_do_not_authorize_reopening(reporter):
+    env, issues, writes = reporter
+    env["CI_RESULT"] = "failure"
+    issues.extend([
+        tracked_issue(1, "source-ci", state="closed", user={"login": "contributor"}),
+        tracked_issue(2, "source-ci", state="closed", body=None,
+                      title="[Repo health] Main branch tests or build failed"),
+        tracked_issue(3, "source-ci", state="closed", pull_request={}),
+    ])
+    health.main()
+    assert [cmd[2] for cmd in writes] == ["create"]
+
+
+def test_only_the_latest_workflow_can_resolve_issues_on_a_retry(reporter):
+    env, issues, writes = reporter
+    env.update(GITHUB_RUN_ID="41", GITHUB_RUN_ATTEMPT="2")
+    issues.append(tracked_issue(1, "source-ci"))
+    health.main()
+    assert writes == []
+    env["GITHUB_RUN_ID"] = "42"
+    health.main()
+    assert writes[0][2:4] == ["close", "1"]
+    assert "/actions/runs/42/attempts/2" in writes[0][-1]
+
+
+def test_health_workflow_reports_successes_on_main_and_forwards_macos_result():
+    workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+    daily = (workflows / "repository-health.yml").read_text(encoding="utf-8")
+    report = daily.split("\n  report:\n", 1)[1]
+    condition = report.split("if: >-", 1)[1].split("needs:", 1)[0].strip()
+    assert condition == "${{ !cancelled() && github.repository == 'NowDataLab/NowEDA' && github.ref == 'refs/heads/main' }}"
+    assert "needs: [ci, compatibility, pypi, docs]" in report
+    assert "MACOS_RESULT: ${{ needs.ci.outputs.macos_result }}" in report
+    shared = (workflows / "ci.yml").read_text(encoding="utf-8")
+    assert "value: ${{ jobs.pr-check.outputs.macos_result }}" in shared
+    assert "macos_result: ${{ needs.macos-smoke.result }}" in shared

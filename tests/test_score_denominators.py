@@ -38,3 +38,18 @@ def test_percentage_denominators(capsys):
         frame = pd.DataFrame({"x": pd.Series(values, dtype=float)})
         assert frame.missing_eda()["Missing_Data"].iloc[0] == expected
         assert frame.outliers_eda(format="percentage")["Outliers"].iloc[0] == ("0.0%" if values else "N/A")
+
+
+def test_column_quality_with_equal_quartiles(capsys):
+    df = pd.DataFrame({
+        "price": [1, 2, 2, 2, 2, 2, 3],
+        "constant": [2] * 7,
+        "flag": [0] * 6 + [1],
+    })
+    assert df.summary_eda()["outliers"] == {"price": 2, "constant": 0}
+
+    df.stats_eda()
+    output = capsys.readouterr().out
+    assert output.count("Outliers detected") == 1
+    assert any("price" in line and "⚠ Check" in line and "Outliers detected (28.6%)" in line
+               for line in output.splitlines())

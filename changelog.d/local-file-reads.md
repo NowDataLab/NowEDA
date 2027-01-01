@@ -1,0 +1,1 @@
+- Read Parquet and ORC files without PySpark or Java. Large mode speeds up row counts for uncompressed text files and retries difficult multiline CSV fields without skipping malformed rows.

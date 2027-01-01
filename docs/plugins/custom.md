@@ -231,6 +231,9 @@ Before shipping your plugin, verify:
 - [ ] Any exceptions are handled or allowed to propagate clearly
 
 ```python
+import pandas as pd
+from noweda.plugins.base import BasePlugin
+
 class RobustPlugin(BasePlugin):
     name = "robust_example"
 
@@ -242,6 +245,9 @@ class RobustPlugin(BasePlugin):
         if len(numeric_cols) == 0:
             return {}
 
-        # safe to proceed
-        return {col: float(df[col].mean()) for col in numeric_cols}
+        means = {}
+        for col in numeric_cols:
+            mean = df[col].mean()
+            means[col] = None if pd.isna(mean) else float(mean)
+        return means
 ```

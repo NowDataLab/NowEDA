@@ -1,0 +1,1 @@
+- Keep scaling advice consistent when an integer column spans more than its storage type can represent.

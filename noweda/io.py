@@ -95,14 +95,6 @@ def read_eda(file_path, mode="small", chunksize=_DEFAULT_LARGE_SAMPLE, **kwargs)
         raise FileNotFoundError(f"File not found: {file_path}")
 
     with loading(f"NowEDA · Reading {os.path.basename(file_path)}"):
-        if not kwargs and _should_use_spark(file_path, ext):
-            try:
-                return _load_with_spark(file_path, ext, **dict(kwargs))
-            except Exception:
-                # Fall back to the pandas reader if Spark is unavailable or
-                # the Spark path cannot handle the provided options.
-                pass
-
         return loader(file_path, **kwargs)
 
 
@@ -236,49 +228,6 @@ def _extension(file_path):
     return ext
 
 
-def _should_use_spark(file_path, ext):
-    """Return True when Spark should be tried first for this file."""
-    if ext not in _SPARK_FORMATS:
-        return False
-
-    try:
-        file_size_mb = os.path.getsize(file_path) / (1024 * 1024)
-    except OSError:
-        return False
-
-    return file_size_mb >= _SPARK_AUTO_THRESHOLD_MB
-
-
-def _load_with_spark(path, ext, **kw):
-    """Load Spark-friendly formats via PySpark and convert to pandas."""
-    spark_df = _spark_dataframe(path, ext, **kw)
-    return spark_df.toPandas()
-
-
-def _spark_dataframe(path, ext, **kw):
-    """Return a Spark DataFrame for Spark-friendly file formats."""
-    try:
-        from pyspark.sql import SparkSession
-    except ImportError:
-        raise ImportError(
-            "Spark support requires 'pyspark'. Reinstall NowEDA with its "
-            "standard dependencies or install pyspark in this environment."
-        ) from None
-
-    spark = SparkSession.builder.appName("NowEDA").getOrCreate()
-
-    if ext == ".parquet":
-        return spark.read.options(**kw).parquet(path)
-
-    if ext == ".orc":
-        return spark.read.options(**kw).orc(path)
-
-    raise ValueError(
-        f"Spark reader does not support '{ext}'. "
-        "Use the pandas reader for this format."
-    )
-
-
 # -- loaders -----------------------------------------------------------------
 
 def _load_csv(path, **kw):
@@ -375,15 +324,6 @@ def _require(package, extra, fmt):
 # ---------------------------------------------------------------------------
 
 _CHUNKED_FORMATS = {".csv", ".csv.gz", ".tsv", ".tab", ".txt", ".json", ".jsonl"}
-
-# ---------------------------------------------------------------------------
-# Formats that can be accelerated by Spark
-# ---------------------------------------------------------------------------
-
-_SPARK_FORMATS = {".parquet", ".orc"}
-
-# Default file-size threshold for Spark auto-routing.
-_SPARK_AUTO_THRESHOLD_MB = 128
 
 # ---------------------------------------------------------------------------
 # Extension → loader dispatch table

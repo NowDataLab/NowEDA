@@ -273,11 +273,10 @@ def _missing_table(missing):
         if pct is None or not isfinite(pct):
             rows += f'<tr><td>{_escape(col)}</td><td class="number">No observations</td></tr>'
             continue
-        pct_int = int(pct * 100)
         bar_color = "var(--alert)" if pct > 0.3 else "var(--warning)"
         bar = (
             f'<span class="pct-bar" aria-hidden="true"><span class="pct-fill" '
-            f'style="width:{pct_int}%;background:{bar_color}"></span></span>'
+            f'style="width:{pct:.4%};background:{bar_color}"></span></span>'
         )
         rows += f'<tr><td>{_escape(col)}</td><td class="number">{pct:.1%} {bar}</td></tr>'
     table = f"""<table>

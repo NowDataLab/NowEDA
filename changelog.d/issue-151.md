@@ -1,0 +1,1 @@
+- Show enough digits in `compare_eda()` to tell the old and new value of a change apart.

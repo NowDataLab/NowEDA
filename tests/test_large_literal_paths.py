@@ -45,3 +45,33 @@ def test_literal_csv_filename(tmp_path, name):
 
     data = noweda.read_eda(path, mode="large")
     assert data.head()["value"].tolist() == [17]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Literal backslashes in file names")
+@pytest.mark.parametrize("leaf", ["*.csv", "?.csv", "[x].csv", "[x].parquet"])
+def test_backslash_and_glob_never_select_a_different_source(tmp_path, leaf):
+    source = tmp_path / ("a\\" + leaf)
+    neighbor = tmp_path / "a" / leaf
+    neighbor.parent.mkdir()
+    for path, values in [(source, [17]), (neighbor, [5, 9])]:
+        frame = pd.DataFrame({"value": values})
+        if path.suffix == ".csv":
+            frame.to_csv(path, index=False)
+        else:
+            frame.to_parquet(path, index=False)
+
+    with pytest.raises(ValueError, match="backslash.*mode='small'"):
+        noweda.read_eda(source, mode="large")
+    assert noweda.read_eda(source)["value"].tolist() == [17]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Literal backslashes in file names")
+def test_backslash_without_glob_still_uses_large_mode(tmp_path):
+    source = tmp_path / r"a\data.csv"
+    source.write_text("value\n17\n", encoding="utf-8")
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "data.csv").write_text("value\n5\n9\n", encoding="utf-8")
+
+    data = noweda.read_eda(source, mode="large")
+    assert data.head()["value"].tolist() == [17]
+    assert data.shape == (1, 1)

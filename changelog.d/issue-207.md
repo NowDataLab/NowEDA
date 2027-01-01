@@ -1,0 +1,1 @@
+- Explain in `viz_eda()` when every labeled row has the same class instead of suggesting classifiers.

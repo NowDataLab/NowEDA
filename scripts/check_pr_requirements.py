@@ -10,9 +10,9 @@ from functools import partial
 from pathlib import Path
 
 if __package__:
-    from .changelog import NOTES, pending_notes
+    from .changelog import NOTES, build_changelog, parse_release_version, pending_notes
 else:
-    from changelog import NOTES, pending_notes
+    from changelog import NOTES, build_changelog, parse_release_version, pending_notes
 
 CHANGELOG = "docs/changelog.md"
 VERSION_FILE = "noweda/_version.py"
@@ -100,25 +100,6 @@ def changelog_entries(changelog, heading):
     )
     entries = re.findall(r"^-[ \t]+(\S.*)$", match[1], re.M) if match else []
     return Counter(entry.strip() for entry in entries)
-
-
-def _release_version(source):
-    """Read one literal version without executing code from the pull request."""
-    try:
-        statements = ast.parse(source).body
-    except SyntaxError:
-        return None
-    if len(statements) != 1 or not isinstance(statements[0], ast.Assign):
-        return None
-    assignment = statements[0]
-    if len(assignment.targets) != 1 or not isinstance(assignment.targets[0], ast.Name):
-        return None
-    if assignment.targets[0].id != "__version__" or not isinstance(assignment.value, ast.Constant):
-        return None
-    value = assignment.value.value
-    if isinstance(value, str) and re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", value):
-        return tuple(map(int, value.split(".")))
-    return None
 
 
 def _test_cases(source):
@@ -279,8 +260,8 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog,
                 and bool(changelog_entries(candidate_changelog, heading))
             )
         if release_version:
-            if CHANGELOG not in changed_paths or not release_notes:
-                errors.append(f"Add release notes under [{release_version}] in {CHANGELOG}.")
+            if not release_notes:
+                errors.append(f"No generated notes found for [{release_version}].")
         elif not added_notes and not (CHANGELOG in changed_paths and new_entries):
             errors.append("Add a new Markdown file with one bullet in changelog.d/.")
     elif status == "not needed":
@@ -317,6 +298,8 @@ def check_requirements(body, changed_paths, base_changelog, candidate_changelog,
 
 
 def check_notes(base, changed_paths, release_version, before, after):
+    if release_version and (CHANGELOG in changed_paths or before != after):
+        return ["Leave docs/changelog.md unchanged. The release notes are generated automatically."]
     changed = {p for p in changed_paths if p == str(NOTES) or p.startswith(f"{NOTES}/")}
     if CHANGELOG in changed_paths and not release_version:
         # PRs that predate the new policy can finish with their inline entry.
@@ -326,29 +309,21 @@ def check_notes(base, changed_paths, release_version, before, after):
         )
         if new_policy or changed or "scripts/changelog.py" in changed_paths:
             return ["Leave docs/changelog.md for releases. Add a new file in changelog.d/ instead."]
-    if not changed and not release_version:
+        if (before.partition("\n## [")[2] != after.partition("\n## [")[2]
+                or changelog_entries(before, "Unreleased") - changelog_entries(after, "Unreleased")):
+            return ["An older PR may add a note, but must preserve every existing changelog entry."]
+    if not changed:
         return []
 
+    notes = pending_notes()
     previous = set(subprocess.check_output(
         ["git", "ls-tree", "-r", "-z", "--name-only", base, "--", str(NOTES)], text=True,
     ).split("\0")) - {""}
-    notes = pending_notes()
-    if not release_version:
-        if changed & previous or not changed.issubset({p.as_posix() for p in notes}):
-            return ["Add a new changelog.d/ file. Leave existing notes in place for release."]
-        inline = changelog_entries(before, "Unreleased")
-        if any(note in inline for note in notes.values()):
-            return ["A pending note duplicates an existing Unreleased entry."]
-        return []
-
-    released = changelog_entries(after, f"[{release_version}]")
-    expected = changelog_entries(before, "Unreleased")
-    for path in previous:
-        note = subprocess.check_output(["git", "show", f"{base}:{path}"], text=True)
-        expected[note.strip()[2:].strip()] += 1
-    if (notes or changelog_entries(after, "Unreleased")
-            or any(released[note] != count for note, count in expected.items())):
-        return ["Collect every pending note once under the new version with python scripts/changelog.py --release."]
+    if changed & previous or not changed.issubset({p.as_posix() for p in notes}):
+        return ["Add a new changelog.d/ file. Leave existing notes in place for release history."]
+    inline = changelog_entries(before, "Unreleased")
+    if any(note in inline for note in notes.values()):
+        return ["A pending note duplicates an existing Unreleased entry."]
     return []
 
 
@@ -358,9 +333,9 @@ def check_contributor_pr(pull_request, base, changed_paths):
     candidate_changelog = changelog.read_text(encoding="utf-8") if changelog.is_file() else ""
     release_version = None
     if VERSION_FILE in changed_paths:
-        previous = _release_version(subprocess.check_output(["git", "show", f"{base}:{VERSION_FILE}"], text=True))
+        previous = parse_release_version(subprocess.check_output(["git", "show", f"{base}:{VERSION_FILE}"], text=True))
         path = Path(VERSION_FILE)
-        candidate = _release_version(path.read_text(encoding="utf-8")) if path.is_file() and not path.is_symlink() else None
+        candidate = parse_release_version(path.read_text(encoding="utf-8")) if path.is_file() and not path.is_symlink() else None
         if not previous or not candidate:
             return [f"Keep one literal __version__ assignment in {VERSION_FILE} using major.minor.patch."]
         if candidate <= previous:
@@ -368,7 +343,9 @@ def check_contributor_pr(pull_request, base, changed_paths):
         release_version = ".".join(map(str, candidate))
     try:
         errors = check_notes(base, changed_paths, release_version, base_changelog, candidate_changelog)
-    except (OSError, ValueError) as error:
+        if release_version and not errors:
+            candidate_changelog = build_changelog(Path.cwd(), candidate_changelog)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         return [str(error)]
     added_notes = not release_version and any(p.startswith(f"{NOTES}/") for p in changed_paths)
     return errors + check_requirements(

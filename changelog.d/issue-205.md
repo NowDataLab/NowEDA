@@ -1,0 +1,1 @@
+- Label unavailable heatmap values N/A in a color that stays readable on the chart background.

@@ -4,11 +4,20 @@ from functools import partial
 import json
 import os
 from pathlib import Path
-import runpy
+import subprocess
 from tarfile import open as open_tar
+import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
 from zipfile import ZipFile
+
+if __package__:
+    from .changelog import VERSION_FILE, current_version, parse_release_version, version_increased
+else:
+    from changelog import VERSION_FILE, current_version, parse_release_version, version_increased
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def checked_files(dist, version, check_description=None):
@@ -38,8 +47,7 @@ def checked_files(dist, version, check_description=None):
 
 
 def release_version():
-    path = Path(__file__).resolve().parents[1] / "noweda/_version.py"
-    return runpy.run_path(str(path))["__version__"]
+    return ".".join(map(str, current_version(ROOT)))
 
 
 def check_metadata(data, kind, version, check_description):
@@ -51,16 +59,22 @@ def check_metadata(data, kind, version, check_description):
         check_description(message.get_payload(decode=True).decode("utf-8"))
 
 
-def already_published(version, expected):
+def published_files(version):
     try:
         with urlopen(f"https://pypi.org/pypi/noweda/{version}/json", timeout=20) as response:
             release = json.load(response)
     except HTTPError as error:
         if error.code == 404:
-            return False
+            return None
         raise
+    return {item["filename"] for item in release["urls"] if not item.get("yanked")}
 
-    missing = expected - {file["filename"] for file in release["urls"]}
+
+def already_published(version, expected):
+    files = published_files(version)
+    if files is None:
+        return False
+    missing = expected - files
     if missing:
         raise RuntimeError(
             f"Incomplete PyPI release {version}. Missing {', '.join(sorted(missing))}. "
@@ -70,6 +84,39 @@ def already_published(version, expected):
     return True
 
 
+def docs_revision(release_sha):
+    """Keep the live badge and changelog on the last confirmed release."""
+    version = release_version()
+    # New commits can have landed during release checks. Compare versions, not
+    # commit IDs, so unrelated merges don't suppress post-upload retries.
+    after_upload = False
+    if release_sha:
+        source = subprocess.check_output(["git", "show", f"{release_sha}:{VERSION_FILE}"], text=True)
+        after_upload = parse_release_version(source) == current_version(ROOT)
+    # A docs change can land during release checks or between the two uploads.
+    # Only the post-release run needs to wait for PyPI's JSON cache.
+    delays = (0, 5, 10, 20, 30) if after_upload else (0,)
+    for delay in delays:
+        if delay:
+            time.sleep(delay)
+        files = published_files(version) or set()
+        if f"noweda-{version}.tar.gz" in files and any(
+            name.startswith(f"noweda-{version}-") and name.endswith(".whl") for name in files
+        ):
+            return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    if after_upload:
+        raise RuntimeError(f"PyPI has not confirmed both distributions for NowEDA {version}.")
+    return ""
+
+
+def publication_status(version, expected, output):
+    """The build and the serialized upload both consult PyPI independently."""
+    published = already_published(version, expected)
+    print(f"published={str(published).lower()}", file=output)
+    if not published and version_increased(ROOT):
+        print(f"release_version={version}", file=output)
+
+
 if __name__ == "__main__":
     from check_readme import release_assets, render_pypi_readme
 
@@ -77,6 +124,5 @@ if __name__ == "__main__":
     asset_root, tracked = release_assets()
     check_description = partial(render_pypi_readme, asset_root=asset_root, tracked=tracked)
     expected = checked_files(Path("dist"), version, check_description)
-    published = already_published(version, expected)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
-        print(f"published={str(published).lower()}", file=handle)
+        publication_status(version, expected, handle)

@@ -1,0 +1,1 @@
+- Count boolean predictors as categorical in ML guidance, as the schema does.

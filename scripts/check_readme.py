@@ -10,6 +10,12 @@ from urllib.parse import unquote, urljoin, urlsplit
 from xml.etree import ElementTree
 
 
+if __package__:
+    from .changelog import current_version
+else:
+    from changelog import current_version
+
+
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY_FILES = "https://raw.githubusercontent.com/NowDataLab/NowEDA/"
 RAW_REPOSITORY = f"{REPOSITORY_FILES}main/"
@@ -20,8 +26,9 @@ SRCSET = re.compile(r"""(\bsrcset\s*=\s*)(['"])(.*?)\2""", re.IGNORECASE | re.DO
 SRCSET_CANDIDATE = re.compile(r"^(\s*)" + LOCAL_ASSET)
 DOWNLOADS_COLOR = "7858b2"
 DOWNLOADS_IMAGE = f"https://img.shields.io/pepy/dt/noweda?color={DOWNLOADS_COLOR}"
+LIVE_BADGE = f"{DOCS_ASSETS}pypi-version.svg"
 README_BADGES = (
-    ("pypi version", f"{RAW_REPOSITORY}docs/assets/pypi-version.svg",
+    ("pypi version", LIVE_BADGE,
      "https://pypi.org/project/noweda/", "NowEDA version on PyPI"),
     ("downloads", DOWNLOADS_IMAGE,
      "https://pepy.tech/projects/noweda", "Total NowEDA downloads from PyPI"),
@@ -39,6 +46,16 @@ README_IMAGES = (
 SVG_NAMESPACE = "{http://www.w3.org/2000/svg}"
 
 
+def package_version():
+    return ".".join(map(str, current_version(ROOT)))
+
+
+def badge_url(asset_root):
+    if asset_root == RAW_REPOSITORY:
+        return LIVE_BADGE
+    return f"https://nowdatalab.github.io/NowEDA/badges/{package_version()}.svg"
+
+
 def use_public_links(text, asset_root=RAW_REPOSITORY):
     def pin_path(match):
         return f"{match[1]}{asset_root}{match[2]}"
@@ -49,6 +66,7 @@ def use_public_links(text, asset_root=RAW_REPOSITORY):
 
     text = text.replace(RAW_REPOSITORY, asset_root)
     text = text.replace(DOCS_ASSETS, f"{asset_root}docs/assets/")
+    text = text.replace(f"{asset_root}docs/assets/pypi-version.svg", badge_url(asset_root))
     return SRCSET.sub(pin_srcset, ASSET_LINK.sub(pin_path, text))
 
 
@@ -93,6 +111,8 @@ def check_asset_urls(source, rendered, asset_root, tracked):
     source_assets.feed(source)
     rendered_assets.feed(rendered)
     for url in sorted((source_assets.urls | rendered_assets.urls) - {DOWNLOADS_IMAGE}):
+        if url.startswith("https://nowdatalab.github.io/NowEDA/badges/") and url == badge_url(asset_root):
+            continue
         if not url.startswith(asset_root):
             raise ValueError(f"PyPI README asset must use the release commit URL: {url!r}")
         relative = unquote(urlsplit(url[len(asset_root):]).path)
@@ -120,7 +140,8 @@ def render_pypi_readme(text, asset_root, tracked):
 
 def check_readme_badges(html, asset_root=RAW_REPOSITORY):
     paragraphs = re.findall(r"<p\b[^>]*>(.*?)</p>", use_public_links(html, asset_root), flags=re.DOTALL)
-    sources = [src.replace(RAW_REPOSITORY, asset_root) for _, src, _, _ in README_BADGES]
+    sources = [badge_url(asset_root) if src == LIVE_BADGE else src.replace(RAW_REPOSITORY, asset_root)
+               for _, src, _, _ in README_BADGES]
     badge_row = next((paragraph for paragraph in paragraphs if any(src in paragraph for src in sources)), "")
     badges = re.findall(r"<a\b([^>]*)>\s*<img\b([^>]*)>\s*</a>", badge_row)
     assert len(badges) == len(README_BADGES), "Keep the four badges together in the README badge row."
@@ -155,6 +176,9 @@ def check_badge_svg(label, svg):
 
 def check_readme(text, site, site_url, asset_root, tracked):
     html = render_pypi_readme(text, asset_root, tracked)
+    latest = (site / "assets/pypi-version.svg").read_bytes()
+    assert latest == (site / "badges" / f"{package_version()}.svg").read_bytes()
+    check_badge_svg("pypi version", latest)
     for image in README_IMAGES:
         assert (site / "assets" / image).is_file(), image
     for page in ("tutorials", "examples/basic-eda", "try-noweda"):

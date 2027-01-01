@@ -172,24 +172,97 @@ def test_only_absent_releases_can_upload(monkeypatch, status):
             check_release.already_published("1.0", {SOURCE, WHEEL})
 
 
-@pytest.mark.parametrize("event,ref,deploy", [
-    ("push", "refs/heads/main", True),
-    ("workflow_dispatch", "refs/heads/main", True),
-    ("workflow_dispatch", "refs/heads/feature", False),
-    ("workflow_dispatch", "refs/tags/main", False),
-])
-@pytest.mark.parametrize("workflow,job", [("docs", "deploy"), ("publish", "publish")])
-def test_production_branch_guard(workflow, job, event, ref, deploy):
-    source = (WORKFLOWS / f"{workflow}.yml").read_text()
-    checks, production = source.split(f"\n  {job}:\n")
-    assert "  workflow_dispatch:" in checks and "branches: [main]" in checks
-    assert "    if:" not in checks
-    assert "contents: write" not in checks
-    condition, = [line.strip()[4:] for line in production.splitlines() if line.startswith("    if: ")]
-    if workflow == "publish":
-        assert "check_pypi: ${{ github.ref == 'refs/heads/main' }}" in checks
-        assert condition.startswith("needs.checks.outputs.publish == 'true' && ")
-        condition = condition.split(" && ")[1]
-    assert condition == "github.ref == 'refs/heads/main'"
-    assert ((event == "workflow_dispatch" or ref == "refs/heads/main")
-            and ref == condition.split("'")[1]) is deploy
+def test_release_only_on_version_bump_and_all_checks_use_the_same_push():
+    source = (WORKFLOWS / "publish.yml").read_text()
+    checks, production = source.split("\n  publish:\n")
+    assert "  push:\n    branches: [main]\n    paths:\n      - noweda/_version.py\n\npermissions:" in checks
+    assert "workflow_dispatch" not in source and "contents: write" not in source
+    assert "    needs: version\n    if: needs.version.outputs.increased == 'true'" in checks
+    assert "if version_increased(Path.cwd()):" in checks
+    assert "check_pypi: ${{ github.ref == 'refs/heads/main' }}" in checks
+    before = "NOWEDA_BEFORE: ${{ github.event.before }}"
+    assert before in checks and before in production and before in (WORKFLOWS / "ci.yml").read_text()
+    assert ("if: needs.checks.outputs.publish == 'true' && github.event_name == 'push' && "
+            "github.ref == 'refs/heads/main'") in production
+
+
+def test_deploy_only_validated_main_after_docs_push_or_successful_release():
+    source = (WORKFLOWS / "docs.yml").read_text()
+    checks, production = source.split("\n  deploy:\n")
+    assert "workflow_dispatch" not in source and "contents: write" not in checks
+    assert "  push:\n    branches: [main]" in checks and "      - changelog.d/**" in checks
+    assert "      - noweda/_version.py" not in checks
+    name = (WORKFLOWS / "publish.yml").read_text().splitlines()[0].split(": ", 1)[1]
+    assert f'workflows: ["{name}"]\n    types: [completed]\n    branches: [main]' in checks
+    assert "github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'" in checks
+    assert "ref: refs/heads/main" in checks and "ref: ${{ needs.validate.outputs.revision }}" in production
+    assert "if: needs.validate.outputs.revision != '' && github.ref == 'refs/heads/main'" in production
+    assert "docs_revision(" in checks and "mkdocs build --strict" in checks
+    assert checks.count("fetch-depth: 0") == production.count("fetch-depth: 0") == 1
+    assert "group: noweda-docs-main" in checks and "cancel-in-progress: true" not in source
+
+
+def test_publication_rechecks_inside_a_version_specific_lock():
+    ci = (WORKFLOWS / "ci.yml").read_text()
+    assert "release_version: ${{ steps.pypi.outputs.release_version }}" in ci
+    assert "value: ${{ jobs.build.outputs.release_version }}" in ci
+    assert "RELEASE_VERSION: ${{ needs.build.outputs.release_version }}" in ci
+    publish = (WORKFLOWS / "publish.yml").read_text().split("\n  publish:\n", 1)[1]
+    job, steps = publish.split("    steps:\n")
+    assert "group: noweda-pypi-${{ needs.checks.outputs.release_version }}" in job
+    assert "cancel-in-progress: false" in job
+    setup, upload = steps.split("run: python scripts/check_release.py")
+    assert "fetch-depth: 2" in setup
+    assert "actions/download-artifact@" in setup
+    assert "id: recheck" in setup
+    conditions, _ = upload.split("run: python -m twine upload")
+    assert "steps.recheck.outputs.published == 'false'" in conditions
+    assert "steps.recheck.outputs.release_version != ''" in conditions
+    assert "steps.recheck.outputs.release_version == needs.checks.outputs.release_version" in conditions
+
+
+def test_release_and_followup_finish_out_of_order(monkeypatch, tmp_path):
+    # Both runs initially see a 404. Only the version bump can take the upload lock.
+    def absent(url, timeout):
+        raise HTTPError(url, 404, "not found", {}, None)
+
+    monkeypatch.setattr(check_release, "urlopen", absent)
+    monkeypatch.setattr(check_release, "ROOT", tmp_path)
+    (tmp_path / "noweda").mkdir()
+    (tmp_path / "noweda/_version.py").write_text('__version__ = "1.0.0"')
+    monkeypatch.delenv("NOWEDA_BEFORE", raising=False)
+
+    def status(parent):
+        def show(command, **kwargs):
+            assert command[-2:] == ["show", "HEAD^1:noweda/_version.py"]
+            return f'__version__ = "{parent}"\n'
+
+        monkeypatch.setattr(check_release.subprocess, "check_output", show)
+        output = io.StringIO()
+        check_release.publication_status("1.0.0", {SOURCE, WHEEL}, output)
+        return output.getvalue()
+
+    with pytest.raises(ValueError, match="literal"):
+        status("1.0")
+    assert status("1.0.0") == "published=false\n"
+    assert status("1.1.0") == "published=false\n"
+    release = status("0.9.0")
+    assert release == "published=false\nrelease_version=1.0.0\n"
+    assert status("0.9.0") == release  # Retry the same commit before any upload.
+
+    def on_pypi(*files):
+        payload = {"urls": [{"filename": name} for name in files]}
+        monkeypatch.setattr(check_release, "urlopen", lambda *a, **kw: io.StringIO(json.dumps(payload)))
+
+    on_pypi(WHEEL)
+    with pytest.raises(RuntimeError, match="Incomplete PyPI release"):
+        status("0.9.0")
+    on_pypi(WHEEL, SOURCE)
+    assert status("0.9.0") == "published=true\n"
+
+
+def test_withdrawn_distributions_never_count_as_complete(monkeypatch):
+    response = {"urls": [{"filename": SOURCE}, {"filename": WHEEL, "yanked": True}]}
+    monkeypatch.setattr(check_release, "urlopen", lambda *a, **kw: io.StringIO(json.dumps(response)))
+    with pytest.raises(RuntimeError, match="Incomplete PyPI release"):
+        check_release.already_published("1.0", {SOURCE, WHEEL})

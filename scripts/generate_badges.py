@@ -4,9 +4,6 @@ import argparse
 from html import escape
 from pathlib import Path
 import re
-import runpy
-import tomllib
-
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_CLASSIFIER = re.compile(r"Programming Language :: Python :: (\d+\.\d+)")
@@ -37,10 +34,32 @@ def render_badge(label, value, color):
 """
 
 
+def version_badge(version):
+    return render_badge("pypi version", version, "#bb4d16")
+
+
+def on_post_page(output, page, config, **kwargs):
+    """Publish the latest badge and keep a version-specific URL for each PyPI page."""
+    if page.file.src_uri != "changelog.md":
+        return output
+    site = Path(config["site_dir"])
+    markdown = page.markdown
+    versions = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\]", markdown, re.MULTILINE)
+    if not versions:
+        raise ValueError("Cannot generate version badges without release headings.")
+    badges = site / "badges"
+    badges.mkdir(exist_ok=True)
+    for version in versions:
+        (badges / f"{version}.svg").write_text(version_badge(version), encoding="utf-8")
+    (site / "assets/pypi-version.svg").write_text(version_badge(versions[0]), encoding="utf-8")
+    return output
+
+
 def badge_contents(root):
+    import tomllib
+
     with (root / "pyproject.toml").open("rb") as config:
         project = tomllib.load(config)["project"]
-    version = runpy.run_path(str(root / "noweda" / "_version.py"))["__version__"]
     classifiers = map(PYTHON_CLASSIFIER.fullmatch, project["classifiers"])
     python_versions = sorted(
         (match[1] for match in classifiers if match),
@@ -54,7 +73,6 @@ def badge_contents(root):
         license_name = license_name["text"]
 
     return {
-        "pypi-version.svg": render_badge("pypi version", version, "#bb4d16"),
         "python-versions.svg": render_badge("python", python_range, "#0079bd"),
         "package-license.svg": render_badge("license", license_name, "#577d13"),
     }

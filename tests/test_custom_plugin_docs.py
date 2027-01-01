@@ -1,7 +1,8 @@
-"""Regression tests for the FutureDatePlugin example in docs/plugins/custom.md."""
+"""Regression tests for the custom plugin documentation."""
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -84,3 +85,59 @@ def test_future_date_plugin_detects_pyarrow_timestamps():
 
     assert isinstance(df["ts"].dtype, pd.ArrowDtype)
     assert _load_future_date_plugin().run(df) == {"ts": {"future_dates": 1}}
+
+
+def test_custom_engine_tutorial_keeps_the_standard_report(tmp_path, monkeypatch, capsys):
+    page = DOC_PATH.parents[1] / "examples" / "custom-plugin.md"
+    first, *steps = re.findall(r"```python\n(.*?)```", page.read_text(encoding="utf-8"), re.DOTALL)
+    package = tmp_path / "my_plugins"
+    package.mkdir()
+    (package / "phone.py").write_text(first, encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    lesson: dict = {}
+    for step in steps:
+        exec(step, lesson)  # noqa: S102 - executes trusted repository doc snippet
+    standard, custom = lesson["standard_report"], lesson["custom_report"]
+
+    assert set(custom) == set(standard)
+    assert custom["dimensions"] == {"rows": 3, "columns": 3}
+    assert custom["encoding_details"] == standard["encoding_details"]
+    assert custom["results"]["phone"] == {"contact": {"phones_detected": 2}}
+    assert repr({**custom["results"], "phone": None}) == repr({**standard["results"], "phone": None})
+    assert custom["scores"]["risk"] == standard["scores"]["risk"] + 10
+    assert [row["rule"] for row in custom["score_breakdown"]].count("phone") == 1
+    assert sum(row["contributions"]["risk"] for row in custom["score_breakdown"]) == custom["scores"]["risk"]
+    assert sum("Phone numbers detected in column 'contact'" in insight for insight in custom["insights"]) == 1
+    assert "set()" in capsys.readouterr().out
+
+    from noweda.report.html import generate_html_report
+
+    output = tmp_path / "custom.html"
+    generate_html_report(custom, output)
+    html = output.read_text(encoding="utf-8")
+    assert "3 rows and 3 columns analyzed" in html
+    assert "10 risk points per column with phone numbers" in html
+    empty = lesson["engine"].run_df(lesson["df"].iloc[:0])
+    assert empty["insights"] == ["Empty DataFrame: no rows or no columns to analyze. Scores are not informative."]
+
+
+def test_robust_plugin_reports_undefined_means_as_null():
+    from noweda.plugins.base import BasePlugin
+
+    blocks = re.findall(r"```python\n(.*?)```", DOC_PATH.read_text(encoding="utf-8"), re.DOTALL)
+    example, = (block for block in blocks if "class RobustPlugin(" in block)
+    namespace = {"BasePlugin": BasePlugin}
+    exec(example, namespace)  # noqa: S102 - executes trusted repository doc snippet
+    plugin = namespace["RobustPlugin"]()
+
+    df = pd.DataFrame({
+        "blank": pd.Series([None, None], dtype="Int64"),
+        "nan": [float("nan"), float("nan")],
+        "actual": pd.Series([4, None], dtype="Int64"),
+        "zero": [-1, 1],
+    })
+    assert json.dumps(plugin.run(df), allow_nan=False, sort_keys=True) == (
+        '{"actual": 4.0, "blank": null, "nan": null, "zero": 0.0}'
+    )
+    assert plugin.run(df.iloc[:0]) == {}
+    assert plugin.run(pd.DataFrame({"text": ["hello"]})) == {}

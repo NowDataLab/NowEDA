@@ -1,4 +1,4 @@
-from noweda.dtypes import indicator_stats
+from noweda.dtypes import format_rate, indicator_stats
 
 from noweda.insights.findings import _infinity_warnings, _strong_correlation_pairs
 
@@ -54,7 +54,7 @@ class InsightGenerator:
 
         for col, pct in critical:
             insights.append(
-                f"Column '{col}' is {pct:.0%} missing — consider dropping it."
+                f"Column '{col}' is {format_rate(pct, digits=0)} missing — consider dropping it."
             )
         for col, pct in high:
             insights.append(
@@ -85,10 +85,11 @@ class InsightGenerator:
             skew = s.get("skewness")
             if not indicator_stats(s) and skew is not None and abs(skew) > 2:
                 direction = "right" if skew > 0 else "left"
-                insights.append(
-                    f"Column '{col}' is heavily {direction}-skewed (skewness={skew:.2f}). "
-                    "Log or power transform may help."
-                )
+                message = f"Column '{col}' is heavily {direction}-skewed (skewness={skew:.2f})."
+                minimum = s.get("min")
+                if skew > 0 and minimum is not None and minimum > 0:
+                    message += " Log or power transform may help."
+                insights.append(message)
 
     def _outlier_insights(self, outliers, insights):
         for col, count in outliers.items():
