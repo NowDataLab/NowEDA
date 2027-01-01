@@ -400,8 +400,8 @@ HDF5 stores multiple datasets in a single file under named keys. Use
     df = read_eda("data.sav")
     df = read_eda("data.zsav")    # compressed SPSS
 
-    # Apply value labels
-    df = read_eda("data.sav", apply_value_labels=True)
+    labels = read_eda("data.sav", convert_categoricals=True)  # value labels (default)
+    codes = read_eda("data.sav", convert_categoricals=False)  # original numeric codes
     ```
 
 ---
