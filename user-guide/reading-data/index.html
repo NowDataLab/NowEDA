@@ -2596,7 +2596,10 @@ even if the names look like years or other numbers. For files without
 headers, use <code>read_eda("data.csv", header=None)</code> or
 <code>read_chunked_eda("data.csv", header=None, concat=False)</code>. Large mode
 requires a header row for delimited files.</p>
-<p>If you edit or replace the source, reopen it with <code>read_eda(..., mode="large")</code>.
+<p>If you edit or replace the source, reopen it with <code>read_eda(..., mode="large")</code>.</p>
+<p>Large mode reads one file, even when its name contains brackets. On macOS
+and Linux, if the path contains both a literal backslash and one of
+<code>*</code>, <code>?</code> or <code>[</code>, rename it or use <code>mode="small"</code> if it fits in memory.
 NowEDA checks file metadata before reusing cached results.</p>
 <p>Choose large mode for CSV, gzip-compressed CSV (<code>.csv.gz</code>), TSV, TAB, TXT,
 or Parquet files that should stay on disk. It returns a
