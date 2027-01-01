@@ -7,8 +7,9 @@ class CorrelationPlugin(BasePlugin):
 
     def run(self, df):
         numeric_df = df.select_dtypes(include="number", exclude="bool")
-        # DataFrame.corr() materializes a dense matrix of all input rows.
-        dense = [not isinstance(dtype, pd.SparseDtype) for dtype in numeric_df.dtypes]
+        # DataFrame.corr() materializes a dense matrix of all input rows. It would
+        # also drop the imaginary part of complex values.
+        dense = [not isinstance(dtype, pd.SparseDtype) and dtype.kind != "c" for dtype in numeric_df.dtypes]
         numeric_df = numeric_df.iloc[:, dense]
         if numeric_df.empty:
             return {}

@@ -320,6 +320,10 @@ def build_visual_diagnostics(
         if column in pii_columns or _is_identifier(column, series, role):
             excluded.append(column)
             continue
+        if series.dtype.kind == "c":
+            excluded.append(column)
+            skipped.append(f"Skipped {column!r}: complex values cannot be ranked or plotted.")
+            continue
         if target_series is not None:
             paired = series[target_series.notna()].dropna()
             if pd.api.types.is_numeric_dtype(paired.dtype):

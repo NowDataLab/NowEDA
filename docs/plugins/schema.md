@@ -46,7 +46,7 @@ The Schema plugin inspects every column and assigns it a **semantic role** — w
 | `categorical` | String column with ≤5% uniqueness and ≤50 distinct values | `department`, `status`, `country` |
 | `datetime` | Native datetime dtype, or string column parseable as dates | `join_date`, `created_at` |
 | `text` | High-cardinality string column | `name`, `email`, `description` |
-| `unknown` | Cannot be classified | Mixed-type or complex columns |
+| `unknown` | Cannot be classified | Mixed-type or complex columns. Complex columns are left out of outliers, correlations and charts. |
 
 ---
 

@@ -18,7 +18,8 @@ def calculate_vif(df, numeric_cols=None):
     if numeric_cols is None:
         numeric_cols = df.select_dtypes(include=['number']).columns.tolist()
 
-    numeric_cols = [c for c in numeric_cols if not isinstance(df[c].dtype, pd.SparseDtype)]
+    numeric_cols = [c for c in numeric_cols
+                    if not isinstance(df[c].dtype, pd.SparseDtype) and df[c].dtype.kind != "c"]
     if len(numeric_cols) < 2:
         return {}
 
