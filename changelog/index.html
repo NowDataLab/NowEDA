@@ -3114,10 +3114,12 @@
 <li>Keep the original file columns and values in large mode when a parent folder has a name such as <code>year=2024</code>.</li>
 <li>Exclude missing durations from correlations and count only valid pairs when highlighting strong relationships.</li>
 <li>Skip automatic unsupervised model rankings when fewer than two features have distinct usable values.</li>
+<li>Mark supervised guidance unavailable consistently for selected unlabeled targets, even when a problem type is omitted.</li>
 <li>Return a copy from <code>data.columns</code> in large mode so editing the list cannot change the dataset.</li>
 <li>Show enough digits in <code>compare_eda()</code> to tell the old and new value of a change apart.</li>
 <li>Keep scaling advice consistent when an integer column spans more than its storage type can represent.</li>
 <li>Flag columns with more than 10% outliers in the <code>stats_eda()</code> quality summary even when the first and third quartiles are equal.</li>
+<li>Report malformed Excel workbooks as CLI input errors with the file path and exit code 2, rather than a traceback.</li>
 <li>Explain when rare classes limit validation in <code>ml_eda()</code> and avoid recommending stratified splits for a class with just one observation.</li>
 <li>Preserve fractional days when reporting intervals such as 36 or 180 hours.</li>
 <li>Leave terminal color codes out of CLI reports that are saved to a file or piped.</li>
@@ -3130,6 +3132,7 @@
 <li>Skip histograms for columns without finite values in <code>viz_eda()</code>.</li>
 <li>Accept <code>True</code> and <code>False</code> as feature names in <code>ml_eda()</code>.</li>
 <li>Draw target relationships for a feature whose column label is missing instead of raising <code>StopIteration</code>.</li>
+<li>Count boolean predictors as categorical in ML guidance, as the schema does.</li>
 <li>Add <code>scope</code> to <code>ml_eda()</code> plans with the source rows, sample rows and whether a sample was used.</li>
 <li>Show very small missing rates as <code>&lt;0.1%</code> and nearly complete ones as <code>&gt;99.9%</code> instead of rounding them to none or all.</li>
 <li>Keep fractional percentages in the missing-value bars of HTML reports.</li>
