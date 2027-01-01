@@ -196,6 +196,22 @@ def test_vizall_adds_exploratory_kmeans_projection_without_target():
     assert 2 <= diagnostic["best_k"] <= 6
 
 
+@pytest.mark.parametrize("dtype", ["Int64", "UInt64"])
+def test_viz_eda_cluster_preview_accepts_nullable_integer_medians(dtype):
+    pytest.importorskip("sklearn")
+    frame = pd.DataFrame({
+        "a": pd.array([*range(50), None], dtype=dtype),
+        "b": np.arange(51.) % 13,
+    })
+    before = frame.copy(deep=True)
+
+    result = frame.viz_eda()
+
+    assert "PCA and K-Means cluster diagnostic" in result["plot_titles"]
+    assert result["plots_generated"] > 0
+    pd.testing.assert_frame_equal(frame, before)
+
+
 def test_viz_eda_skips_kmeans_candidate_with_missing_sample_cluster():
     pytest.importorskip("sklearn")
     frame = pd.DataFrame({
