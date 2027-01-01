@@ -380,7 +380,7 @@ def build_visual_diagnostics(
             if len(counts) >= 2 and int(counts.max()) > 0:
                 minority_share = float(counts.min() / counts.sum())
                 target_summary["minority_share"] = minority_share
-                if minority_share < 0.20:
+                if minority_share < 0.20 and counts.min() >= 2:
                     observations.append(
                         "Class imbalance is visible; prefer stratified validation and imbalance-aware metrics."
                     )
@@ -462,7 +462,9 @@ def build_visual_diagnostics(
             ]
         elif problem_type == "classification":
             model_signals.append(
-                "Choose between linear and nonlinear classifiers with stratified validation; visual separation alone is not decisive."
+                "Collect more examples of the rare class before splitting the data for validation."
+                if len(counts) >= 2 and counts.min() == 1
+                else "Choose between linear and nonlinear classifiers with stratified validation; visual separation alone is not decisive."
             )
         else:
             model_signals.append(

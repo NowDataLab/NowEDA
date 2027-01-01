@@ -354,14 +354,18 @@ def _target_summary(df, target, problem_type, requested_subtype=None):
                 .format(unique)
             )
         if summary["imbalanced"]:
-            warnings.append("Class counts differ by more than 2:1; use stratified splits and class-aware metrics.")
+            if summary["smallest_class_count"] == 1:
+                warnings.append("Class counts differ by more than 2:1. Use class-aware metrics.")
+            else:
+                warnings.append("Class counts differ by more than 2:1; use stratified splits and class-aware metrics.")
         if summary["smallest_class_count"] < 2:
             warnings.append(
                 "At least one class has fewer than two rows, so ordinary stratified splitting is not possible."
             )
         elif summary["smallest_class_count"] < 5:
             warnings.append(
-                "At least one class has fewer than five rows; validation for that class will be unstable."
+                f"The smallest class has only {summary['smallest_class_count']} rows. "
+                "Collect more examples of that class for more reliable validation."
             )
     else:
         if pd.api.types.is_bool_dtype(observed.dtype) or not pd.api.types.is_numeric_dtype(observed.dtype):
@@ -384,11 +388,6 @@ def _target_summary(df, target, problem_type, requested_subtype=None):
         warnings.append(
             "Only {:.1%} of rows have labels. Supervised training uses those rows only; review label acquisition or a semi-supervised strategy before modeling."
             .format(coverage)
-        )
-    elif readiness == "limited":
-        warnings.append(
-            "Only {} labeled rows are available; collect more labels before relying on supervised validation."
-            .format(len(observed))
         )
     return summary, warnings
 
@@ -687,14 +686,14 @@ def _preprocessing(problem_type, profile, target_summary):
 def _evaluation(problem_type, target_summary):
     if problem_type == "classification":
         if target_summary["subtype"] == "binary":
-            return [
-                "Use stratified holdout or stratified cross-validation when every class has enough rows.",
-                "Compare ROC-AUC, precision-recall AUC, F1, confusion matrix, and probability calibration.",
-            ]
-        return [
-            "Use stratified holdout or cross-validation when every class has enough rows.",
-            "Compare macro F1, weighted F1, per-class recall, confusion matrix, and log loss.",
-        ]
+            split = "Use stratified holdout or stratified cross-validation when every class has enough rows."
+            metrics = "Compare ROC-AUC, precision-recall AUC, F1, confusion matrix, and probability calibration."
+        else:
+            split = "Use stratified holdout or cross-validation when every class has enough rows."
+            metrics = "Compare macro F1, weighted F1, per-class recall, confusion matrix, and log loss."
+        if target_summary["smallest_class_count"] == 1:
+            split = "Collect more examples of the smallest class before splitting the data for validation."
+        return [split, metrics]
     if problem_type == "regression":
         return [
             "Use holdout or K-fold validation; use grouped or time-aware splits when rows are dependent.",

@@ -495,6 +495,38 @@ def test_tiny_class_and_possible_target_leakage_are_reported():
     assert any("near-perfect correlation" in warning for warning in regression["warnings"])
 
 
+@pytest.mark.parametrize("positives", [1, 3, 100])
+def test_validation_guidance_uses_smallest_class(positives):
+    df = pd.DataFrame({
+        "amount": [1, 3, 2, 4] * 250,
+        "target": [0] * (1000 - positives) + [1] * positives,
+    })
+    plan = _plan(df, target="target")
+    warnings = " ".join(plan["warnings"])
+    assert "Only 1000 labeled rows" not in warnings
+    visual = plan["visual_diagnostics"]
+    advice = " ".join(visual["observations"] + visual["model_signals"]).lower()
+    if positives == 1:
+        assert "prefer stratified validation" not in advice
+        assert "with stratified validation" not in advice
+        assert "more examples" in advice
+        assert "stratified splitting is not possible" in warnings
+        assert "use stratified" not in warnings.lower()
+        assert "stratified" not in " ".join(plan["evaluation"]).lower()
+        assert any("precision-recall AUC" in item for item in plan["evaluation"])
+    elif positives == 3:
+        assert "prefer stratified validation" in advice
+        assert "smallest class has only 3 rows" in warnings
+    else:
+        assert "use stratified splits" in warnings.lower()
+
+
+def test_validation_guidance_still_flags_small_labeled_samples():
+    df = pd.DataFrame({"amount": [1, 3, 2, 4] * 4, "target": [0, 1] * 8})
+    plan = _plan(df, target="target")
+    assert any("Only 16 labeled rows" in warning for warning in plan["warnings"])
+
+
 def test_temporal_guidance_uses_schema_roles_not_name_substrings():
     df = pd.DataFrame({
         "monthly_income": np.arange(30, dtype=float),
