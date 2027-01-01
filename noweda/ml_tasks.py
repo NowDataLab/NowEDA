@@ -820,7 +820,9 @@ def _automatic_assessment(df, report, features=None, target=None, target_summary
         "evaluation": [],
         "warnings": warnings,
         "assessment": assessment,
-        "supervised_unavailable": False,
+        "supervised_unavailable": (
+            target_summary is not None and target_summary["readiness"] == "unlabeled"
+        ),
         "supported_problem_types": list(PROBLEM_TYPES),
     }
 
@@ -872,7 +874,6 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
                 "inferred": inferred,
                 "inference_reason": inference_reason,
                 "warnings": warnings + plan["warnings"],
-                "supervised_unavailable": True,
             })
             return plan
 
