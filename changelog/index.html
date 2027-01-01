@@ -3118,6 +3118,7 @@
 <li>Show enough digits in <code>compare_eda()</code> to tell the old and new value of a change apart.</li>
 <li>Keep scaling advice consistent when an integer column spans more than its storage type can represent.</li>
 <li>Flag columns with more than 10% outliers in the <code>stats_eda()</code> quality summary even when the first and third quartiles are equal.</li>
+<li>Explain when rare classes limit validation in <code>ml_eda()</code> and avoid recommending stratified splits for a class with just one observation.</li>
 <li>Preserve fractional days when reporting intervals such as 36 or 180 hours.</li>
 <li>Leave terminal color codes out of CLI reports that are saved to a file or piped.</li>
 <li>Allow DataFrame subclasses on either side of a comparison and show N/A for percentage growth from zero rows.</li>
@@ -3128,6 +3129,7 @@
 <li>Explain in <code>viz_eda()</code> when every labeled row has the same class instead of suggesting classifiers.</li>
 <li>Skip histograms for columns without finite values in <code>viz_eda()</code>.</li>
 <li>Accept <code>True</code> and <code>False</code> as feature names in <code>ml_eda()</code>.</li>
+<li>Draw target relationships for a feature whose column label is missing instead of raising <code>StopIteration</code>.</li>
 <li>Add <code>scope</code> to <code>ml_eda()</code> plans with the source rows, sample rows and whether a sample was used.</li>
 <li>Show very small missing rates as <code>&lt;0.1%</code> and nearly complete ones as <code>&gt;99.9%</code> instead of rounding them to none or all.</li>
 <li>Keep fractional percentages in the missing-value bars of HTML reports.</li>
