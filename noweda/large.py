@@ -47,6 +47,7 @@ class LargeDataset:
         self._cached_sample = None
         self._row_count: Optional[int] = None
         self._columns: Optional[list[str]] = None
+        self._decimal_positions: list[int] = []
         self._accessor: Optional[LargeEDAAccessor] = None
 
         self._duckdb = self._require_duckdb()
@@ -76,6 +77,28 @@ class LargeDataset:
         except OSError as exc:
             raise ValueError(message) from exc
 
+    def _register_decimal_parquet(self) -> bool:
+        """Keep exact decimal text through the scan, including precision above 38."""
+        import pyarrow as pa
+        import pyarrow.dataset as ds
+
+        dataset = ds.dataset([str(self._source)], format="parquet")
+        self._decimal_positions = [
+            i for i, field in enumerate(dataset.schema) if pa.types.is_decimal(field.type)
+        ]
+        if not self._decimal_positions:
+            return False
+
+        # DuckDB can round wide decimals while reading Parquet, before a SQL
+        # cast can help. Project only decimal fields to text in Arrow batches.
+        columns = {
+            field.name: ds.field(i).cast(pa.string()) if pa.types.is_decimal(field.type) else ds.field(i)
+            for i, field in enumerate(dataset.schema)
+        }
+        scanner = dataset.scanner(columns=columns, use_threads=False)
+        self._connection.register("noweda_source", scanner)
+        return True
+
     def _create_source_view(self, *, sequential=False) -> None:
         ext = _extension(self.path)
         if ext not in _LARGE_FORMATS:
@@ -91,6 +114,9 @@ class LargeDataset:
             )
         quoted_path = str(self._source).replace("'", "''")
         if ext == ".parquet":
+            if self._register_decimal_parquet():
+                self._parallel_csv = False
+                return
             source = f"read_parquet('{quoted_path}', hive_partitioning=false)"
         else:
             # Match pandas even when column names look like data (e.g. years).
@@ -111,7 +137,16 @@ class LargeDataset:
         def read():
             # DuckDB can defer parsing until rows are fetched.
             result = self._connection.execute(sql, *args)
-            return result.fetchone()[0] if scalar else result.fetchdf()
+            if scalar:
+                return result.fetchone()[0]
+            frame = result.fetchdf()
+            if self._decimal_positions:
+                from decimal import Decimal
+
+                for position in self._decimal_positions:
+                    name = frame.columns[position]
+                    frame[name] = frame[name].map(lambda value: None if pd.isna(value) else Decimal(value))
+            return frame
 
         try:
             return read()

@@ -1,0 +1,1 @@
+- Preserve Parquet decimal precision in large-mode previews and samples so distinct values stay distinct.

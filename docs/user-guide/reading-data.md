@@ -310,8 +310,9 @@ must fit in memory. Use `columns=` to load only the columns you need.
     ```
 
     To keep the file on disk, use `mode="large"`. DuckDB reads the Parquet
-    file and NowEDA analyzes a sample. Use small mode for `columns=` or
-    `filters=`.
+    file and NowEDA analyzes a sample. For Parquet decimal columns, NowEDA
+    uses PyArrow to keep exact values and returns Python `Decimal` objects
+    in previews and samples. Use small mode for `columns=` or `filters=`.
 
     ```python
     data = read_eda("data.parquet", mode="large")

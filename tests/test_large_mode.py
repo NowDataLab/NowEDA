@@ -1,4 +1,5 @@
 import csv
+from decimal import Decimal
 from unittest.mock import Mock
 
 import duckdb
@@ -306,3 +307,73 @@ def test_gzip_csv_works_in_small_large_and_chunked_modes(tmp_path):
     chunks = list(eda.read_chunked_eda(path, chunksize=3, concat=False))
     assert [len(chunk) for chunk in chunks] == [3, 1]
     pd.testing.assert_frame_equal(pd.concat(chunks, ignore_index=True), expected)
+
+
+@pytest.mark.parametrize("rows", [2, 5])
+def test_large_parquet_keeps_distinct_decimals_in_reports(tmp_path, rows):
+    path = tmp_path / "amounts.parquet"
+    amounts = [Decimal(f"1234567890123456.0{i}") for i in range(1, 6)]
+    pd.DataFrame({"amount": amounts}).to_parquet(path, index=False)
+
+    data = eda.read(path, mode="large", chunksize=rows)
+    assert data.head(2)["amount"].tolist() == amounts[:2]
+    report = data.report_eda()
+    assert report["dimensions"]["rows"] == rows
+    assert report["results"]["duplicates"]["duplicate_rows"] == 0
+    assert report["results"]["duplicates"]["constant_columns"] == []
+    assert set(data._sample()["amount"]).issubset(amounts)
+
+
+def test_large_parquet_preserves_nullable_decimals_and_other_dtypes(tmp_path):
+    path = tmp_path / "mixed.parquet"
+    expected = pd.DataFrame({
+        'unit "price"': [Decimal("-1234567890123456.01"), None],
+        "units": pd.Series([2**60 + 1, None], dtype="Int64"),
+        "discount": [None, Decimal("0.00000000000000000001")],
+        "rate": [1.5, 2.5],
+    })
+    expected.to_parquet(path, index=False)
+
+    data = eda.read(path, mode="large")
+    pd.testing.assert_frame_equal(data.head(), expected)
+    assert list(data.head(0).columns) == list(expected.columns)
+
+
+@pytest.mark.parametrize("precision", [38, 39, 40, 76])
+def test_decimal256_values_survive_preview_and_sampling(tmp_path, precision):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    whole = "9" * (precision - 2)
+    amounts = [Decimal(f"{whole}.0{i}") for i in range(1, 7)]
+    path = tmp_path / "wide.parquet"
+    table = pa.table({
+        "price": pa.array(amounts, type=pa.decimal256(precision, 2)),
+        "units": range(len(amounts)),
+    })
+    pq.write_table(table, path, row_group_size=2)
+
+    data = eda.read_eda(path, mode="large")
+    assert data.head(2)["price"].tolist() == amounts[:2]
+    assert data.shape == (6, 2)
+    sample = data._sample(3)
+    assert len(sample) == 3
+    assert sample["price"].tolist() == [amounts[i] for i in sample["units"]]
+    assert data.head(6)["price"].tolist() == amounts
+    assert data.columns == ["price", "units"]
+    assert data._sample(3).equals(sample)
+
+
+def test_wide_decimal_alone_does_not_produce_false_duplicates(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    path = tmp_path / "prices.parquet"
+    prices = [Decimal("1234567890123456.01"), Decimal("1234567890123456.02")]
+    pq.write_table(pa.table({"price": pa.array(prices, type=pa.decimal256(40, 2))}), path)
+
+    data = eda.read_eda(path, mode="large")
+    results = data.report_eda()["results"]
+    assert results["stats"]["price"]["unique"] == 2
+    assert results["duplicates"]["duplicate_rows"] == 0
+    assert results["duplicates"]["constant_columns"] == []
