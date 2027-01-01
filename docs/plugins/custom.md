@@ -48,7 +48,7 @@ class RowCountPlugin(BasePlugin):
 
 ## Example 2 — Negative Value Detector
 
-Flag numeric columns that contain negative values (e.g., quantities or prices should never be negative):
+Flag real-valued numeric columns that contain negative values (e.g., quantities or prices that should never be negative):
 
 ```python
 from noweda.plugins.base import BasePlugin
@@ -58,12 +58,16 @@ class NegativeValuePlugin(BasePlugin):
 
     def run(self, df):
         result = {}
-        for col in df.select_dtypes(include="number").columns:
+        for col in df.select_dtypes(include="number", exclude=["timedelta", "complex"]).columns:
             neg_count = int((df[col] < 0).sum())
             if neg_count > 0:
                 result[col] = {"negative_count": neg_count}
         return result
 ```
+
+This example checks ordinary integer and floating-point measurements, ignoring
+durations and complex numbers where comparison with zero has a different meaning.
+Missing numeric values do not count as negative.
 
 ---
 
@@ -188,8 +192,8 @@ if negatives:
 from noweda.insights.generator import InsightGenerator
 
 class ExtendedInsightGenerator(InsightGenerator):
-    def generate(self, results, scores):
-        insights = super().generate(results, scores)
+    def generate(self, results, scores, df=None):
+        insights = super().generate(results, scores, df=df)
 
         # Add insight for negative values
         negatives = results.get("negatives", {})
@@ -212,10 +216,14 @@ class CustomEngine(AutoEDAEngine):
         report = super().run_df(df)
         if not df.empty:
             report["insights"] = ExtendedInsightGenerator().generate(
-                report["results"], report["scores"]
+                report["results"], report["scores"], df=df
             )
         return report
 ```
+
+Pass the original DataFrame through both calls so the standard generator can
+check the number of finite, paired observations before reporting a correlation.
+A strong coefficient based on fewer than ten pairs is not highlighted.
 
 ---
 

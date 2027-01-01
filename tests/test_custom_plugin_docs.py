@@ -1,4 +1,4 @@
-"""Regression tests for the FutureDatePlugin example in docs/plugins/custom.md."""
+"""Regression tests for executable snippets in the custom-plugin documentation."""
 
 from __future__ import annotations
 
@@ -118,3 +118,67 @@ def test_custom_engine_tutorial_keeps_the_standard_report(tmp_path, monkeypatch,
     assert "10 risk points per column with phone numbers" in html
     empty = lesson["engine"].run_df(lesson["df"].iloc[:0])
     assert empty["insights"] == ["Empty DataFrame: no rows or no columns to analyze. Scores are not informative."]
+
+
+def _load_custom_insight_examples():
+    text = DOC_PATH.read_text(encoding="utf-8")
+    namespace: dict = {}
+    for heading in (
+        "## Example 2 — Negative Value Detector",
+        "### Option B — Subclass InsightGenerator",
+        "Then wire it into the engine:",
+    ):
+        match = re.search(re.escape(heading) + r".*?```python\n(.*?)```", text, re.DOTALL)
+        assert match is not None, f"{heading} code block not found in {DOC_PATH.name}"
+        exec(match.group(1), namespace)  # noqa: S102 - executes trusted repository doc snippet
+    return namespace
+
+
+def test_negative_value_plugin_ignores_non_real_measurements():
+    plugin = _load_custom_insight_examples()["NegativeValuePlugin"]()
+    df = pd.DataFrame(
+        {
+            "wait": pd.to_timedelta(["2h", "-1h", None]),
+            "price": [2, -1, 0],
+            "discount": pd.Series([-0.5, 0.2, pd.NA], dtype="Float64"),
+            "quantity": pd.Series([-1, pd.NA, 5], dtype="Int64"),
+            "complex": [-1 + 2j, 0 + 1j, 1 + 2j],
+            "flag": [True, False, False],
+            "label": ["a", "b", "c"],
+        }
+    )
+
+    assert plugin.run(df) == {
+        "price": {"negative_count": 1},
+        "discount": {"negative_count": 1},
+        "quantity": {"negative_count": 1},
+    }
+    assert plugin.run(df.iloc[:0]) == {}
+
+
+@pytest.mark.parametrize(
+    ("amounts", "quantities", "expect_correlation"),
+    [
+        ([-1.0, 2.0, 3.0], [1.0, -2.0, -3.0], False),
+        ([-1.0] + list(range(2, 11)), [1.0] + list(range(-2, -11, -1)), True),
+        ([-1.0] + list(range(2, 11)), [1.0] + list(range(-2, -10, -1)) + [None], False),
+    ],
+    ids=["short-table", "ten-valid-pairs", "only-nine-valid-pairs"],
+)
+def test_custom_insight_generator_preserves_standard_checks(amounts, quantities, expect_correlation):
+    from noweda.core.engine import AutoEDAEngine
+    from noweda.plugins import default_plugins
+
+    examples = _load_custom_insight_examples()
+    df = pd.DataFrame({"amount": amounts, "quantity": quantities}, dtype=float)
+    standard = AutoEDAEngine(default_plugins()).run_df(df)["insights"]
+    custom = examples["CustomEngine"](
+        default_plugins() + [examples["NegativeValuePlugin"]()]
+    ).run_df(df)["insights"]
+
+    assert any("correlation (" in insight for insight in standard) == expect_correlation
+    negative_quantities = sum(value < 0 for value in quantities if value is not None)
+    assert custom == standard + [
+        "Column 'amount' has 1 negative value(s) — check if this is expected.",
+        f"Column 'quantity' has {negative_quantities} negative value(s) — check if this is expected.",
+    ]
