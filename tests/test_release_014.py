@@ -212,16 +212,43 @@ def test_cli_large_mode_terminal_and_exports_use_the_same_sample(tmp_path, monke
     assert report["large_mode"]["rows"] == 12
 
 
-def test_cli_large_mode_accepts_header_only_csv(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize(("filename", "contents", "mode"), [
+    ("empty.jsonl", "", "small"),
+    ("headers.csv", "amount,month\n", "small"),
+    ("headers.csv", "amount,month\n", "large"),
+    ("no_columns.jsonl", "{}\n", "small"),
+])
+def test_cli_does_not_score_empty_data(tmp_path, monkeypatch, capsys, filename, contents, mode):
     from noweda.cli import main
 
-    source = tmp_path / "empty.csv"
-    source.write_text("value\n")
-    monkeypatch.setattr("sys.argv", ["noweda", str(source), "--mode", "large"])
+    source = tmp_path / filename
+    source.write_text(contents)
+    monkeypatch.setattr("sys.argv", ["noweda", str(source), "--mode", mode])
 
     main()
 
-    assert "There are no observations to review." in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "There are no observations to review." in output
+    assert "Scores are not informative" in output
+    assert "out of 100" not in output
+    assert "Risk            :" not in output
+
+
+def test_cli_shows_scores_when_data_has_observations(tmp_path, monkeypatch, capsys):
+    from noweda.cli import main
+
+    source = tmp_path / "data.csv"
+    source.write_text("amount,month\n1,2\n3,4\n")
+    monkeypatch.setattr("sys.argv", ["noweda", str(source)])
+
+    main()
+
+    output = capsys.readouterr().out
+    assert "Data Quality" in output
+    assert "Model Readiness" in output
+    assert output.count("out of 100") == 2
+    assert "Risk            :" in output
+    assert "Scores are not informative" not in output
 
 
 def test_html_shows_escaped_evidence_and_score_contributions(tmp_path):
