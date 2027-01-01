@@ -121,23 +121,38 @@ def test_custom_engine_tutorial_keeps_the_standard_report(tmp_path, monkeypatch,
     assert empty["insights"] == ["Empty DataFrame: no rows or no columns to analyze. Scores are not informative."]
 
 
-def test_robust_plugin_reports_undefined_means_as_null():
+@pytest.fixture
+def robust_plugin():
     from noweda.plugins.base import BasePlugin
 
     blocks = re.findall(r"```python\n(.*?)```", DOC_PATH.read_text(encoding="utf-8"), re.DOTALL)
     example, = (block for block in blocks if "class RobustPlugin(" in block)
     namespace = {"BasePlugin": BasePlugin}
     exec(example, namespace)  # noqa: S102 - executes trusted repository doc snippet
-    plugin = namespace["RobustPlugin"]()
+    return namespace["RobustPlugin"]()
 
+
+def test_robust_plugin_reports_undefined_means_as_null(robust_plugin):
     df = pd.DataFrame({
         "blank": pd.Series([None, None], dtype="Int64"),
         "nan": [float("nan"), float("nan")],
         "actual": pd.Series([4, None], dtype="Int64"),
         "zero": [-1, 1],
     })
-    assert json.dumps(plugin.run(df), allow_nan=False, sort_keys=True) == (
+    assert json.dumps(robust_plugin.run(df), allow_nan=False, sort_keys=True) == (
         '{"actual": 4.0, "blank": null, "nan": null, "zero": 0.0}'
     )
-    assert plugin.run(df.iloc[:0]) == {}
-    assert plugin.run(pd.DataFrame({"text": ["hello"]})) == {}
+    assert robust_plugin.run(df.iloc[:0]) == {}
+    assert robust_plugin.run(pd.DataFrame({"text": ["hello"]})) == {}
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize(
+    "values",
+    [pd.to_timedelta([1, 2], unit="h"), [1 + 2j, 3 + 4j]],
+    ids=["duration", "complex"],
+)
+def test_robust_plugin_summarizes_only_real_values(robust_plugin, values):
+    df = pd.DataFrame({"extra": values, "count": [2, 4]})
+
+    assert robust_plugin.run(df) == {"count": 3.0}
