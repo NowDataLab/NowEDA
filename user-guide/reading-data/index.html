@@ -2831,8 +2831,9 @@ must fit in memory. Use <code>columns=</code> to load only the columns you need.
 </span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="n">df</span> <span class="o">=</span> <span class="n">read_eda</span><span class="p">(</span><span class="s2">"data.parquet"</span><span class="p">,</span> <span class="n">filters</span><span class="o">=</span><span class="p">[(</span><span class="s2">"amount"</span><span class="p">,</span> <span class="s2">"&gt;"</span><span class="p">,</span> <span class="mi">1000</span><span class="p">)])</span>
 </span></code></pre></div>
 <p>To keep the file on disk, use <code>mode="large"</code>. DuckDB reads the Parquet
-file and NowEDA analyzes a sample. Use small mode for <code>columns=</code> or
-<code>filters=</code>.</p>
+file and NowEDA analyzes a sample. For Parquet decimal columns, NowEDA
+uses PyArrow to keep exact values and returns Python <code>Decimal</code> objects
+in previews and samples. Use small mode for <code>columns=</code> or <code>filters=</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="n">data</span> <span class="o">=</span> <span class="n">read_eda</span><span class="p">(</span><span class="s2">"data.parquet"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"large"</span><span class="p">)</span>
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">data</span><span class="o">.</span><span class="n">stats_eda</span><span class="p">()</span>
 </span></code></pre></div>
