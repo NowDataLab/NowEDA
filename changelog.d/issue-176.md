@@ -1,0 +1,1 @@
+- Report malformed Excel workbooks as CLI input errors with the file path and exit code 2, rather than a traceback.

@@ -1,6 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
+from zipfile import BadZipFile
 
 from noweda import read_eda
 from noweda.dtypes import is_textual
@@ -63,7 +64,7 @@ def main():
         if args.mode != "large":
             parser.error("--sample requires --mode large")
 
-    input_errors = (OSError, ValueError, ImportError, EOFError)
+    input_errors = (OSError, ValueError, ImportError, EOFError, BadZipFile)
     if args.mode == "large":
         try:
             from duckdb import Error as DuckDBError
