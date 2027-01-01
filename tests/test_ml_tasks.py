@@ -36,6 +36,8 @@ def test_mlall_without_objective_assesses_dataset_and_returns_plan_on_request(ca
     output = capsys.readouterr().out
 
     assert result["problem_type"] is None
+    assert result["supervised_unavailable"] is False
+    assert "Requested supervised task is not ready" not in output
     assert result["assessment"]["unsupervised_readiness"] == "high"
     assert result["assessment"]["supervised_readiness"] == "not_assessed"
     assert "customer_id" in result["assessment"]["likely_identifiers"]
@@ -456,20 +458,38 @@ def test_classification_preprocessing_uses_only_labeled_predictors():
     assert frame.report_eda()["results"]["missing"]["a"] == pytest.approx(1 / 80)
 
 
-def test_unlabeled_target_falls_back_to_unsupervised_assessment(capsys):
+@pytest.mark.parametrize("problem_type", [None, "classification", "regression"])
+def test_unlabeled_target_falls_back_to_unsupervised_assessment(capsys, problem_type):
     df = pd.DataFrame({
         "amount": np.arange(40, dtype=float),
         "frequency": np.arange(40) % 5,
         "fraud_flag": [None] * 40,
     })
-    result = _plan(df, target="fraud_flag", problem_type="classification")
+    result = _plan(df, target="fraud_flag", problem_type=problem_type)
     output = capsys.readouterr().out
 
+    assert result["problem_type"] == problem_type
     assert result["supervised_unavailable"] is True
     assert result["target_summary"]["readiness"] == "unlabeled"
     assert result["assessment"]["directions"]
     assert "Requested supervised task is not ready" in output
     assert "No labeled observations" in output
+
+
+def test_unlabeled_candidate_without_selected_target_is_not_a_supervised_fallback(capsys):
+    df = pd.DataFrame({
+        "amount": np.arange(40, dtype=float),
+        "frequency": np.arange(40) % 5,
+        "fraud_flag": [None] * 40,
+    })
+    result = _plan(df)
+    output = capsys.readouterr().out
+
+    assert result["target"] is None
+    assert result["target_summary"] is None
+    assert result["assessment"]["target_candidates"][0]["readiness"] == "unlabeled"
+    assert result["supervised_unavailable"] is False
+    assert "Requested supervised task is not ready" not in output
 
 
 def test_unlabeled_target_without_features_reports_low_unsupervised_readiness():

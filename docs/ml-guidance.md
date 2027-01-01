@@ -199,7 +199,7 @@ With `plan=True`, `ml_eda()` returns these fields after printing the guidance:
 | `assessment` | No-argument readiness, possible targets, excluded IDs, and analytical directions |
 | `preprocessing` / `evaluation` | Preparation, validation design, and suitable metrics |
 | `warnings` | Conditions requiring review before modeling |
-| `supervised_unavailable` | Whether a supervised request with no observed labels fell back to an assessment |
+| `supervised_unavailable` | Whether a selected target with no observed labels fell back to an assessment, with or without an explicit supervised problem type |
 | `supported_problem_types` | List of supported task names |
 | `scope` | Source `rows`, `sample_rows` for a sample or a large-mode file, and whether the plan is `sample_based` |
 | `visual_diagnostics` | Associations, feature shapes, `pairwise_signals`, and interpretations for the supplied target |
