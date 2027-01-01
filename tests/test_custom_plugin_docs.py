@@ -1,7 +1,8 @@
-"""Regression tests for the FutureDatePlugin example in docs/plugins/custom.md."""
+"""Regression tests for the custom plugin documentation."""
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -118,3 +119,25 @@ def test_custom_engine_tutorial_keeps_the_standard_report(tmp_path, monkeypatch,
     assert "10 risk points per column with phone numbers" in html
     empty = lesson["engine"].run_df(lesson["df"].iloc[:0])
     assert empty["insights"] == ["Empty DataFrame: no rows or no columns to analyze. Scores are not informative."]
+
+
+def test_robust_plugin_reports_undefined_means_as_null():
+    from noweda.plugins.base import BasePlugin
+
+    blocks = re.findall(r"```python\n(.*?)```", DOC_PATH.read_text(encoding="utf-8"), re.DOTALL)
+    example, = (block for block in blocks if "class RobustPlugin(" in block)
+    namespace = {"BasePlugin": BasePlugin}
+    exec(example, namespace)  # noqa: S102 - executes trusted repository doc snippet
+    plugin = namespace["RobustPlugin"]()
+
+    df = pd.DataFrame({
+        "blank": pd.Series([None, None], dtype="Int64"),
+        "nan": [float("nan"), float("nan")],
+        "actual": pd.Series([4, None], dtype="Int64"),
+        "zero": [-1, 1],
+    })
+    assert json.dumps(plugin.run(df), allow_nan=False, sort_keys=True) == (
+        '{"actual": 4.0, "blank": null, "nan": null, "zero": 0.0}'
+    )
+    assert plugin.run(df.iloc[:0]) == {}
+    assert plugin.run(pd.DataFrame({"text": ["hello"]})) == {}
