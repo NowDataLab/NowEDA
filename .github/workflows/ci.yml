@@ -92,7 +92,7 @@ jobs:
           echo "## NowEDA Python coverage" >> "$GITHUB_STEP_SUMMARY"
           python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
           python -m coverage xml -o "$RUNNER_TEMP/noweda-coverage.xml"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.coverage
         with:
           name: noweda-python-coverage
@@ -165,7 +165,7 @@ jobs:
         env:
           NOWEDA_BEFORE: ${{ github.event.before }}
         run: python scripts/check_release.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: distributions
           path: dist/*
@@ -254,7 +254,7 @@ jobs:
           python -m pytest browser_tests/ -q --browser ${{ matrix.browser }}
           --tracing retain-on-failure --screenshot only-on-failure
           --output "${{ runner.temp }}/browser-demo-results"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: browser-demo-${{ matrix.browser }}-failure
