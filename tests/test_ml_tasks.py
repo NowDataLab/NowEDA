@@ -36,6 +36,8 @@ def test_mlall_without_objective_assesses_dataset_and_returns_plan_on_request(ca
     output = capsys.readouterr().out
 
     assert result["problem_type"] is None
+    assert result["supervised_unavailable"] is False
+    assert "Requested supervised task is not ready" not in output
     assert result["assessment"]["unsupervised_readiness"] == "high"
     assert result["assessment"]["supervised_readiness"] == "not_assessed"
     assert "customer_id" in result["assessment"]["likely_identifiers"]
@@ -55,6 +57,60 @@ def test_mlall_default_prints_without_returning_a_plan(capsys):
 
     assert result is None
     assert "Dataset ML assessment" in output
+
+
+@pytest.mark.parametrize(
+    "data, usable",
+    [
+        ({"x": [], "y": []}, []),
+        ({"x": [np.nan] * 4, "y": [None] * 4}, []),
+        ({"x": [1] * 4, "y": ["a", None] * 2}, []),
+        ({"x": range(4), "y": [1, None, None, None]}, ["x"]),
+    ],
+)
+def test_automatic_assessment_needs_two_varying_features(data, usable, capsys):
+    result = _plan(pd.DataFrame(data))
+    output = capsys.readouterr().out
+
+    assert result["features"] == result["assessment"]["usable_features"] == usable
+    assert result["assessment"]["unsupervised_readiness"] == "low"
+    assert result["assessment"]["directions"] == []
+    assert result["recommendations"] == []
+    assert "fewer than two distinct usable values" in output
+    assert "Estimated fit:" not in output
+
+
+def test_automatic_assessment_profiles_only_varying_features():
+    df = pd.DataFrame({
+        "amount": range(40),
+        "missing": [np.nan] * 40,
+        "constant": ["a"] * 40,
+        "region": ["north", "south"] * 20,
+    })
+
+    result = _plan(df)
+
+    assert result["features"] == ["amount", "region"]
+    assert result["assessment"]["unsupervised_readiness"] == "high"
+    assert result["assessment"]["directions"]
+    assert result["recommendations"] == _plan(df[["amount", "region"]])["recommendations"]
+
+
+def test_automatic_assessment_requires_distinct_finite_numeric_values():
+    df = pd.DataFrame({
+        "x": [np.inf, -np.inf, np.nan, np.nan],
+        "y": pd.Series([1, 1, np.inf, None], dtype="Float64"),
+        "z": [1, 2, -np.inf, np.nan],
+        "object_values": pd.Series([np.inf, -np.inf, pd.NA, None], dtype=object),
+        "categories": pd.Categorical([1, 1, np.inf, None]),
+    })
+
+    with np.errstate(invalid="ignore"):
+        result = _plan(df)
+
+    assert result["features"] == ["z"]
+    assert result["assessment"]["unsupervised_readiness"] == "low"
+    assert result["recommendations"] == []
 
 
 def test_automatic_assessment_lists_only_possible_targets_not_selected_ones():
@@ -312,6 +368,20 @@ def test_features_can_be_selected_and_must_not_include_target():
         _plan(df, target="label", features="keep")
 
 
+@pytest.mark.parametrize("label", [False, True])
+@pytest.mark.parametrize("explicit", [False, True])
+def test_boolean_feature_names_select_columns(label, explicit):
+    frame = pd.DataFrame({label: [2, 4, 5, 8, 1, 3, 4, 5] * 5, "y": [0, 0, 1, 0, 1, 1, 1, 0] * 5})
+    named = frame.rename(columns={label: "amount"})
+
+    plan = frame.ml_eda(target="y", plan=True, features=[label] if explicit else None)
+    expected = named.ml_eda(target="y", plan=True, features=["amount"] if explicit else None)
+
+    assert plan["features"] == [label]
+    assert plan["recommendations"] == expected["recommendations"]
+    assert plan["target_summary"] == expected["target_summary"]
+
+
 def test_non_string_column_labels_are_supported():
     df = pd.DataFrame({0: range(40), ("outcome", 1): [False, True] * 20})
     result = _plan(df, target=("outcome", 1), features=[0])
@@ -349,6 +419,32 @@ def test_supervised_scores_ignore_rows_without_targets(rows):
     assert frame.report_eda()["dimensions"]["rows"] == rows
 
 
+@pytest.mark.parametrize("problem_type", ["clustering", "dimensionality_reduction"])
+def test_boolean_features_get_the_same_guidance_as_categories(problem_type):
+    flags = pd.DataFrame({"a": [True, True, False, False] * 30, "b": [True, False, True, False] * 30})
+
+    plans = [flags.astype(dtype).ml_eda(problem_type=problem_type, plan=True)
+             for dtype in ("bool", "boolean", "category")]
+
+    assert plans[0]["recommendations"][0]["name"] in (
+        "K-Modes / K-Prototypes", "Multiple Correspondence Analysis",
+    )
+    assert plans[0]["recommendations"] == plans[1]["recommendations"] == plans[2]["recommendations"]
+    assert plans[0]["preprocessing"] == plans[1]["preprocessing"] == plans[2]["preprocessing"]
+
+
+def test_boolean_features_count_next_to_numeric_ones():
+    from noweda.ml_recommendations import _profile
+
+    frame = pd.DataFrame({"flag": [True, False] * 20, "x": range(40), "z": [1.5, 2.5, 4.0, 1.0] * 10})
+
+    profile = _profile(frame, {}, {}, {}, {})
+
+    assert (profile["n_numeric"], profile["n_categorical"]) == (2, 1)
+    assert profile["cat_cols"] == ["flag"]
+    assert profile["mostly_numeric"] and profile["mixed"] and not profile["mostly_categorical"]
+
+
 def test_classification_preprocessing_uses_only_labeled_predictors():
     frame = pd.DataFrame({
         "a": [0., 1., 2., 3.] * 20,
@@ -362,20 +458,38 @@ def test_classification_preprocessing_uses_only_labeled_predictors():
     assert frame.report_eda()["results"]["missing"]["a"] == pytest.approx(1 / 80)
 
 
-def test_unlabeled_target_falls_back_to_unsupervised_assessment(capsys):
+@pytest.mark.parametrize("problem_type", [None, "classification", "regression"])
+def test_unlabeled_target_falls_back_to_unsupervised_assessment(capsys, problem_type):
     df = pd.DataFrame({
         "amount": np.arange(40, dtype=float),
         "frequency": np.arange(40) % 5,
         "fraud_flag": [None] * 40,
     })
-    result = _plan(df, target="fraud_flag", problem_type="classification")
+    result = _plan(df, target="fraud_flag", problem_type=problem_type)
     output = capsys.readouterr().out
 
+    assert result["problem_type"] == problem_type
     assert result["supervised_unavailable"] is True
     assert result["target_summary"]["readiness"] == "unlabeled"
     assert result["assessment"]["directions"]
     assert "Requested supervised task is not ready" in output
     assert "No labeled observations" in output
+
+
+def test_unlabeled_candidate_without_selected_target_is_not_a_supervised_fallback(capsys):
+    df = pd.DataFrame({
+        "amount": np.arange(40, dtype=float),
+        "frequency": np.arange(40) % 5,
+        "fraud_flag": [None] * 40,
+    })
+    result = _plan(df)
+    output = capsys.readouterr().out
+
+    assert result["target"] is None
+    assert result["target_summary"] is None
+    assert result["assessment"]["target_candidates"][0]["readiness"] == "unlabeled"
+    assert result["supervised_unavailable"] is False
+    assert "Requested supervised task is not ready" not in output
 
 
 def test_unlabeled_target_without_features_reports_low_unsupervised_readiness():
@@ -385,6 +499,25 @@ def test_unlabeled_target_without_features_reports_low_unsupervised_readiness():
     assert result["supervised_unavailable"] is True
     assert result["assessment"]["usable_features"] == []
     assert result["assessment"]["unsupervised_readiness"] == "low"
+
+
+def test_plan_names_the_rows_it_is_based_on(tmp_path):
+    frame = pd.DataFrame({"v": [1, 4, 5, 2, 7, 1, 3, 8, 2, 3], "y": [1, 1, 1, 0, 1, 0, 1, 0, 1, 1]})
+    path = tmp_path / "example.csv"
+    frame.to_csv(path, index=False)
+    large = noweda.read_eda(path, mode="large")
+
+    sampled = {"rows": 10, "sample_rows": 6, "sample_based": True}
+    for arguments in ({"target": "y"}, {"problem_type": "clustering"}, {}):
+        assert frame.ml_eda(plan=True, sample=6, **arguments)["scope"] == sampled
+        assert large.ml_eda(plan=True, sample=6, **arguments)["scope"] == sampled
+
+    assert frame.ml_eda(target="y", plan=True)["scope"] == {"rows": 10, "sample_based": False}
+    assert large.ml_eda(target="y", plan=True)["scope"] == {
+        "rows": 10, "sample_rows": 10, "sample_based": False,
+    }
+    assert frame.ml_eda(target="y", sample=6) is None
+    assert large.ml_eda(target="y", sample=6) is None
 
 
 def test_tiny_class_and_possible_target_leakage_are_reported():
@@ -406,6 +539,38 @@ def test_tiny_class_and_possible_target_leakage_are_reported():
         features=["source_value"],
     )
     assert any("near-perfect correlation" in warning for warning in regression["warnings"])
+
+
+@pytest.mark.parametrize("positives", [1, 3, 100])
+def test_validation_guidance_uses_smallest_class(positives):
+    df = pd.DataFrame({
+        "amount": [1, 3, 2, 4] * 250,
+        "target": [0] * (1000 - positives) + [1] * positives,
+    })
+    plan = _plan(df, target="target")
+    warnings = " ".join(plan["warnings"])
+    assert "Only 1000 labeled rows" not in warnings
+    visual = plan["visual_diagnostics"]
+    advice = " ".join(visual["observations"] + visual["model_signals"]).lower()
+    if positives == 1:
+        assert "prefer stratified validation" not in advice
+        assert "with stratified validation" not in advice
+        assert "more examples" in advice
+        assert "stratified splitting is not possible" in warnings
+        assert "use stratified" not in warnings.lower()
+        assert "stratified" not in " ".join(plan["evaluation"]).lower()
+        assert any("precision-recall AUC" in item for item in plan["evaluation"])
+    elif positives == 3:
+        assert "prefer stratified validation" in advice
+        assert "smallest class has only 3 rows" in warnings
+    else:
+        assert "use stratified splits" in warnings.lower()
+
+
+def test_validation_guidance_still_flags_small_labeled_samples():
+    df = pd.DataFrame({"amount": [1, 3, 2, 4] * 4, "target": [0, 1] * 8})
+    plan = _plan(df, target="target")
+    assert any("Only 16 labeled rows" in warning for warning in plan["warnings"])
 
 
 def test_temporal_guidance_uses_schema_roles_not_name_substrings():

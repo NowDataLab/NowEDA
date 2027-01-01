@@ -4,6 +4,7 @@ Comprehensive format + edge case tests for NowEDA.
 Every test creates its own file in a tmp_path fixture so there are no
 leftover artefacts and tests are fully isolated.
 """
+import builtins
 from importlib.util import find_spec
 import warnings
 
@@ -150,6 +151,31 @@ class TestParquet:
         assert isinstance(insights, list)
 
 
+@pytest.mark.parametrize("extension", ["parquet", "orc"])
+def test_columnar_reads_at_former_spark_threshold(tmp_path, monkeypatch, extension):
+    pyarrow = pytest.importorskip("pyarrow")
+    path = tmp_path / f"data.{extension}"
+    expected = _sample_df()[["id", "score"]]
+    if extension == "parquet":
+        expected.to_parquet(path, index=False)
+    else:
+        # pandas 1.3 has read_orc but no DataFrame.to_orc.
+        orc = pytest.importorskip("pyarrow.orc")
+        orc.write_table(pyarrow.Table.from_pandas(expected, preserve_index=False), str(path))
+
+    real_import = builtins.__import__
+
+    def reject_spark(name, *args, **kwargs):
+        if name.partition(".")[0] == "pyspark":
+            pytest.fail(f"Unexpected import of {name} during a local read")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", reject_spark)
+    monkeypatch.setattr(io_mod.os.path, "getsize", lambda _: 128 * 1024 * 1024)
+    pd.testing.assert_frame_equal(read(path), expected)
+    pd.testing.assert_frame_equal(read(path, columns=["score"]), expected[["score"]])
+
+
 class TestFeather:
     pytestmark = pytest.mark.skipif(find_spec("pyarrow") is None, reason="pyarrow not installed")
 
@@ -207,7 +233,6 @@ class TestErrorHandling:
 
     def test_missing_pyarrow_raises_helpful_error(self, tmp_path, monkeypatch):
         """If pyarrow is not installed, the error message must mention the fix."""
-        import builtins
         pytest.importorskip("pyarrow")
         real_import = builtins.__import__
 
@@ -236,47 +261,6 @@ class TestErrorHandling:
         _sample_df().to_csv(p, index=False)
         with pytest.raises(TypeError):
             read(str(p), backend="gpu")
-
-    def test_auto_spark_uses_spark_for_large_supported_files(self, tmp_path, monkeypatch):
-        p = tmp_path / "data.parquet"
-        pytest.importorskip("pyarrow")
-        _sample_df().to_parquet(p, index=False)
-
-        calls = {}
-
-        def fake_spark_loader(path, ext, **kwargs):
-            calls["called"] = True
-            calls["path"] = path
-            calls["ext"] = ext
-            calls["kwargs"] = kwargs
-            return _sample_df()
-
-        monkeypatch.setattr(io_mod, "_load_with_spark", fake_spark_loader)
-        monkeypatch.setattr(io_mod.os.path, "getsize", lambda _: 512 * 1024 * 1024)
-        monkeypatch.setattr(io_mod, "_SPARK_AUTO_THRESHOLD_MB", 1)
-
-        df = read(str(p))
-
-        assert calls["called"] is True
-        assert calls["ext"] == ".parquet"
-        assert len(df) == 5
-
-    def test_auto_spark_falls_back_when_spark_missing(self, tmp_path, monkeypatch):
-        p = tmp_path / "data.parquet"
-        pytest.importorskip("pyarrow")
-        _sample_df().to_parquet(p, index=False)
-
-        def missing_spark_loader(*args, **kwargs):
-            raise ImportError("No module named 'pyspark'")
-
-        monkeypatch.setattr(io_mod, "_load_with_spark", missing_spark_loader)
-        monkeypatch.setattr(io_mod.os.path, "getsize", lambda _: 512 * 1024 * 1024)
-        monkeypatch.setattr(io_mod, "_SPARK_AUTO_THRESHOLD_MB", 1)
-
-        df = read(str(p))
-
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) == 5
 
     def test_large_chunked_csv_preserves_pandas_options(self, tmp_path, monkeypatch):
         p = tmp_path / "data.csv"

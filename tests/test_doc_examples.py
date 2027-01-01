@@ -1,6 +1,7 @@
 from pathlib import Path
 import shutil
 
+import pandas as pd
 import pytest
 
 from scripts import check_doc_examples as examples
@@ -75,3 +76,16 @@ def test_csv_tutorial_reads_the_published_sample(tmp_path, monkeypatch):
     monkeypatch.setattr(examples, "DOCS", tmp_path)
     with pytest.raises(AssertionError, match="check-a-csv.md.*missing finding"):
         examples.check_csv_tutorial()
+
+
+@pytest.mark.parametrize(("data", "expected"), [
+    (pd.DataFrame(columns=["qty"]), ["qty                  unavailable"]),
+    (pd.DataFrame({0: [1, None, 3]}), ["0                    33.3%  ██████"]),
+    (pd.DataFrame({"id": [1, 2], "email": [None, "a@example.org"]}), [
+        "email                50.0%  ██████████", "id                    0.0%",
+    ]),
+])
+def test_missing_guide_draws_bars_for_empty_and_numbered_tables(data, expected):
+    page = examples.DOCS / "plugins" / "missing.md"
+    _, output = examples.run(page, "How to Use the Results", {"df": data})
+    assert [line.rstrip() for line in output.splitlines()][-len(expected):] == expected

@@ -1,6 +1,8 @@
 import gzip
+import subprocess
 import sys
 
+import pandas as pd
 import pytest
 
 from noweda import cli, read_chunked_eda, read_eda
@@ -20,6 +22,32 @@ def test_cli_xml(tmp_path, monkeypatch, capsys):
     assert "Invalid XML" in message and "line 1" in message and "Traceback" not in message
     source.write_text("<data><row><x>12</x></row></data>")
     cli.main()
+    assert output.is_file()
+
+
+def test_cli_truncated_excel(tmp_path):
+    valid = tmp_path / "valid.xlsx"
+    damaged = tmp_path / "cut.xlsx"
+    output = tmp_path / "result.json"
+    pd.DataFrame({"amount": [12, 24]}).to_excel(valid, index=False)
+    damaged.write_bytes(valid.read_bytes()[:-16])
+
+    command = [sys.executable, "-c", "from noweda.cli import main; main()"]
+    result = subprocess.run(
+        [*command, str(damaged), "--json", str(output)],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 2, result.stderr
+    assert repr(str(damaged)) in result.stderr
+    assert "Could not analyze" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not output.exists()
+
+    result = subprocess.run(
+        [*command, str(valid), "--json", str(output)],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
     assert output.is_file()
 
 

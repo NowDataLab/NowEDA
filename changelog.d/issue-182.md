@@ -1,0 +1,1 @@
+- Leave terminal color codes out of CLI reports that are saved to a file or piped.

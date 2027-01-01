@@ -211,7 +211,7 @@ def _target_candidates(df, results):
 
 
 def _assessment_features(df, selected_features, results, candidates):
-    """Exclude likely identifiers and possible outcomes from automatic unsupervised guidance."""
+    """Keep varying predictors for automatic unsupervised guidance."""
     schema = results.get("schema", {})
     candidate_columns = {candidate["column"] for candidate in candidates}
     id_features = [
@@ -224,15 +224,27 @@ def _assessment_features(df, selected_features, results, candidates):
     excluded_candidates = [
         column for column in selected_features if column in candidate_columns
     ]
-    usable = [
-        column for column in selected_features
-        if column not in id_features and column not in excluded_candidates
-    ]
+    usable = []
+    positions = []
+    nonvarying = []
     # pandas 1.3 cannot select a mixed list of labels that includes a tuple via
     # ``.loc[:, labels]``. Positional selection preserves the requested labels
     # and works across every supported pandas version.
-    positions = [_column_position(df, column, "Feature") for column in usable]
-    return df.iloc[:, positions].copy(), usable, id_features, excluded_candidates
+    for column in selected_features:
+        if column in id_features or column in candidate_columns:
+            continue
+        position = _column_position(df, column, "Feature")
+        series = df.iloc[:, position]
+        if series.dtype.kind in ("f", "c"):
+            series = series[np.isfinite(series)]
+        elif pd.api.types.is_object_dtype(series.dtype) or isinstance(series.dtype, pd.CategoricalDtype):
+            series = series[~series.isin([np.inf, -np.inf])]
+        if series.nunique() < 2:
+            nonvarying.append(column)
+            continue
+        usable.append(column)
+        positions.append(position)
+    return df.iloc[:, positions].copy(), usable, id_features, excluded_candidates, nonvarying
 
 
 def _assessment_direction(problem_type, recommendations, profile):
@@ -342,14 +354,18 @@ def _target_summary(df, target, problem_type, requested_subtype=None):
                 .format(unique)
             )
         if summary["imbalanced"]:
-            warnings.append("Class counts differ by more than 2:1; use stratified splits and class-aware metrics.")
+            if summary["smallest_class_count"] == 1:
+                warnings.append("Class counts differ by more than 2:1. Use class-aware metrics.")
+            else:
+                warnings.append("Class counts differ by more than 2:1; use stratified splits and class-aware metrics.")
         if summary["smallest_class_count"] < 2:
             warnings.append(
                 "At least one class has fewer than two rows, so ordinary stratified splitting is not possible."
             )
         elif summary["smallest_class_count"] < 5:
             warnings.append(
-                "At least one class has fewer than five rows; validation for that class will be unstable."
+                f"The smallest class has only {summary['smallest_class_count']} rows. "
+                "Collect more examples of that class for more reliable validation."
             )
     else:
         if pd.api.types.is_bool_dtype(observed.dtype) or not pd.api.types.is_numeric_dtype(observed.dtype):
@@ -372,11 +388,6 @@ def _target_summary(df, target, problem_type, requested_subtype=None):
         warnings.append(
             "Only {:.1%} of rows have labels. Supervised training uses those rows only; review label acquisition or a semi-supervised strategy before modeling."
             .format(coverage)
-        )
-    elif readiness == "limited":
-        warnings.append(
-            "Only {} labeled rows are available; collect more labels before relying on supervised validation."
-            .format(len(observed))
         )
     return summary, warnings
 
@@ -675,14 +686,14 @@ def _preprocessing(problem_type, profile, target_summary):
 def _evaluation(problem_type, target_summary):
     if problem_type == "classification":
         if target_summary["subtype"] == "binary":
-            return [
-                "Use stratified holdout or stratified cross-validation when every class has enough rows.",
-                "Compare ROC-AUC, precision-recall AUC, F1, confusion matrix, and probability calibration.",
-            ]
-        return [
-            "Use stratified holdout or cross-validation when every class has enough rows.",
-            "Compare macro F1, weighted F1, per-class recall, confusion matrix, and log loss.",
-        ]
+            split = "Use stratified holdout or stratified cross-validation when every class has enough rows."
+            metrics = "Compare ROC-AUC, precision-recall AUC, F1, confusion matrix, and probability calibration."
+        else:
+            split = "Use stratified holdout or cross-validation when every class has enough rows."
+            metrics = "Compare macro F1, weighted F1, per-class recall, confusion matrix, and log loss."
+        if target_summary["smallest_class_count"] == 1:
+            split = "Collect more examples of the smallest class before splitting the data for validation."
+        return [split, metrics]
     if problem_type == "regression":
         return [
             "Use holdout or K-fold validation; use grouped or time-aware splits when rows are dependent.",
@@ -720,7 +731,7 @@ def _automatic_assessment(df, report, features=None, target=None, target_summary
     else:
         _, selected_features = _feature_frame(df, target=target, features=features)
     candidates = _target_candidates(df, results)
-    feature_df, usable_features, id_features, candidate_features = _assessment_features(
+    feature_df, usable_features, id_features, candidate_features, nonvarying = _assessment_features(
         df, selected_features, results, candidates
     )
     selected_results = _selected_results(results, usable_features)
@@ -742,6 +753,11 @@ def _automatic_assessment(df, report, features=None, target=None, target_summary
         warnings.append(
             "Possible target column(s) were excluded from automatic unsupervised guidance: {}."
             .format(candidate_features)
+        )
+    if nonvarying:
+        warnings.append(
+            "Excluded {} because each has fewer than two distinct usable values. "
+            "Missing and nonfinite numeric values do not count.".format(nonvarying)
         )
     if len(usable_features) < 2:
         unsupervised_readiness = "low"
@@ -803,7 +819,9 @@ def _automatic_assessment(df, report, features=None, target=None, target_summary
         "evaluation": [],
         "warnings": warnings,
         "assessment": assessment,
-        "supervised_unavailable": False,
+        "supervised_unavailable": (
+            target_summary is not None and target_summary["readiness"] == "unlabeled"
+        ),
         "supported_problem_types": list(PROBLEM_TYPES),
     }
 
@@ -855,7 +873,6 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
                 "inferred": inferred,
                 "inference_reason": inference_reason,
                 "warnings": warnings + plan["warnings"],
-                "supervised_unavailable": True,
             })
             return plan
 
@@ -926,7 +943,9 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
         warnings.extend(visual["skipped_features"])
         excluded = set(near_perfect) | set(visual["excluded_features"]) | set(visual["leakage_candidates"])
         scoring_features = [column for column in selected_features if column not in excluded]
-        feature_df = feature_df[scoring_features]
+        # A list of True and False labels would select rows instead of columns.
+        feature_df = feature_df.iloc[:, [_column_position(feature_df, column, "Feature")
+                                         for column in scoring_features]]
         visual["pairwise_signals"] = []
         if target_summary["readiness"] != "limited":
             for column, shape in visual["feature_shapes"].items():

@@ -87,9 +87,10 @@ supervised readiness, unsupervised readiness, and ranked directions for clusteri
 anomaly detection, and dimensionality reduction. Potential targets are name- and
 value-based hints only. NowEDA does not select one for you.
 
-Likely identifiers and possible target columns are excluded from the automatic
-unsupervised feature set. If fewer than two usable features remain, NowEDA explains
-why it cannot give meaningful unsupervised guidance.
+Automatic unsupervised guidance excludes likely identifiers and possible targets.
+Each remaining feature needs at least two distinct observed values. Only finite
+numeric values count. If fewer than two features qualify, NowEDA reports low
+readiness, explains the exclusions, and skips the rankings.
 
 ## Supported problem types
 
@@ -198,8 +199,9 @@ With `plan=True`, `ml_eda()` returns these fields after printing the guidance:
 | `assessment` | No-argument readiness, possible targets, excluded IDs, and analytical directions |
 | `preprocessing` / `evaluation` | Preparation, validation design, and suitable metrics |
 | `warnings` | Conditions requiring review before modeling |
-| `supervised_unavailable` | Whether a supervised request with no observed labels fell back to an assessment |
+| `supervised_unavailable` | Whether a selected target with no observed labels fell back to an assessment, with or without an explicit supervised problem type |
 | `supported_problem_types` | List of supported task names |
+| `scope` | Source `rows`, `sample_rows` for a sample or a large-mode file, and whether the plan is `sample_based` |
 | `visual_diagnostics` | Associations, feature shapes, `pairwise_signals`, and interpretations for the supplied target |
 
 Use a leakage-safe train/validation design, fit preprocessing only on training data,

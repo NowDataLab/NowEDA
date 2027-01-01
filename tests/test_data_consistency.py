@@ -73,3 +73,31 @@ def test_quoted_fields_and_duplicates_survive_chunk_boundaries(tmp_path, suffix)
         assert results["duplicates"]["duplicate_rows"] == 1
         assert results["missing"]["price (€)"] == pytest.approx(1 / 5)
         assert results["stats"]["price (€)"]["mean"] == 3
+
+
+def _with_missing(rows, missing):
+    return pd.DataFrame({"amount": [None] * missing + list(range(rows - missing)), "id": range(rows)})
+
+
+@pytest.mark.parametrize("rows, missing, shown", [
+    (2500, 0, "0.0%"), (2500, 1, "<0.1%"), (2500, 2, "0.1%"), (2500, 25, "1.0%"),
+    (2500, 2499, ">99.9%"), (2500, 2500, "100.0%"), (1, 0, "0.0%"),
+])
+def test_small_missing_rates_do_not_read_as_none_or_all(rows, missing, shown, capsys):
+    frame = _with_missing(rows, missing)
+
+    assert frame.missing_eda()["Missing_Data"].tolist() == [shown, "0.0%"]
+    assert frame.missing_eda(format="number")["Missing_Data"].tolist() == [missing, 0]
+    assert frame.report_eda()["results"]["missing"]["amount"] == missing / rows
+    capsys.readouterr()
+    frame.stats_eda()
+    output = capsys.readouterr().out
+    if missing:
+        assert f"{missing:,} of {rows:,} rows ({shown})" in output
+        assert f"highest is amount ({shown})" in output
+        assert "(0% missing)" not in output and "(0.0%)" not in output.split("Plugin Summary")[1].split("Duplicate")[0]
+    if missing == 1:
+        assert "impute (<1% missing)" in output
+    if missing == 2499:
+        assert "consider dropping (>99% missing)" in output
+        assert "is >99% missing" in " ".join(frame.report_eda()["insights"])

@@ -30,7 +30,6 @@ dependencies = [
     "scipy>=1.7",
     "scikit-learn>=1.0; python_version < '3.9'",
     "scikit-learn>=1.5; python_version >= '3.9'",
-    "pyspark>=3.4",
     "duckdb>=1.1",
     # PyArrow 26+ needs NumPy 2 with NumPy installed, but does not declare that
     # requirement. Keep NumPy 1 environments installable while we support them.

@@ -1,0 +1,1 @@
+- Keep the base columns in schema and statistics tables when the input has no columns.

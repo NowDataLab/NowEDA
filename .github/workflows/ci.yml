@@ -10,6 +10,10 @@ on:
     outputs:
       publish:
         value: ${{ jobs.pr-check.outputs.publish }}
+      release_version:
+        value: ${{ jobs.build.outputs.release_version }}
+      macos_result:
+        value: ${{ jobs.pr-check.outputs.macos_result }}
 
 permissions:
   contents: read
@@ -22,7 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           cache: pip
@@ -60,7 +64,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -88,7 +92,7 @@ jobs:
           echo "## NowEDA Python coverage" >> "$GITHUB_STEP_SUMMARY"
           python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
           python -m coverage xml -o "$RUNNER_TEMP/noweda-coverage.xml"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.coverage
         with:
           name: noweda-python-coverage
@@ -131,12 +135,13 @@ jobs:
     outputs:
       skip_macos: ${{ steps.scope.outputs.skip_macos }}
       published: ${{ steps.pypi.outputs.published }}
+      release_version: ${{ steps.pypi.outputs.release_version }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Determine macOS coverage from the base branch policy
@@ -157,8 +162,10 @@ jobs:
       - name: Check release version and publication status
         if: inputs.check_pypi
         id: pypi
+        env:
+          NOWEDA_BEFORE: ${{ github.event.before }}
         run: python scripts/check_release.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: distributions
           path: dist/*
@@ -171,8 +178,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           cache: pip
@@ -214,8 +223,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           cache: pip
@@ -243,7 +254,7 @@ jobs:
           python -m pytest browser_tests/ -q --browser ${{ matrix.browser }}
           --tracing retain-on-failure --screenshot only-on-failure
           --output "${{ runner.temp }}/browser-demo-results"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: browser-demo-${{ matrix.browser }}-failure
@@ -258,7 +269,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - uses: actions/download-artifact@v8
@@ -281,17 +292,12 @@ jobs:
           & $python -m pip check
           $installed = Get-ChildItem -LiteralPath 'noweda-smoke-venv' -Recurse -File -Force |
             Measure-Object -Property Length -Sum
-          $sparkPath = 'noweda-smoke-venv/Lib/site-packages/pyspark'
-          $sparkBytes = 0
-          if (Test-Path -LiteralPath $sparkPath) {
-            $spark = Get-ChildItem -LiteralPath $sparkPath -Recurse -File -Force |
-              Measure-Object -Property Length -Sum
-            $sparkBytes = $spark.Sum
+          if (Test-Path -LiteralPath 'noweda-smoke-venv/Lib/site-packages/pyspark') {
+            throw "The standard NowEDA installation unexpectedly pulled in PySpark."
           }
           $measurements = [ordered]@{
             pip_seconds = [math]::Round($timer.Elapsed.TotalSeconds, 2)
             environment_bytes = [long]$installed.Sum
-            pyspark_bytes = [long]$sparkBytes
           }
           Write-Output ('Standard install measurements: ' + ($measurements | ConvertTo-Json -Compress))
       - name: Run the CLI, Jupyter, and Chrome checks
@@ -314,7 +320,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           cache: pip
@@ -347,6 +353,7 @@ jobs:
     if: always()
     outputs:
       publish: ${{ steps.gate.outputs.publish }}
+      macos_result: ${{ needs.macos-smoke.result }}
     needs: [lint, test, build, docs-and-linux-smoke, browser-demo, windows-smoke, macos-smoke, dependency-review]
     runs-on: ubuntu-latest
     steps:
@@ -364,6 +371,7 @@ jobs:
           MACOS_RESULT: ${{ needs.macos-smoke.result }}
           SKIP_MACOS: ${{ needs.build.outputs.skip_macos }}
           PUBLISHED: ${{ needs.build.outputs.published }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
           DEPENDENCY_RESULT: ${{ needs.dependency-review.result }}
         run: |
           required=(LINT_RESULT TEST_RESULT BUILD_RESULT DOCS_AND_LINUX_RESULT BROWSER_RESULT)
@@ -381,6 +389,6 @@ jobs:
               exit 1
             fi
           done
-          if [[ "$PUBLISHED" == false && "$EVENT" != pull_request ]]; then
+          if [[ "$PUBLISHED" == false && -n "$RELEASE_VERSION" && "$EVENT" == push ]]; then
             echo 'publish=true' >> "$GITHUB_OUTPUT"
           fi

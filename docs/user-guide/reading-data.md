@@ -59,6 +59,45 @@ sample. If the source fits within the limit, the method uses all rows.
 Check the returned chart's `scope` or the report's `large_mode` metadata to
 see which rows the findings represent.
 
+For larger uncompressed CSV, TSV, TAB and TXT files, DuckDB can use up to
+four threads for the first row count. NowEDA saves the count for later calls
+and uses one thread for previews and sampling to keep row order reproducible.
+If DuckDB has trouble splitting a quoted field across lines, NowEDA retries
+the read once in sequence. It still reports malformed rows.
+
+### Check how the CSV reader interprets missing values
+
+A missing rate can change even when both modes read every row. For example,
+`NA` might be a region code rather than a missing value. Compare the previews
+before interpreting the report:
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from noweda import read_eda
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "regions.csv"
+    path.write_text("site,amount\nNA,1\nEU,2\nNA,3\n", encoding="utf-8")
+    for mode in ("small", "large"):
+        data = read_eda(str(path), mode=mode)
+        print(mode, data.head())
+        print(data.report_eda()["results"]["missing"]["site"])
+
+    codes = read_eda(str(path), mode="small", keep_default_na=False)
+    print(codes.head())
+```
+
+With pandas 2.2.3, small mode counted two of the three `site` values as
+missing. With DuckDB 1.5.5, large mode kept both `NA` strings and reported
+zero missing values. Reader versions and settings can affect these results.
+
+In small mode, `keep_default_na=False` disables **all** default pandas
+missing-value markers, including empty fields. Add `na_values=[""]` if
+empty fields should still count as missing. These pandas options do not
+apply to large mode.
+
 ### Process every row in batches
 
 `read_chunked_eda()` uses pandas to iterate over delimited text, including
@@ -254,25 +293,31 @@ df = read_eda("data.html", match="Revenue")   # match by text
 
 ### Parquet / Feather / ORC
 
-PyArrow is included in the standard `pip install noweda` package.
-For Parquet or ORC files of at least 128 MiB, small mode can try Spark when
-you pass no reader options. It still returns a pandas DataFrame and falls
-back to the pandas reader if Spark fails.
+In small mode (the default), `read_eda()` uses pandas and PyArrow for these
+formats at any file size. Both come with NowEDA. The resulting DataFrame
+must fit in memory. Use `columns=` to load only the columns you need.
 
 === "Parquet"
 
     ```python
     df = read_eda("data.parquet")
 
-    # Specific columns (efficient — only reads those columns from disk)
+    # Load three columns into memory
     df = read_eda("data.parquet", columns=["id", "amount", "date"])
 
-    # Specific row groups
+    # Filter by amount
     df = read_eda("data.parquet", filters=[("amount", ">", 1000)])
     ```
 
-    Parquet is the industry standard for large analytical datasets.
-    It stores data column-by-column with compression — much faster than CSV for big files.
+    To keep the file on disk, use `mode="large"`. DuckDB reads the Parquet
+    file and NowEDA analyzes a sample. For Parquet decimal columns, NowEDA
+    uses PyArrow to keep exact values and returns Python `Decimal` objects
+    in previews and samples. Use small mode for `columns=` or `filters=`.
+
+    ```python
+    data = read_eda("data.parquet", mode="large")
+    data.stats_eda()
+    ```
 
 === "Feather"
 
@@ -281,7 +326,7 @@ back to the pandas reader if Spark fails.
     df = read_eda("data.feather", columns=["col1", "col2"])
     ```
 
-    Feather is optimized for fast read/write within Python/R workflows.
+    NowEDA reads Feather files in small mode only.
 
 === "ORC"
 
@@ -290,7 +335,8 @@ back to the pandas reader if Spark fails.
     df = read_eda("data.orc", columns=["id", "value"])
     ```
 
-    ORC is common in Hadoop and Spark pipelines.
+    NowEDA reads ORC files in small mode only. Selected columns may appear
+    in their original file order.
 
 ---
 
@@ -355,8 +401,8 @@ HDF5 stores multiple datasets in a single file under named keys. Use
     df = read_eda("data.sav")
     df = read_eda("data.zsav")    # compressed SPSS
 
-    # Apply value labels
-    df = read_eda("data.sav", apply_value_labels=True)
+    labels = read_eda("data.sav", convert_categoricals=True)  # value labels (default)
+    codes = read_eda("data.sav", convert_categoricals=False)  # original numeric codes
     ```
 
 ---
@@ -390,12 +436,14 @@ read_eda("missing.csv")
 # FileNotFoundError: File not found: missing.csv
 ```
 
-### Missing optional dependency
+### Missing PyArrow
 
 ```python
 read_eda("data.parquet")
-# Reinstall NowEDA to include its standard pyarrow dependency.
 ```
+
+If the error mentions a missing `pyarrow` package, run
+`python -m pip install noweda` in the same environment as your script.
 
 ---
 

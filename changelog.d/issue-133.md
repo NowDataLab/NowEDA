@@ -1,0 +1,1 @@
+- Keep the original file columns and values in large mode when a parent folder has a name such as `year=2024`.

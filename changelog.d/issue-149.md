@@ -1,0 +1,1 @@
+- Return a copy from `data.columns` in large mode so editing the list cannot change the dataset.

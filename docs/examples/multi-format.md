@@ -28,6 +28,7 @@ html_df  = read_eda("web_table.html")
 # Columnar formats are included with pip install noweda
 parquet_df = read_eda("transactions.parquet")
 feather_df = read_eda("cache.feather")
+orc_df = read_eda("events.orc")
 
 # Statistical software
 stata_df  = read_eda("survey.dta")
@@ -154,14 +155,19 @@ for sheet in xl.sheet_names:
     print(f"Sheet '{sheet}': quality={score['data_quality']}, rows={len(df)}")
 ```
 
-### Parquet: column selection for large files
+### Select columns in Parquet and ORC files
+
+Use `columns=` when the selected data fits in memory. For Parquet files
+that need to stay on disk, see the [large-mode example](../user-guide/reading-data.md#parquet-feather-orc).
 
 ```python
 from noweda import read_eda
 
-# Only load the columns you need — much faster for wide Parquet files
 df = read_eda("big_data.parquet", columns=["user_id", "amount", "date"])
 df.score_eda()
+
+events = read_eda("events.orc", columns=["user_id", "date"])
+events.stats_eda()
 ```
 
 ### JSON: nested data

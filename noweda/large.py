@@ -8,7 +8,7 @@ Every method that uses that sample announces it before returning a result.
 
 from __future__ import annotations
 
-from decimal import Decimal
+import os
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,7 +16,9 @@ import pandas as pd
 
 from noweda.io import _DEFAULT_LARGE_SAMPLE, _extension
 
-_LARGE_FORMATS = {".csv", ".csv.gz", ".tsv", ".tab", ".txt", ".parquet"}
+_PLAIN_TEXT_FORMATS = {".csv", ".tsv", ".tab", ".txt"}
+_LARGE_FORMATS = _PLAIN_TEXT_FORMATS | {".csv.gz", ".parquet"}
+_COUNT_BYTES_PER_THREAD = 8 * 1024 * 1024
 
 
 def _analysis_rows(sample, default):
@@ -45,7 +47,7 @@ class LargeDataset:
         self._cached_sample = None
         self._row_count: Optional[int] = None
         self._columns: Optional[list[str]] = None
-        self._decimal_columns: list[str] = []
+        self._decimal_positions: list[int] = []
         self._accessor: Optional[LargeEDAAccessor] = None
 
         self._duckdb = self._require_duckdb()
@@ -75,7 +77,29 @@ class LargeDataset:
         except OSError as exc:
             raise ValueError(message) from exc
 
-    def _create_source_view(self) -> None:
+    def _register_decimal_parquet(self) -> bool:
+        """Keep exact decimal text through the scan, including precision above 38."""
+        import pyarrow as pa
+        import pyarrow.dataset as ds
+
+        dataset = ds.dataset([str(self._source)], format="parquet")
+        self._decimal_positions = [
+            i for i, field in enumerate(dataset.schema) if pa.types.is_decimal(field.type)
+        ]
+        if not self._decimal_positions:
+            return False
+
+        # DuckDB can round wide decimals while reading Parquet, before a SQL
+        # cast can help. Project only decimal fields to text in Arrow batches.
+        columns = {
+            field.name: ds.field(i).cast(pa.string()) if pa.types.is_decimal(field.type) else ds.field(i)
+            for i, field in enumerate(dataset.schema)
+        }
+        scanner = dataset.scanner(columns=columns, use_threads=False)
+        self._connection.register("noweda_source", scanner)
+        return True
+
+    def _create_source_view(self, *, sequential=False) -> None:
         ext = _extension(self.path)
         if ext not in _LARGE_FORMATS:
             supported = ", ".join(sorted(_LARGE_FORMATS))
@@ -90,7 +114,10 @@ class LargeDataset:
             )
         quoted_path = str(self._source).replace("'", "''")
         if ext == ".parquet":
-            source = f"read_parquet('{quoted_path}')"
+            if self._register_decimal_parquet():
+                self._parallel_csv = False
+                return
+            source = f"read_parquet('{quoted_path}', hive_partitioning=false)"
         else:
             # Match pandas even when column names look like data (e.g. years).
             header = ", header=true"
@@ -101,44 +128,69 @@ class LargeDataset:
                 ".tab": header + ", delim='\\t'",
                 ".csv.gz": header + ", compression='gzip'",
             }
-            source = f"read_csv_auto('{quoted_path}'{options.get(ext, '')})"
-        self._connection.execute(f"CREATE VIEW noweda_source AS SELECT * FROM {source}")
+            reader_options = options[ext] + (", parallel=false" if sequential else "")
+            source = f"read_csv_auto('{quoted_path}', hive_partitioning=false{reader_options})"
+        self._connection.execute(f"CREATE OR REPLACE VIEW noweda_source AS SELECT * FROM {source}")
+        self._parallel_csv = ext in _PLAIN_TEXT_FORMATS and not sequential
 
-    def _load_schema(self) -> None:
-        if self._columns is None:
-            schema = self._connection.execute("DESCRIBE noweda_source").fetchall()
-            self._columns = [row[0] for row in schema]
-            self._decimal_columns = [
-                name for name, dtype, *_ in schema
-                if dtype.startswith("DECIMAL(") and dtype.endswith(")")
-            ]
+    def _query_source(self, sql, *args, scalar=False):
+        def read():
+            # DuckDB can defer parsing until rows are fetched.
+            result = self._connection.execute(sql, *args)
+            if scalar:
+                return result.fetchone()[0]
+            frame = result.fetchdf()
+            if self._decimal_positions:
+                from decimal import Decimal
+
+                for position in self._decimal_positions:
+                    name = frame.columns[position]
+                    frame[name] = frame[name].map(lambda value: None if pd.isna(value) else Decimal(value))
+            return frame
+
+        try:
+            return read()
+        except (self._duckdb.InvalidInputException, self._duckdb.NotImplementedException):
+            if not self._parallel_csv:
+                raise
+            # Even with one thread, DuckDB can split a quoted multiline field
+            # at a buffer boundary. Retry once without splitting, keeping strict
+            # parsing for malformed files and the same reader for later queries.
+            self._check_source()
+            self._create_source_view(sequential=True)
+            return read()
 
     @property
     def columns(self) -> list[str]:
         self._check_source()
-        self._load_schema()
-        return self._columns
-
-    def _fetch_frame(self, query, params=None) -> pd.DataFrame:
-        # fetchdf() rounds DECIMAL to float64. Transfer only those columns
-        # as exact text so other columns retain DuckDB's pandas dtypes.
-        self._load_schema()
-        decimals = self._decimal_columns
-        if decimals:
-            quoted = ['"' + name.replace('"', '""') + '"' for name in decimals]
-            casts = ", ".join(f"{name}::VARCHAR AS {name}" for name in quoted)
-            query = f"SELECT * REPLACE ({casts}) FROM ({query})"
-        frame = self._connection.execute(query, params).fetchdf()
-        for name in decimals:
-            frame[name] = frame[name].map(lambda value: None if pd.isna(value) else Decimal(value))
-        return frame
+        if self._columns is None:
+            self._columns = list(self._connection.execute("DESCRIBE noweda_source").fetchdf()["column_name"])
+        return list(self._columns)  # a copy, so that editing it cannot change the dataset
 
     @property
     def row_count(self) -> int:
         self._check_source()
         if self._row_count is None:
-            self._row_count = int(self._connection.execute("SELECT count(*) FROM noweda_source").fetchone()[0])
+            count = self._count_rows()
+            self._check_source()
+            self._row_count = count
         return self._row_count
+
+    def _count_rows(self) -> int:
+        # Only a plain-text count needs a full, splittable scan. Parquet has
+        # metadata and a gzip stream cannot be split at arbitrary offsets.
+        threads = 1
+        if self._parallel_csv:
+            size = self._snapshot[2]  # st_size from _file_state()
+            threads = max(1, min(4, os.cpu_count() or 1, size // _COUNT_BYTES_PER_THREAD))
+        if threads > 1:
+            self._connection.execute(f"SET threads = {threads}")
+        try:
+            return int(self._query_source("SELECT count(*) FROM noweda_source", scalar=True))
+        finally:
+            if threads > 1:
+                # RESET would use DuckDB's default, which can change the sample.
+                self._connection.execute("SET threads = 1")
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -158,9 +210,7 @@ class LargeDataset:
             raise TypeError("n must be an integer")
         if n < 0:
             n = max(self.row_count + n, 0)
-        preview = self._fetch_frame(
-            "SELECT * FROM noweda_source LIMIT ?", [n]
-        )
+        preview = self._query_source("SELECT * FROM noweda_source LIMIT ?", [n])
         self._check_source()
         return preview
 
@@ -176,7 +226,7 @@ class LargeDataset:
                 names = {name.lower() for name in self.columns}
                 while ordinal in names:
                     ordinal += "_"
-                self._cached_sample = self._fetch_frame(
+                self._cached_sample = self._query_source(
                     f"SELECT * EXCLUDE ({ordinal}) FROM "
                     f"(SELECT *, row_number() OVER () AS {ordinal} FROM noweda_source) "
                     f"USING SAMPLE reservoir({rows} ROWS) REPEATABLE (42) ORDER BY {ordinal}"
@@ -284,9 +334,17 @@ class LargeEDAAccessor:
 
     def mlall(self, target=None, problem_type=None, features=None, plan=False, sample=None):
         """Create ML guidance from the sample and identify it as estimated."""
-        return self._pandas_accessor("ml_eda()", sample).mlall(
+        result = self._pandas_accessor("ml_eda()", sample).mlall(
             target=target, problem_type=problem_type, features=features, plan=plan
         )
+        if plan:
+            sample_rows = result["scope"]["rows"]
+            result["scope"] = {
+                "rows": self._dataset.row_count,
+                "sample_rows": sample_rows,
+                "sample_based": self._dataset.row_count > sample_rows,
+            }
+        return result
 
     def profile_column(self, column_name, sample=None):
         """Profile a column from the sample."""

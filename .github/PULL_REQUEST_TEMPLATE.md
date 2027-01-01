@@ -84,7 +84,7 @@ Name any checks you could not run and explain why. -->
 
 <!-- For changes under noweda/ or to package configuration, add one bullet
 in a new file like changelog.d/issue-123.md or changelog.d/fix-csv.md and
-use Added. Maintainers collect these in docs/changelog.md at release.
+use Added. GitHub Actions collects these automatically after merge.
 For docs, tests, or maintenance alone, use Not needed and give a reason. -->
 Status:
 Reason:

@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://pypi.org/project/noweda/"><img src="./docs/assets/pypi-version.svg" alt="NowEDA version on PyPI" /></a>
+  <a href="https://pypi.org/project/noweda/"><img src="https://nowdatalab.github.io/NowEDA/assets/pypi-version.svg" alt="NowEDA version on PyPI" /></a>
   <a href="https://pepy.tech/projects/noweda"><img src="https://img.shields.io/pepy/dt/noweda?color=7858b2" alt="Total NowEDA downloads from PyPI" /></a>
   <a href="https://nowdatalab.github.io/NowEDA/installation/"><img src="./docs/assets/python-versions.svg" alt="Supported Python versions" /></a>
   <a href="https://github.com/NowDataLab/NowEDA/blob/main/LICENSE"><img src="./docs/assets/package-license.svg" alt="Package license" /></a>

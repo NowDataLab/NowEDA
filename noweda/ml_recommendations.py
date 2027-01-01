@@ -32,8 +32,10 @@ def _profile(df, stats, schema, scores, results, target=None):
         column for column in feature_df.columns
         if feature_df[column].dtype.kind in ("i", "u", "f")
     ]
+    # The schema calls boolean columns categorical, so count them the same way here.
     categorical_columns = [
-        column for column in feature_df.columns if is_textual(feature_df[column])
+        column for column in feature_df.columns
+        if is_textual(feature_df[column]) or feature_df[column].dtype.kind == "b"
     ]
     row_count, column_count = feature_df.shape
 
@@ -79,7 +81,7 @@ def _profile(df, stats, schema, scores, results, target=None):
         "medium": 1_000 <= row_count < 100_000,
         "large": row_count >= 100_000,
         "wide": column_count > 50,
-        "mostly_numeric": len(numeric_columns) >= len(categorical_columns),
+        "mostly_numeric": bool(numeric_columns) and len(numeric_columns) >= len(categorical_columns),
         "mostly_categorical": len(categorical_columns) > len(numeric_columns),
         "mixed": len(numeric_columns) >= 2 and len(categorical_columns) >= 1,
         "has_high_corr": has_high_correlation,

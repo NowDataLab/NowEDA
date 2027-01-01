@@ -1,0 +1,1 @@
+- Explain when rare classes limit validation in `ml_eda()` and avoid recommending stratified splits for a class with just one observation.

@@ -1,0 +1,1 @@
+- Show very small missing rates as `<0.1%` and nearly complete ones as `>99.9%` instead of rounding them to none or all.

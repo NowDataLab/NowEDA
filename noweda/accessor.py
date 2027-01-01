@@ -1,4 +1,4 @@
-from noweda.dtypes import _is_likely_identifier, is_textual, indicator_stats
+from noweda.dtypes import _is_likely_identifier, format_rate, is_textual, indicator_stats
 import hashlib
 import pandas as pd
 from copy import deepcopy
@@ -160,6 +160,10 @@ class NowEDAAccessor:
         """Return Column, dtype, role, confidence, unique and uniqueness_ratio."""
         self._ensure_analyzed()
         schema = self._report["results"].get("schema", {})
+        if not schema:
+            return pd.DataFrame(columns=[
+                "Column", "dtype", "role", "confidence", "unique", "uniqueness_ratio",
+            ])
         df_result = pd.DataFrame(schema).T
         df_result.index.name = "Column"
         return df_result.reset_index()
@@ -173,6 +177,8 @@ class NowEDAAccessor:
         """
         self._ensure_analyzed()
         stats = self._report["results"].get("stats", {})
+        if not stats:
+            return pd.DataFrame(columns=["Column", "dtype", "count", "missing", "unique"])
         df_result = pd.DataFrame(stats).T
         df_result.index.name = "Column"
         return df_result.reset_index()
@@ -215,7 +221,7 @@ class NowEDAAccessor:
         if format == "number":
             values = counts
         else:
-            values = "N/A" if self._df.empty else (counts / len(self._df)).map(lambda rate: f"{rate:.1%}")
+            values = "N/A" if self._df.empty else (counts / len(self._df)).map(format_rate)
         table["Missing_Data"] = values
         return table
 
@@ -576,7 +582,7 @@ class NowEDAAccessor:
         missing_columns = [col for col, rate in missing.items() if rate > 0]
         if missing_columns:
             highest_missing = max(missing_columns, key=lambda col: missing[col])
-            print(f"  Missing data    : {len(missing_columns)} column(s); highest is {highest_missing} ({missing[highest_missing]:.1%})")
+            print(f"  Missing data    : {len(missing_columns)} column(s); highest is {highest_missing} ({format_rate(missing[highest_missing])})")
         else:
             print("  Missing data    : none")
 
@@ -736,13 +742,14 @@ class NowEDAAccessor:
         if cols_with_missing:
             print(f"\n  {_YELLOW}Missing Data Strategy:{_RESET}")
             for col in cols_with_missing[:5]:
-                missing_pct = df[col].isna().sum() / len(df) * 100
-                if missing_pct > 50:
-                    rec = f"consider dropping ({missing_pct:.0f}% missing)"
-                elif missing_pct > 20:
-                    rec = f"impute or drop ({missing_pct:.0f}% missing)"
+                missing_rate = df[col].isna().sum() / len(df)
+                shown = format_rate(missing_rate, digits=0)
+                if missing_rate > 0.5:
+                    rec = f"consider dropping ({shown} missing)"
+                elif missing_rate > 0.2:
+                    rec = f"impute or drop ({shown} missing)"
                 else:
-                    rec = f"impute ({missing_pct:.0f}% missing)"
+                    rec = f"impute ({shown} missing)"
                 print(f"    {str(col):20s}: {rec}")
         else:
             print(f"\n  {_GREEN}Missing Data Strategy: no missing values detected{_RESET}")
@@ -801,15 +808,23 @@ class NowEDAAccessor:
         """
         analysis_df = _analysis_sample(self._df, sample, "ml_eda()")
         if analysis_df is not self._df:
-            return analysis_df.eda.mlall(
+            result = analysis_df.eda.mlall(
                 target=target, problem_type=problem_type, features=features,
                 plan=plan, sample=sample,
             )
+            if plan:
+                result["scope"] = {
+                    "rows": int(len(self._df)),
+                    "sample_rows": int(len(analysis_df)),
+                    "sample_based": True,
+                }
+            return result
         self._ensure_analyzed()
         result = build_ml_guidance(
             self._df, self._report, target=target,
             problem_type=problem_type, features=features,
         )
+        result["scope"] = {"rows": int(len(self._df)), "sample_based": False}
         format_ml_plan(result)
         if plan:
             return result
@@ -855,7 +870,7 @@ class NowEDAAccessor:
             print("  No rows to profile.")
             return
         missing = col_stats["missing"]
-        print(f"  Missing         : {missing} ({missing / len(col):.1%})")
+        print(f"  Missing         : {missing} ({format_rate(missing / len(col))})")
         if not col_stats["count"]:
             print("  No observed values to profile.")
             return
@@ -939,7 +954,7 @@ class NowEDAAccessor:
         """
         self._ensure_analyzed()
 
-        if not isinstance(other_df, type(self._df)):
+        if not isinstance(other_df, pd.DataFrame):
             print("Error: other_df must be a pandas DataFrame")
             return
 
@@ -975,9 +990,9 @@ class NowEDAAccessor:
         print(f"  Dataset 2 : {len(df2):>6,} rows × {len(df2.columns):>3} columns")
         if len(df2) != len(df1):
             change = len(df2) - len(df1)
-            change_pct = change / len(df1) * 100 if len(df1) > 0 else 0
+            change_pct = f"{change / len(df1) * 100:+.1f}%" if len(df1) else "N/A"
             color = _GREEN if change >= 0 else _RED
-            print(f"  Change    : {color}{change:+,} ({change_pct:+.1f}%){_RESET}")
+            print(f"  Change    : {color}{change:+,} ({change_pct}){_RESET}")
 
         # Schema changes
         schema1 = report1.get("results", {}).get("schema", {})

@@ -1,0 +1,1 @@
+- Flag columns with more than 10% outliers in the `stats_eda()` quality summary even when the first and third quartiles are equal.

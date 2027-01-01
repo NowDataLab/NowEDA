@@ -1,4 +1,5 @@
 """Regression coverage for the 0.1.3 release."""
+import re
 import subprocess
 import sys
 
@@ -12,6 +13,23 @@ from noweda.ml_recommendations import _profile
 from noweda.ml_utils import cardinality_warning, cramers_v, rare_category_detection
 from noweda.plugins import PIIDetectorPlugin, SchemaPlugin, EncodingDetectionPlugin
 from noweda.report.html import generate_html_report
+
+
+@pytest.mark.parametrize("values, direction, suggest_log", [
+    ([100] + [0] * 9, "right", False),
+    ([100] + [-1] * 9, "right", False),
+    ([100] + [1] * 9, "right", True),
+    ([1] + [100] * 9, "left", False),
+])
+def test_skew_insight_only_suggests_log_for_positive_right_skew(values, direction, suggest_log):
+    insights = pd.DataFrame({"net": values}).insights_eda()
+    [message] = [text for text in insights if f"heavily {direction}-skewed" in text]
+    assert ("log" in message.lower()) == suggest_log
+
+
+def test_skew_insight_skips_binary_indicator():
+    insights = pd.DataFrame({"flag": [1] + [0] * 9}).insights_eda()
+    assert not any("skewed" in text for text in insights)
 
 
 def test_compare_explains_changes_without_revealing_contact_values(capsys):
@@ -34,6 +52,31 @@ def test_compare_explains_changes_without_revealing_contact_values(capsys):
     assert "Largest Category Share Changes" in output
     assert "email (email matches): 8 → 7" in output
     assert "private@example.com" not in output
+
+
+def test_compare_accepts_dataframe_subclasses_in_either_order(capsys):
+    class Orders(pd.DataFrame):
+        pass
+
+    orders = Orders({"n": [1, 2]})
+    frame = pd.DataFrame({"n": [1, 2]})
+    for left, right in [(orders, frame), (frame, orders)]:
+        left.compare_eda(right)
+        assert "Dataset Comparison" in capsys.readouterr().out
+
+    orders.compare_eda([1, 2])
+    assert "other_df must be a pandas DataFrame" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("before, after, expected", [
+    (0, 3, "+3 (N/A)"),
+    (3, 0, "-3 (-100.0%)"),
+    (2, 3, "+1 (+50.0%)"),
+])
+def test_compare_row_change_uses_the_starting_count(before, after, expected, capsys):
+    orders = pd.DataFrame({"amount": [8, 12, 19]})
+    orders.iloc[:before].compare_eda(orders.iloc[:after])
+    assert expected in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("dtype, low", [
@@ -150,6 +193,28 @@ def test_correlation_findings_check_column_roles_and_finite_paired_rows(capsys):
     assert "1 strong pair(s): amount ↔ balance (-1.00)" in capsys.readouterr().out
 
 
+def test_duration_correlations_exclude_nat_from_values_and_pair_count(capsys):
+    df = pd.DataFrame({
+        "duration": pd.to_timedelta([None, *range(1, 11)], unit="h"),
+        "value": [999.0, *range(1, 11)],
+        "elapsed": pd.to_timedelta([*range(10), None], unit="m"),
+    })
+    original = df.copy()
+
+    matrix = df.correlation_eda()
+    assert matrix.loc["duration", "value"] == pytest.approx(1.0)
+    # Both durations have ten observations, but only nine overlap.
+    assert matrix.loc["duration", "elapsed"] == pytest.approx(1.0)
+    assert matrix.loc["elapsed", "value"] == pytest.approx(
+        np.corrcoef(range(10), df["value"].iloc[:10])[0, 1]
+    )
+    correlations = [insight for insight in df.insights_eda() if "correlation" in insight]
+    assert correlations == ["Very strong correlation (1.00) between 'duration' and 'value'."]
+    df.stats_eda()
+    assert "1 strong pair(s): duration ↔ value (1.00)" in capsys.readouterr().out
+    pd.testing.assert_frame_equal(df, original)
+
+
 @pytest.mark.parametrize("dtype", ["object", "string", "category"])
 def test_text_dtypes_detect_pii_and_profile_categories(dtype):
     df = pd.DataFrame({"email": pd.Series(["a@example.com", "b@example.org", None], dtype=dtype)})
@@ -161,6 +226,39 @@ def test_text_dtypes_detect_pii_and_profile_categories(dtype):
 def test_inferred_strings_detected():
     df = pd.DataFrame({"email": ["a@example.com", "b@example.org"]})
     assert df.eda.pii_df()["Count"].tolist() == [2]
+
+
+def test_cli_uses_color_only_in_a_terminal(tmp_path, monkeypatch):
+    import io
+    import re
+
+    from noweda import cli
+
+    class Stream(io.StringIO):
+        def __init__(self, terminal):
+            super().__init__()
+            self.terminal = terminal
+
+        def isatty(self):
+            return self.terminal
+
+    path = tmp_path / "amounts.csv"
+    path.write_text("amount,note\n1,a\n1,\n1,b\n900,c\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["noweda", str(path)])
+    outputs = []
+    # The plain run in the middle must not change the one after it.
+    for terminal in (True, False, True):
+        stream = Stream(terminal)
+        monkeypatch.setattr(sys, "stdout", stream)
+        cli.main()
+        outputs.append(stream.getvalue())
+
+    colored, plain, again = outputs
+    assert "\033[1m" in colored and "\033[33m" in colored
+    assert again == colored
+    assert "\033" not in plain
+    assert "Data Quality" in plain and "Numeric Statistics" in plain
+    assert plain.split() == re.sub(r"\033\[\d+m", "", colored).split()
 
 
 @pytest.mark.parametrize("dtype", ["string", "category"])
@@ -249,19 +347,10 @@ def test_jsonl_defaults_and_chunk_validation(tmp_path):
             noweda.read_chunked(path, chunksize=size)
 
 
-def test_large_csv_options_and_parquet_options_bypass_spark(tmp_path, monkeypatch):
-    import noweda.io as io
-    def unexpected_spark(*args, **kwargs):
-        pytest.fail("Pandas reader options must never be sent to Spark")
-    monkeypatch.setattr(io, "_load_with_spark", unexpected_spark)
-    monkeypatch.setattr(io.os.path, "getsize", lambda _: 512 * 1024 * 1024)
+def test_csv_reader_preserves_leading_zeros_in_selected_columns(tmp_path):
     path = tmp_path / "rows.csv"
     path.write_text("id,other\n001,x\n002,y\n")
     assert noweda.read(path, dtype={"id": str}, usecols=["id"])["id"].tolist() == ["001", "002"]
-    pytest.importorskip("pyarrow")
-    parquet = tmp_path / "rows.parquet"
-    pd.DataFrame({"a": [1], "b": [2]}).to_parquet(parquet)
-    assert list(noweda.read(parquet, columns=["a"]).columns) == ["a"]
 
 
 def test_categorical_heatmap_preserves_associations(monkeypatch):
@@ -358,6 +447,21 @@ def test_undefined_skew_and_nulls_do_not_trigger_infinity_warnings(dtype, capsys
     assert "infinite" not in frame.report_eda()["results"]["stats"]["nullable"]
 
 
+@pytest.mark.parametrize("dtype", ["int8", "Int8", "int64"])
+@pytest.mark.filterwarnings("error:overflow encountered:RuntimeWarning")
+def test_integer_scaling_uses_full_range(dtype, capsys):
+    from noweda.ml_utils import get_scaling_recommendation
+
+    values = pd.Series([-100, -50, 0, 50, 100], dtype=dtype)
+    frame = pd.DataFrame({"temperature": values})
+    frame.stats_eda()
+    output = capsys.readouterr().out
+    assert "Scaling Recommended" in output
+    assert "temperature" in output.split("Scaling Recommended", 1)[1]
+    assert get_scaling_recommendation(values.iloc[1:-1]) == "optional"
+    pd.testing.assert_series_equal(frame["temperature"], values, check_names=False)
+
+
 def test_statsall_lists_every_scaling_recommendation(capsys):
     df = pd.DataFrame({
         "feature_{}".format(index): np.linspace(0, 1_000, 20) + index
@@ -424,6 +528,26 @@ def test_cli_exports_reports_with_legacy_stdout_encoding(tmp_path, monkeypatch):
     assert "JSON report saved to" in result.stdout
     assert "2 rows and 2 columns analyzed" in html.read_text(encoding="utf-8")
     assert "李" in json.read_text(encoding="utf-8")
+
+
+def test_compare_shows_different_numbers_for_changed_values(capsys):
+    before = pd.DataFrame({
+        "large": [1_000_001.0, 1_000_002.0, 1_000_003.0] * 1000,
+        "small": [1.0, 2.0, 4.0] * 1000,
+        "plan": ["a"] * 1500 + ["b"] * 1500,
+    })
+    after = before.assign(large=before["large"] + 1, small=before["small"] * 2)
+    after.loc[0, "plan"] = "b"
+    capsys.readouterr()
+
+    before.compare_eda(after)
+
+    output = capsys.readouterr().out
+    for change in ("mean 1,000,002 → 1,000,003", "median 1,000,002 → 1,000,003",
+                   "min 1,000,001 → 1,000,002", "max 1,000,003 → 1,000,004"):
+        assert change in output
+    assert "mean 2.33333 → 4.66667" in output
+    assert "plan ('a'): 50.00% → 49.97%" in output
 
 
 def test_feature_review_uses_schema_and_pii_roles(capsys):
@@ -497,6 +621,31 @@ def test_heatmap_calculation_failure_is_visible_as_unavailable(monkeypatch):
     monkeypatch.setattr(plt, "show", capture)
     try:
         pd.DataFrame({"a": list("aabb") * 20, "b": list("xxyy") * 20}).eda.vizall()
-        assert labels.count(("N/A", "black")) == 2
+        assert labels.count(("N/A", "white")) == 2
     finally:
         plt.close("all")
+
+
+def test_html_missing_bars_keep_fractional_percentages(tmp_path):
+    from noweda.report.html import generate_html_report
+
+    rows = 200
+    frame = pd.DataFrame({
+        name: [None] * missing + list(range(rows - missing))
+        for name, missing in {"half_percent": 1, "eighth": 25, "none": 0, "all": rows}.items()
+    })
+    path = tmp_path / "missing.html"
+    generate_html_report(frame.report_eda(), str(path))
+    html = path.read_text(encoding="utf-8")
+    bars = {
+        name: (text, float(width), color)
+        for name, text, width, color in re.findall(
+            r'<td>(\w+)</td><td class="number">([\d.]+%) .*?width:([\d.]+)%;background:var\(--(\w+)\)', html
+        )
+    }
+    assert bars == {
+        "half_percent": ("0.5%", 0.5, "warning"),
+        "eighth": ("12.5%", 12.5, "warning"),
+        "none": ("0.0%", 0.0, "warning"),
+        "all": ("100.0%", 100.0, "alert"),
+    }

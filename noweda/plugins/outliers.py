@@ -8,7 +8,8 @@ class OutlierPlugin(BasePlugin):
         result = {}
 
         for col in df.select_dtypes(include="number", exclude="bool").columns:
-            if is_indicator(df[col]):
+            # Complex values have no order, so quartiles do not exist for them.
+            if df[col].dtype.kind == "c" or is_indicator(df[col]):
                 continue
             q1 = df[col].quantile(0.25)
             q3 = df[col].quantile(0.75)

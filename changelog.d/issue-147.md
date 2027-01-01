@@ -1,0 +1,1 @@
+- Omit misleading terminal quality, readiness and risk scores when a dataset has no observations.
