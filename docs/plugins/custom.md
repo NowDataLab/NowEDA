@@ -230,6 +230,9 @@ Before shipping your plugin, verify:
 - [ ] No mutations to the input DataFrame (`df` should be read-only)
 - [ ] Any exceptions are handled or allowed to propagate clearly
 
+This example computes means for integer and floating-point columns. It skips
+timedeltas and complex numbers and returns `None` when a mean is undefined.
+
 ```python
 import pandas as pd
 from noweda.plugins.base import BasePlugin
@@ -241,13 +244,11 @@ class RobustPlugin(BasePlugin):
         if df.empty:
             return {}
 
-        numeric_cols = df.select_dtypes(include="number").columns
-        if len(numeric_cols) == 0:
-            return {}
-
         means = {}
-        for col in numeric_cols:
-            mean = df[col].mean()
+        for col, values in df.items():
+            if values.dtype.kind not in ("i", "u", "f"):
+                continue
+            mean = values.mean()
             means[col] = None if pd.isna(mean) else float(mean)
         return means
 ```
