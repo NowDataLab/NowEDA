@@ -33,11 +33,22 @@ def _json_safe(value):
     return value
 
 
+def _name_constant_columns(report):
+    """Write constant columns the way their keys appear in the schema and other results."""
+    results = report.get("results") if isinstance(report, Mapping) else None
+    duplicates = results.get("duplicates") if isinstance(results, Mapping) else None
+    constant = duplicates.get("constant_columns") if isinstance(duplicates, Mapping) else None
+    if not isinstance(constant, (list, tuple)):
+        return report
+    duplicates = {**duplicates, "constant_columns": [str(label) for label in constant]}
+    return {**report, "results": {**results, "duplicates": duplicates}}
+
+
 def generate_json_report(report, output_path):
     """Write UTF-8 JSON; undefined/nonfinite statistics become null.
 
     Column labels become strings. Colliding labels or unsupported custom plugin
     values raise before the destination is opened, preserving existing files.
     """
-    content = json.dumps(_json_safe(report), indent=2, ensure_ascii=False, allow_nan=False)
+    content = json.dumps(_json_safe(_name_constant_columns(report)), indent=2, ensure_ascii=False, allow_nan=False)
     Path(output_path).write_text(content + "\n", encoding="utf-8")

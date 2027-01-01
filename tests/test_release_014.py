@@ -111,6 +111,28 @@ def test_duplicate_column_labels_fail_clearly():
         pd.DataFrame([[1, 2]], columns=["a", "a"]).eda.report()
 
 
+@pytest.mark.parametrize("label", [pd.Timestamp("2024-07-01"), ("a", "b"), 0, "name"])
+def test_constant_columns_match_their_schema_keys_in_json(label, tmp_path):
+    report = pd.DataFrame({label: [1, 1, 1], "other": [1, 2, 3]}).report_eda()
+    path = tmp_path / "daily.json"
+
+    generate_json_report(report, path)
+
+    results = json.loads(path.read_text(encoding="utf-8"))["results"]
+    assert results["duplicates"]["constant_columns"] == [str(label)]
+    assert str(label) in results["schema"]
+    kept = report["results"]["duplicates"]["constant_columns"]
+    assert kept == [label] and type(kept[0]) is type(label)
+
+
+def test_custom_duplicate_results_are_exported_as_they_are(tmp_path):
+    path = tmp_path / "custom.json"
+
+    generate_json_report({"results": {"duplicates": [1, 2]}}, path)
+
+    assert json.loads(path.read_text(encoding="utf-8")) == {"results": {"duplicates": [1, 2]}}
+
+
 @pytest.mark.parametrize("value", ["John", "Mary", "Jonathan", "test", "aGVsbG8gd29ybGQ=\n"])
 def test_ordinary_names_and_invalid_base64_do_not_raise_risk(value):
     report = pd.DataFrame({"name": [value] * 20}).eda.report()

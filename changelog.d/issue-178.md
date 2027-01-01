@@ -1,0 +1,1 @@
+- Write constant column names in JSON reports the same way as the schema keys, including timestamps and tuples.
