@@ -41,7 +41,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -78,7 +78,7 @@ jobs:
           ref: ${{ needs.validate.outputs.revision }}
           fetch-depth: 0
           filter: blob:none
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - run: python -m pip install 'mkdocs<2' mkdocs-material mkdocs-autorefs
