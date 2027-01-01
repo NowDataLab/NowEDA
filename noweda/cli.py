@@ -1,5 +1,6 @@
 import argparse
 import sys
+import zlib
 from pathlib import Path
 from zipfile import BadZipFile
 
@@ -64,7 +65,7 @@ def main():
         if args.mode != "large":
             parser.error("--sample requires --mode large")
 
-    input_errors = (OSError, ValueError, ImportError, EOFError, BadZipFile)
+    input_errors = (OSError, ValueError, ImportError, EOFError, BadZipFile, zlib.error)
     if args.mode == "large":
         try:
             from duckdb import Error as DuckDBError

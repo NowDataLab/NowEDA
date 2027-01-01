@@ -1,0 +1,1 @@
+- Report damaged gzip CSV files as input errors instead of showing a traceback.

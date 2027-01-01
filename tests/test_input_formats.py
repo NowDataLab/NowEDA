@@ -51,6 +51,33 @@ def test_cli_truncated_excel(tmp_path):
     assert output.is_file()
 
 
+def test_cli_damaged_gzip_csv_preserves_reports(tmp_path):
+    source = tmp_path / "data.csv.gz"
+    report = tmp_path / "result.json"
+    html = tmp_path / "result.html"
+    valid = gzip.compress(b"x,y\n1,2\n3,4\n", mtime=0)
+    damaged = bytearray(valid)
+    damaged[10] |= 6  # DEFLATE's reserved block type makes zlib raise an error.
+    source.write_bytes(damaged)
+    report.write_bytes(b"existing report")
+
+    command = [sys.executable, "-c", "from noweda.cli import main; main()",
+               str(source), "--json", str(report), "--html", str(html)]
+    result = subprocess.run(command, check=False, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 2, result.stderr
+    assert repr(str(source)) in result.stderr
+    assert "Could not analyze" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert report.read_bytes() == b"existing report"
+    assert not html.exists()
+
+    source.write_bytes(valid)
+    result = subprocess.run(command, check=False, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert "dimensions" in report.read_text(encoding="utf-8")
+    assert "NowEDA" in html.read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("name", ["data.json", "data.jsonl"])
 def test_chunked_json_contract(tmp_path, name):
     path = tmp_path / name
