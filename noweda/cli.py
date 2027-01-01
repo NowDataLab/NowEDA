@@ -132,14 +132,15 @@ def main():
             print("  See the detailed checks below for other findings.")
 
     # ── Scores ───────────────────────────────────────────────────────────────
-    print(f"\n{bold}Scores{reset}\n{thin}")
-    dq   = scores.get("data_quality", "N/A")
-    mr   = scores.get("model_readiness", "N/A")
-    risk = scores.get("risk", "N/A")
-    print(f"  Data Quality    : {score_color(dq)} out of 100")
-    print(f"  Model Readiness : {score_color(mr)} out of 100")
-    risk_col = f"{red}{risk}{reset}" if isinstance(risk, (int, float)) and risk > 0 else f"{green}{risk}{reset}"
-    print(f"  Risk            : {risk_col}  (0 = no signals detected)")
+    if not df.empty:
+        print(f"\n{bold}Scores{reset}\n{thin}")
+        dq   = scores.get("data_quality", "N/A")
+        mr   = scores.get("model_readiness", "N/A")
+        risk = scores.get("risk", "N/A")
+        print(f"  Data Quality    : {score_color(dq)} out of 100")
+        print(f"  Model Readiness : {score_color(mr)} out of 100")
+        risk_col = f"{red}{risk}{reset}" if isinstance(risk, (int, float)) and risk > 0 else f"{green}{risk}{reset}"
+        print(f"  Risk            : {risk_col}  (0 = no signals detected)")
 
     # ── Column Overview ───────────────────────────────────────────────────────
     print(f"\n{bold}Columns{reset}\n{thin}")
