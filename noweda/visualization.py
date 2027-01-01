@@ -841,7 +841,10 @@ def _clustering_diagnostic(plt, df, diagnostics, tools):
             break
     if len(selected) < 2:
         return None
-    working = candidate_frame[selected].copy()
+    # Clustering operates on floating-point data.  Convert the private working
+    # frame before imputation so nullable integer columns can hold fractional
+    # medians without changing the caller's data.
+    working = candidate_frame[selected].astype(float)
     working = working.fillna(working.median(numeric_only=True)).dropna(axis=1)
     if working.shape[1] < 2 or len(working) < 50:
         return None
