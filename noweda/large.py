@@ -9,6 +9,7 @@ Every method that uses that sample announces it before returning a result.
 from __future__ import annotations
 
 import os
+from glob import escape as escape_glob
 from pathlib import Path
 from typing import Any, Optional
 
@@ -112,7 +113,18 @@ class LargeDataset:
                 "Reader options are not yet supported in large mode "
                 f"({unsupported}). Configure the file delimiter or use mode='small'."
             )
-        quoted_path = str(self._source).replace("'", "''")
+        # DuckDB scans accept glob patterns. The source snapshot refers to one
+        # literal file, including when a directory name contains brackets.
+        path = self._source.as_posix()
+        pattern = escape_glob(path)
+        # During glob expansion DuckDB treats a literal POSIX backslash as
+        # a directory separator, even if the wildcards themselves are escaped.
+        if "\\" in path and pattern != path:
+            raise ValueError(
+                "Large mode cannot safely read a path containing both a backslash "
+                "and wildcard characters. Rename the path or use mode='small'."
+            )
+        quoted_path = pattern.replace("'", "''")
         if ext == ".parquet":
             if self._register_decimal_parquet():
                 self._parallel_csv = False

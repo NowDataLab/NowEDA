@@ -1,0 +1,1 @@
+- Read the exact file selected in large mode, even when a filename or folder contains brackets or wildcards.

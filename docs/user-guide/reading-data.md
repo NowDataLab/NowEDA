@@ -26,6 +26,10 @@ headers, use `read_eda("data.csv", header=None)` or
 requires a header row for delimited files.
 
 If you edit or replace the source, reopen it with `read_eda(..., mode="large")`.
+
+Large mode reads one file, even when its name contains brackets. On macOS
+and Linux, if the path contains both a literal backslash and one of
+`*`, `?` or `[`, rename it or use `mode="small"` if it fits in memory.
 NowEDA checks file metadata before reusing cached results.
 
 Choose large mode for CSV, gzip-compressed CSV (`.csv.gz`), TSV, TAB, TXT,
