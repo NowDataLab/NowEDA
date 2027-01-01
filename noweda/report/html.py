@@ -286,8 +286,17 @@ def _missing_table(missing):
     return _details("missing", "Missing Values", table)
 
 
-def _range_label(value):
-    return f"{value:,}" if isinstance(value, int) else f"{value:,.5g}"
+def _range_label(value, digits=5):
+    return f"{value:,}" if isinstance(value, int) else f"{value:,.{digits}g}"
+
+
+def _digits_to_tell_apart(values):
+    """Use more than five digits only when different values would read the same."""
+    distinct = len(set(map(float, values)))
+    for digits in range(5, 15):
+        if len({f"{value:.{digits}g}" for value in values}) >= distinct:
+            return digits
+    return 15
 
 
 def _range_plot(minimum, maximum, quartiles):
@@ -321,18 +330,19 @@ def _numeric_table(results):
         if any(value is None or not isfinite(value) for value in values):
             continue
         minimum, first_quartile, median, third_quartile, maximum = values
+        digits = _digits_to_tell_apart(values)
         if minimum == maximum:
             chart = f"<span>Constant value {_range_label(minimum)}</span>"
         else:
             chart = _range_plot(minimum, maximum, values[1:4])
             chart += (
-                f'<span class="range-labels"><span>Min {_range_label(minimum)}</span>'
-                f'<span>Max {_range_label(maximum)}</span></span>'
+                f'<span class="range-labels"><span>Min {_range_label(minimum, digits)}</span>'
+                f'<span>Max {_range_label(maximum, digits)}</span></span>'
             )
         rows.append(
             f'<tr><td>{_escape(column)}</td><td class="number">{_escape(stats.get("count", "—"))}</td>'
-            f'<td class="number">{first_quartile:,.5g}</td><td class="number">{median:,.5g}</td>'
-            f'<td class="number">{third_quartile:,.5g}</td><td>{chart}</td></tr>'
+            f'<td class="number">{first_quartile:,.{digits}g}</td><td class="number">{median:,.{digits}g}</td>'
+            f'<td class="number">{third_quartile:,.{digits}g}</td><td>{chart}</td></tr>'
         )
     if not rows:
         return ""

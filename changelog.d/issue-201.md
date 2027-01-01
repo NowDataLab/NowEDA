@@ -1,0 +1,1 @@
+- Show enough digits in HTML numeric ranges to tell close values apart.

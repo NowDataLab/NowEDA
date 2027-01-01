@@ -175,6 +175,27 @@ def test_quick_start_keeps_small_sample_correlation_out_of_findings(capsys):
     assert "order_id ↔ total" not in output and "One may be redundant" not in output
 
 
+def test_html_ranges_tell_close_values_apart(tmp_path):
+    report = pd.DataFrame({
+        "close": [1_000_000.0, 1_000_001.0, 1_000_002.0],
+        "whole": [1_000_000, 1_000_001, 1_000_002],
+        "short": [1.0, 2.0, 4.0],
+        "equal": [1 / 3, 1 / 3, 9.0],
+    }).report_eda()
+    before = repr(report)
+    path = tmp_path / "range.html"
+
+    generate_html_report(report, path)
+
+    rows = {row[0].text_content(): [cell.text_content() for cell in row[2:]]
+            for row in lxml_html.parse(str(path)).xpath("//details[@id='numeric']//tbody/tr")}
+    assert rows["close"] == ["1,000,000.5", "1,000,001", "1,000,001.5", "Min 1,000,000Max 1,000,002"]
+    assert rows["whole"] == rows["close"]
+    assert rows["short"] == ["1.5", "2", "3", "Min 1Max 4"]
+    assert rows["equal"] == ["0.33333", "0.33333", "4.6667", "Min 0.33333Max 9"]
+    assert repr(report) == before
+
+
 def test_correlation_findings_check_column_roles_and_finite_paired_rows(capsys):
     values = np.repeat(np.arange(10, dtype=float), 2)
     df = pd.DataFrame({
