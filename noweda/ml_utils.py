@@ -30,6 +30,10 @@ def calculate_vif(df, numeric_cols=None):
     values = np.column_stack([
         df[col].to_numpy(dtype=float, na_value=np.nan) for col in numeric_cols
     ])
+    # Timedelta NaT can become a finite integer sentinel during float conversion.
+    for i, col in enumerate(numeric_cols):
+        if df[col].dtype.kind == "m":
+            values[df[col].isna().to_numpy(), i] = np.nan
     values = values[np.isfinite(values).all(axis=1)]
     vif_data = dict.fromkeys(numeric_cols, float("nan"))
     if len(values) < 2:

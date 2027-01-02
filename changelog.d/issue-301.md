@@ -1,0 +1,1 @@
+- Skip rows with missing durations when calculating variance inflation factors (VIF) so perfectly collinear features are flagged correctly.
