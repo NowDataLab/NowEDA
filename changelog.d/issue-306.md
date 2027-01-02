@@ -1,0 +1,1 @@
+- Preserve column names and explicit dtypes in zero-row delimited previews from `read_chunked_eda()`.
