@@ -1,0 +1,1 @@
+- Plot Arrow decimal columns in `viz_eda()` with or without missing values while preserving the original prices.

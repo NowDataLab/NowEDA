@@ -1,6 +1,9 @@
+from decimal import Decimal
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pytest
 
 import noweda  # noqa: F401
@@ -24,6 +27,27 @@ def test_extension_reductions(dtype):
     df.ml_eda(plan=True)
     df.viz_eda()
     assert df.x.dtype != np.dtype("int64")
+
+
+@pytest.mark.skipif(not hasattr(pd, "ArrowDtype"), reason="ArrowDtype requires pandas 1.5+")
+@pytest.mark.parametrize("middle", [None, Decimal("2.20")])
+def test_viz_arrow_decimal_prices(middle):
+    prices = pd.array([Decimal("1.30"), middle, Decimal("3.40")],
+                      dtype=pd.ArrowDtype(pa.decimal128(8, 2)))
+    df = pd.DataFrame({"price": prices, "quantity": [1, 4, 2]})
+    original = df.copy(deep=True)
+
+    assert df[["price"]].viz_eda(max_plots=1)["plots_generated"] == 1
+    result = df.viz_eda(max_plots=6)
+
+    observed = [1.3, 3.4] if middle is None else [1.3, 2.2, 3.4]
+    assert result["numeric_scales"]["price"] == pytest.approx(np.std(observed, ddof=1))
+    index = result["plot_titles"].index("Selected numeric distributions")
+    counts = {ax.get_title(): sum(bar.get_height() for bar in ax.patches)
+              for ax in result["figures"][index].axes}
+    assert counts["price"] == len(observed)
+    assert counts["quantity"] == 3
+    pd.testing.assert_frame_equal(df, original)
 
 
 @pytest.mark.parametrize("mixed", [True, False])
