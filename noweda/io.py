@@ -196,16 +196,34 @@ def read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs):
                     return (row for row in ())
         return _LOADERS[ext](file_path, chunksize=chunksize, **kwargs)
 
+    def _bounded_chunks(iterator):
+        remaining = kwargs.get("nrows") if ext in (".json", ".jsonl") else None
+        if remaining is None:
+            yield from iterator
+            return
+        if remaining == 0:
+            return
+        # Older pandas JSON readers may yield a whole chunk past nrows.
+        for chunk in iterator:
+            # pandas also accepts integer-valued floats for nrows.
+            remaining = int(remaining)
+            if len(chunk) > remaining:
+                chunk = chunk.iloc[:remaining]
+            remaining -= len(chunk)
+            yield chunk
+            if remaining <= 0:
+                break
+
     if concat:
         with loading(f"NowEDA · Reading {os.path.basename(file_path)} in chunks"):
             with closing(_pandas_iterator()) as iterator:
-                chunks = list(iterator)
+                chunks = list(_bounded_chunks(iterator))
                 return pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
 
     def _chunk_generator():
         with loading(f"NowEDA · Reading {os.path.basename(file_path)} in chunks"):
             with closing(_pandas_iterator()) as iterator:
-                yield from iterator
+                yield from _bounded_chunks(iterator)
 
     return _chunk_generator()
 

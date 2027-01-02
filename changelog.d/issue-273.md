@@ -1,0 +1,1 @@
+- Honor the JSON Lines row limit in both concatenated and streaming chunked reads, even when the limit falls inside a chunk.
