@@ -251,7 +251,13 @@ def _load_excel(path, **kw):
         package = requirements.get(_extension(path))
         if package:
             _require(package, "excel", _extension(path))
-    return pd.read_excel(path, **kw)
+    try:
+        return pd.read_excel(path, **kw)
+    except pd.errors.OptionError as error:
+        # pandas looks for a ZIP reader when it cannot identify a workbook in the archive.
+        if "'io.excel.zip.reader'" not in str(error):
+            raise
+        raise ValueError("The ZIP archive is not a valid workbook.") from error
 
 
 def _load_json(path, **kw):

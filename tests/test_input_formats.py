@@ -1,6 +1,7 @@
 import gzip
 import subprocess
 import sys
+from zipfile import ZipFile
 
 import pandas as pd
 import pytest
@@ -23,6 +24,38 @@ def test_cli_xml(tmp_path, monkeypatch, capsys):
     source.write_text("<data><row><x>12</x></row></data>")
     cli.main()
     assert output.is_file()
+
+
+def test_cli_zip_without_workbook(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "orders.xlsx"
+    with ZipFile(source, "w") as archive:
+        archive.writestr("readme.txt", "no workbook")
+    output = tmp_path / "result.json"
+    output.write_text("previous report")
+    html = tmp_path / "result.html"
+    monkeypatch.setattr(sys, "argv", ["noweda", str(source), "--json", str(output), "--html", str(html)])
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main()
+
+    assert exit_info.value.code == 2
+    message = capsys.readouterr().err
+    assert repr(str(source)) in message
+    assert "not a valid workbook" in message
+    assert "Traceback" not in message and "io.excel.zip.reader" not in message
+    assert output.read_text() == "previous report"
+    assert not html.exists()
+
+
+def test_excel_keeps_unrelated_option_errors(tmp_path, monkeypatch):
+    def invalid_option(*args, **kwargs):
+        raise pd.errors.OptionError("No such keys(s): 'io.excel.xlsx.reader'")
+
+    source = tmp_path / "orders.xlsx"
+    source.touch()
+    monkeypatch.setattr(pd, "read_excel", invalid_option)
+    with pytest.raises(pd.errors.OptionError, match="io.excel.xlsx.reader"):
+        read_eda(source)
 
 
 def test_cli_truncated_excel(tmp_path):
