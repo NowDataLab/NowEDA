@@ -253,9 +253,19 @@ def _load_excel(path, **kw):
             _require(package, "excel", _extension(path))
     try:
         return pd.read_excel(path, **kw)
-    except pd.errors.OptionError as error:
-        # pandas looks for a ZIP reader when it cannot identify a workbook in the archive.
-        if "'io.excel.zip.reader'" not in str(error):
+    except KeyError as error:
+        # A missing ZIP reader raises OptionError (a KeyError subclass) on
+        # older pandas and KeyError("zip") on pandas 3.1.
+        if isinstance(error, pd.errors.OptionError):
+            if "'io.excel.zip.reader'" not in str(error):
+                raise
+        elif error.args == ("zip",):
+            # A converter in a real workbook could raise the same KeyError.
+            from pandas.io.excel._base import inspect_excel_format
+
+            if inspect_excel_format(path) != "zip":
+                raise
+        else:
             raise
         raise ValueError("The ZIP archive is not a valid workbook.") from error
 

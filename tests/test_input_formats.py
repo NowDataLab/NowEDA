@@ -58,6 +58,17 @@ def test_excel_keeps_unrelated_option_errors(tmp_path, monkeypatch):
         read_eda(source)
 
 
+def test_excel_keeps_converter_key_error(tmp_path):
+    source = tmp_path / "orders.xlsx"
+    pd.DataFrame({"amount": [12]}).to_excel(source, index=False)
+
+    def convert(value):
+        raise KeyError("zip")
+
+    with pytest.raises(KeyError, match="zip"):
+        read_eda(source, converters={"amount": convert})
+
+
 def test_cli_truncated_excel(tmp_path):
     valid = tmp_path / "valid.xlsx"
     damaged = tmp_path / "cut.xlsx"
