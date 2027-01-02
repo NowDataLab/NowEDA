@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from noweda.dtypes import is_textual
-from noweda.ml_tasks import _SUPERVISED_TYPES, _class_counts, _infer_supervised_type
+from noweda.ml_tasks import _SUPERVISED_TYPES, _class_counts, _infer_supervised_type, _validate_target_dtype
 
 
 class VizResult(dict):
@@ -287,6 +287,7 @@ def build_visual_diagnostics(
     if target is not None:
         target_position = _column_position(df, target)
         target_series = df.iloc[:, target_position]
+        _validate_target_dtype(target_series)
         if pd.api.types.is_numeric_dtype(target_series.dtype):
             target_series = pd.to_numeric(target_series, errors="coerce")
             target_series = target_series.replace([np.inf, -np.inf], np.nan)

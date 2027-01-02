@@ -276,6 +276,14 @@ def _assessment_direction(problem_type, recommendations, profile):
     }
 
 
+def _validate_target_dtype(series):
+    if series.dtype.kind == "c":
+        raise ValueError(
+            f"Target {series.name!r} contains complex values and cannot be used directly. "
+            "Choose a real-valued or categorical target."
+        )
+
+
 def _infer_supervised_type(target):
     observed = target.dropna()
     unique = int(observed.nunique())
@@ -842,9 +850,12 @@ def build_ml_guidance(df, report, target=None, problem_type=None, features=None)
         raise ValueError("target is only accepted for classification or regression")
 
     results = report.get("results", {})
-    if resolved is None:
+    if supervised:
         position = _column_position(df, target, "Target")
-        observed = df.iloc[:, position].dropna()
+        target_series = df.iloc[:, position]
+        _validate_target_dtype(target_series)
+    if resolved is None:
+        observed = target_series.dropna()
         if observed.empty:
             summary, target_warnings = _target_summary(df, target, None)
             plan = _automatic_assessment(

@@ -26,6 +26,31 @@ def test_extension_reductions(dtype):
     assert df.x.dtype != np.dtype("int64")
 
 
+@pytest.mark.parametrize("method", ["ml_eda", "viz_eda"])
+@pytest.mark.parametrize("problem_type", [None, "regression", "classification"])
+def test_complex_prediction_target_is_rejected(method, problem_type):
+    df = pd.DataFrame({"signal": [1 + 1j, 2 + 3j, 3 + 2j] * 15, "x": np.arange(45) % 11})
+    original = df.copy(deep=True)
+
+    with pytest.raises(ValueError, match="signal.*complex.*real-valued or categorical"):
+        getattr(df, method)(target="signal", problem_type=problem_type)
+
+    pd.testing.assert_frame_equal(df, original)
+
+
+def test_supported_target_with_complex_feature():
+    df = pd.DataFrame({"signal": [1 + 1j, 2 + 3j] * 20, "x": np.arange(40) % 7, "label": [0, 1] * 20})
+    original = df.copy(deep=True)
+
+    plan = df.ml_eda(target="label", plan=True)
+    result = df.viz_eda(target="label", max_plots=2)
+
+    for diagnostics in (plan["visual_diagnostics"], result):
+        assert "x" in diagnostics["numeric_features"]
+        assert "signal" not in diagnostics["numeric_features"]
+    pd.testing.assert_frame_equal(df, original)
+
+
 @pytest.mark.parametrize("mixed", [True, False])
 def test_complex_columns_do_not_stop_other_checks(mixed, capsys, recwarn):
     signal = np.array([1 + 0.5j, 2 + 0.25j, 3 - 1j, 2 + 0.25j] * 5)
