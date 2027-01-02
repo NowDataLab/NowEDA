@@ -103,8 +103,10 @@ def read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs):
     Read a CSV or line-delimited JSON file in chunks.
 
     Use concat=False for bounded-memory iteration; concat=True retains all chunks
-    and allocates a combined DataFrame. Pandas natively supports
-    chunked reading via the `chunksize` parameter for CSV and JSON files.
+    and allocates a combined DataFrame. For delimited files, a combined
+    ``nrows=0`` preview retains the column names without loading data rows.
+    Pandas natively supports chunked reading via the `chunksize` parameter
+    for CSV and JSON files.
     Wrap a streaming generator in contextlib.closing() if processing may stop
     early. Full exhaustion reports 100%; closing early reports stopped.
 
@@ -198,6 +200,10 @@ def read_chunked_eda(file_path, chunksize=10_000, concat=True, **kwargs):
 
     if concat:
         with loading(f"NowEDA · Reading {os.path.basename(file_path)} in chunks"):
+            if ext not in (".json", ".jsonl") and kwargs.get("nrows") == 0:
+                # A zero-row chunk iterator can yield no column metadata.
+                # Use the same delimited reader without chunking for a header-only preview.
+                return _LOADERS[ext](file_path, **{**kwargs, "iterator": False})
             with closing(_pandas_iterator()) as iterator:
                 chunks = list(iterator)
                 return pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
