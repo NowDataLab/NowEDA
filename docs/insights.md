@@ -61,12 +61,16 @@ Generated per column, based on missing rate.
 
 ### 4. Skewness Insights
 
-Generated from `stats` plugin results, per numeric column.
+Generated from `stats` plugin results for numeric columns. NowEDA skips
+[binary 0/1 indicators](plugins/stats.md#skewness-for-01-indicators).
 
 | Skewness | Insight |
 |---|---|
-| `> 2` (right-skewed) | `"Column '[col]' is heavily right-skewed (skewness=X.XX). Log or power transform may help."` |
-| `< -2` (left-skewed) | `"Column '[col]' is heavily left-skewed (skewness=X.XX). Log or power transform may help."` |
+| `> 2` (right-skewed) | `"Column '[col]' is heavily right-skewed (skewness=X.XX)."` |
+| `< -2` (left-skewed) | `"Column '[col]' is heavily left-skewed (skewness=X.XX)."` |
+
+NowEDA adds `"Log or power transform may help."` only when skewness is greater
+than 2 and the column's minimum is strictly positive.
 
 ---
 
