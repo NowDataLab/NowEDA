@@ -82,3 +82,56 @@ def test_chunked_json_respects_compression(tmp_path):
 
     path.write_bytes(gzip.compress(b" "))
     assert read_chunked_eda(path, compression="gzip").empty
+
+
+@pytest.mark.parametrize("suffix", [".json", ".jsonl"])
+@pytest.mark.parametrize("limit, expected_sizes", [
+    (1, [1]), (1.0, [1]), (3, [2, 1]), (4, [2, 2]), (10, [2, 2, 1]),
+])
+def test_chunked_json_respects_row_limit(tmp_path, suffix, limit, expected_sizes):
+    path = tmp_path / ("events" + suffix)
+    path.write_text("".join('{"x":%d}\n' % value for value in range(5)))
+    expected = read_eda(path, lines=True, nrows=limit)
+    stream = read_chunked_eda(path, chunksize=2, nrows=limit, concat=False)
+
+    chunks = list(stream)
+
+    assert [len(chunk) for chunk in chunks] == expected_sizes
+    pd.testing.assert_frame_equal(pd.concat(chunks, ignore_index=True), expected)
+    pd.testing.assert_frame_equal(read_chunked_eda(path, chunksize=2, nrows=limit), expected)
+
+
+def test_chunked_json_row_limit_stays_lazy(tmp_path, monkeypatch):
+    path = tmp_path / "events.jsonl"
+    path.write_text('{"x":0}\n{"x":1}\n{"x":2}\n{"x":3}\n')
+    opened = []
+    original = pd.read_json
+
+    def tracked_reader(*args, **kwargs):
+        opened.append(True)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(pd, "read_json", tracked_reader)
+    stream = read_chunked_eda(path, chunksize=2, nrows=1, concat=False)
+    assert not opened
+    assert next(stream)["x"].tolist() == [0]
+    assert opened
+    with pytest.raises(StopIteration):
+        next(stream)
+
+
+def test_chunked_json_zero_row_limit(tmp_path):
+    path = tmp_path / "events.jsonl"
+    path.write_text('{"x":1}\n{"x":2}\n')
+    assert read_chunked_eda(path, chunksize=2, nrows=0).empty
+    assert list(read_chunked_eda(path, chunksize=2, nrows=0, concat=False)) == []
+
+
+def test_streamed_json_row_limit_counts_rows_before_yield(tmp_path):
+    path = tmp_path / "events.jsonl"
+    path.write_text("".join('{"x":%d}\n' % value for value in range(5)))
+    stream = read_chunked_eda(path, chunksize=2, nrows=3, concat=False)
+    first = next(stream)
+    assert len(first) == 2
+    first.drop(first.index, inplace=True)
+    assert [chunk["x"].tolist() for chunk in stream] == [[2]]
