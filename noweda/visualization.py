@@ -265,6 +265,13 @@ def _numeric_pattern(feature: pd.Series, target: pd.Series, problem_type: str,
     return ("linear" if r_squared >= 0.75 else "nonlinear"), strength
 
 
+def _finite_numeric_values(series):
+    # Convert Arrow decimals before filtering so missing values stay aligned
+    # and both standard deviation and histogram bins use ordinary numbers.
+    values = numeric_for_reductions(series)
+    return values.replace([np.inf, -np.inf], np.nan).dropna()
+
+
 def build_visual_diagnostics(
     df: pd.DataFrame,
     report: dict,
@@ -479,10 +486,9 @@ def build_visual_diagnostics(
 
     numeric_scales = {}
     for column in numeric:
-        values = pd.to_numeric(df[column], errors="coerce")
-        values = values.replace([np.inf, -np.inf], np.nan).dropna()
+        values = _finite_numeric_values(df[column])
         if len(values) >= 2:
-            numeric_scales[column] = float(numeric_for_reductions(values).std())
+            numeric_scales[column] = float(values.std())
     finite_scales = [value for value in numeric_scales.values() if value > 0 and np.isfinite(value)]
     if len(finite_scales) >= 2 and max(finite_scales) / min(finite_scales) >= 100:
         observations.append(
@@ -1208,8 +1214,7 @@ def _render_panels(df, report, target, max_plots, problem_type, matplotlib, plt)
         fig, axes, grid_columns, grid_rows = _grid(plt, count)
         for index, column in enumerate(columns_to_plot):
             ax = axes[index // grid_columns][index % grid_columns]
-            values = pd.to_numeric(df[column], errors="coerce")
-            values = values.replace([np.inf, -np.inf], np.nan).dropna()
+            values = _finite_numeric_values(df[column])
             ax.hist(values, bins=30, color="#4C72B0", alpha=0.75, edgecolor="white")
             ax.set_title(_label(column))
             ax.set_ylabel("Rows")
