@@ -317,7 +317,7 @@ class NowEDAAccessor:
 
         if format == "percentage":
             # Convert to percentage of rows
-            df_out["Outliers"] = "N/A" if self._df.empty else (df_out["Outliers"] / len(self._df)).map(lambda x: f"{x:.1%}")
+            df_out["Outliers"] = "N/A" if self._df.empty else (df_out["Outliers"] / len(self._df)).map(format_rate)
 
         return df_out
 
