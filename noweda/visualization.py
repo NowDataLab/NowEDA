@@ -384,7 +384,7 @@ def build_visual_diagnostics(
             if len(counts) >= 2 and int(counts.max()) > 0:
                 minority_share = float(counts.min() / counts.sum())
                 target_summary["minority_share"] = minority_share
-                if minority_share < 0.20 and counts.min() >= 2:
+                if counts.min() >= 2 and counts.max() / counts.min() > 2:
                     observations.append(
                         "Class imbalance is visible; prefer stratified validation and imbalance-aware metrics."
                     )

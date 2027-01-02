@@ -1,0 +1,1 @@
+- Base class imbalance observations in `viz_eda()` on relative class counts, so balanced multiclass targets no longer trigger false warnings.
