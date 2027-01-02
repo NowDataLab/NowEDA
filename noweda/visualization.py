@@ -856,7 +856,8 @@ def _clustering_diagnostic(plt, df, diagnostics, tools):
         return None
     if len(working) > 3_000:
         working = working.sample(n=3_000, random_state=42)
-    scaled = tools["StandardScaler"]().fit_transform(working)
+    # Keep original labels for the diagnostic, including distinct labels like 0 and "0".
+    scaled = tools["StandardScaler"]().fit_transform(working.to_numpy())
     projection = tools["PCA"](n_components=2, random_state=42).fit_transform(scaled)
     # Inspect the same deterministic sample that silhouette_score would use.
     sample_indices = np.random.RandomState(42).permutation(len(working))[:1_000]
