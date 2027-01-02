@@ -1,0 +1,1 @@
+- Allow the clustering preview in `viz_eda()` to use a mix of numeric and text column names without changing the labels.

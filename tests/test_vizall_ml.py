@@ -196,6 +196,25 @@ def test_vizall_adds_exploratory_kmeans_projection_without_target():
     assert 2 <= diagnostic["best_k"] <= 6
 
 
+@pytest.mark.parametrize("second", ["height", "0"])
+def test_cluster_preview_preserves_mixed_column_labels(second):
+    pytest.importorskip("sklearn")
+    frame = pd.DataFrame({0: np.arange(60) % 12, second: np.arange(60) % 15})
+    original = frame.copy(deep=True)
+    control = frame.rename(columns={0: "first", second: "second"})
+
+    expected = control.viz_eda(max_plots=2)
+    result = frame.viz_eda(max_plots=2)
+
+    assert result["plot_titles"] == expected["plot_titles"] == ["PCA and K-Means cluster diagnostic"]
+    diagnostic = result["diagnostic_models"][0]
+    reference = expected["diagnostic_models"][0]
+    assert set(diagnostic["features"]) == {0, second}
+    assert diagnostic["best_k"] == reference["best_k"]
+    assert diagnostic["scores_by_k"] == pytest.approx(reference["scores_by_k"])
+    pd.testing.assert_frame_equal(frame, original)
+
+
 @pytest.mark.parametrize("dtype", ["Int64", "UInt64"])
 def test_viz_eda_cluster_preview_accepts_nullable_integer_medians(dtype):
     pytest.importorskip("sklearn")
