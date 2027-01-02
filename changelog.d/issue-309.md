@@ -1,0 +1,1 @@
+- Report a clear input error when a ZIP archive without a workbook is opened as a spreadsheet.
