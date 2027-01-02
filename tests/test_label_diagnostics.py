@@ -28,6 +28,33 @@ def test_unused_levels():
     assert "top_value" not in empty.report_eda()["results"]["stats"]["x"]
 
 
+@pytest.mark.parametrize("columns", [[np.nan, 0], [np.nan, "value"]])
+def test_duplicates_with_missing_column_label(columns):
+    df = pd.DataFrame([[1, 2], [1, 2], [3, 4]], columns=columns)
+    original = df.copy(deep=True)
+    control = df.set_axis(["first", "second"], axis=1)
+
+    result = df.report_eda()["results"]["duplicates"]
+
+    assert result == control.report_eda()["results"]["duplicates"]
+    assert result == {"duplicate_rows": 1, "duplicate_rows_pct": 1 / 3, "constant_columns": []}
+    pd.testing.assert_frame_equal(df, original)
+
+
+def test_duplicate_detection_keeps_constant_missing_label():
+    df = pd.DataFrame([[1, 2], [1, 2], [1, 4]], columns=[np.nan, 0])
+    result = df.report_eda()["results"]["duplicates"]
+    assert result["duplicate_rows"] == 1
+    assert len(result["constant_columns"]) == 1
+    assert pd.isna(result["constant_columns"][0])
+
+
+def test_duplicate_column_labels_still_rejected():
+    df = pd.DataFrame([[1, 2]], columns=["same", "same"])
+    with pytest.raises(ValueError, match="unique column labels"):
+        df.report_eda()
+
+
 @pytest.mark.parametrize("dtype", [object, "category"])
 def test_mixed_class_labels(dtype):
     df = pd.DataFrame({"x": np.arange(50) * .2, "outcome": pd.Series([1, "1"] * 25, dtype=dtype)})

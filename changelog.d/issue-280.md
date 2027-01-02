@@ -1,0 +1,1 @@
+- Detect duplicate rows in reports when a unique numeric column label is missing.
