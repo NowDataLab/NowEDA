@@ -53,3 +53,8 @@ def test_column_quality_with_equal_quartiles(capsys):
     assert output.count("Outliers detected") == 1
     assert any("price" in line and "⚠ Check" in line and "Outliers detected (28.6%)" in line
                for line in output.splitlines())
+
+
+def test_outliers_eda_small_percentage_is_not_zero():
+    frame = pd.DataFrame({"x": [*range(2499), 100000]})
+    assert frame.outliers_eda(format="percentage")["Outliers"].iloc[0] == "<0.1%"
